@@ -15,18 +15,21 @@ const toneStyles: Record<StatusTone, string> = {
 type AdminStatusPillProps = {
   label: string;
   tone: StatusTone;
+  /** Optional leading icon (for example a check or clock), 14px Lucide. */
+  icon?: React.ReactNode;
   className?: string;
 };
 
-export function AdminStatusPill({ label, tone, className }: AdminStatusPillProps) {
+export function AdminStatusPill({ label, tone, icon, className }: AdminStatusPillProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 font-body text-caption",
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-body text-caption",
         toneStyles[tone],
         className,
       )}
     >
+      {icon}
       {label}
     </span>
   );

@@ -1,0 +1,18 @@
+{
+  "deviceType": "DESKTOP",
+  "height": "4502",
+  "htmlCode": {
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/41304f6122394d9dacfcd9ac2d3c607e:download",
+    "mimeType": "text/html",
+    "name": "projects/2730876000992488484/screens/41304f6122394d9dacfcd9ac2d3c607e/fileEntries/html"
+  },
+  "name": "projects/2730876000992488484/screens/41304f6122394d9dacfcd9ac2d3c607e",
+  "screenType": "DESIGN",
+  "screenshot": {
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/screenshot_0006615af3ccdcce023bcdecdf043886:download",
+    "mimeType": "image/png",
+    "name": "projects/2730876000992488484/screens/41304f6122394d9dacfcd9ac2d3c607e/fileEntries/screenshot"
+  },
+  "title": "Admin Payments & Receipts — KHANS TRADING Ltd (Desktop)",
+  "width": "2560"
+}
