@@ -1,0 +1,19 @@
+{
+  "name": "projects/2730876000992488484/screens/b766866763ac43c7b3c8c90b754c2268",
+  "title": "Admin Enquiries & Vehicle Requests — KHANS TRADING Ltd (Desktop)",
+  "screenType": "DESIGN",
+  "deviceType": "DESKTOP",
+  "width": "2560",
+  "height": "5566",
+  "htmlCode": {
+    "name": "projects/2730876000992488484/screens/b766866763ac43c7b3c8c90b754c2268/fileEntries/html",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/b766866763ac43c7b3c8c90b754c2268:download",
+    "mimeType": "text/html"
+  },
+  "screenshot": {
+    "name": "projects/2730876000992488484/screens/b766866763ac43c7b3c8c90b754c2268/fileEntries/screenshot",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/screenshot_0006612dafe38e14023bd9b9a908d748:download",
+    "mimeType": "image/png"
+  },
+  "_provenance": "Fetched 2026-11-28 via the Stitch MCP get_screen tool (tools.stitch.get_screen), Project 2730876000992488484, Screen b766866763ac43c7b3c8c90b754c2268. Full text content and image URLs extracted from the htmlCode file via the Stitch MCP download_file tool. Two inventory-match thumbnails downloaded and converted to WebP in public/images/admin-enquiries/; the sidebar logo asset is served from the admin shell in src/components/layout/admin-shell.tsx (public/brand/). The screen is DESIGN.md Section 8 Admin Screen E: a tab strip (Enquiries / Reservations / Vehicle Requests, Vehicle Requests drawn active), a search + status/budget/timeline filter toolbar, the vehicle-requests table with pagination, and a sticky right detail drawer (client profile, client specifications, two inventory matches, convert-to-deal action bar). All names, phones, emails, financiers, stock IDs and figures are the exports clearly-labelled SAMPLE content in src/features/admin/components/enquiries-mocks.ts."
+}

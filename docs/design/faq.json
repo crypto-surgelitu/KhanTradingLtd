@@ -1,0 +1,19 @@
+{
+  "name": "projects/2730876000992488484/screens/15c189a85abd45cab5efcee3e4b9f37c",
+  "title": "FAQ and How to Buy — KHANS TRADING Ltd (Desktop)",
+  "screenType": "DESIGN",
+  "deviceType": "DESKTOP",
+  "width": "2560",
+  "height": "7748",
+  "htmlCode": {
+    "name": "projects/2730876000992488484/files/15c189a85abd45cab5efcee3e4b9f37c",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/15c189a85abd45cab5efcee3e4b9f37c:download",
+    "mimeType": "text/html"
+  },
+  "screenshot": {
+    "name": "projects/2730876000992488484/files/screenshot_0006612da154ec6704e74d7c852ffd27",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/screenshot_0006612da154ec6704e74d7c852ffd27:download",
+    "mimeType": "image/png"
+  },
+  "_provenance": "Fetched 2026-11-28 via the Stitch MCP get_screen tool (tools.stitch.get_screen), Project 2730876000992488484, Screen 15c189a85abd45cab5efcee3e4b9f37c. Full text content and image URLs extracted from the htmlCode file via the Stitch MCP download_file tool. The export contains no content photography (its only two image assets are the header and footer logo lockups), so no public/images/faq/ WebP assets were needed: the shared header and footer serve the logos from public/brand/ (src/components/layout/). The screen is DESIGN.md Section 6 Screen 10 (FAQ and How to Buy): breadcrumb, editorial hero with an FAQ search field and popular-topic chips, the four-step How Buying Works at Khans band (anchor #how-to-buy, linked from the site footer), five FAQ category tabs (Buying & Reservation 8, Asset Financing 6, Trade-In & Valuation 5, Documents & NTSA Transfer 7, Delivery & Showroom Handover 4) with accordion questions, and the graphite Concierge Assistance contact CTA. All questions, answers and figures are the export's clearly-labelled SAMPLE content in src/features/faq/components/faq-mocks.ts."
+}
