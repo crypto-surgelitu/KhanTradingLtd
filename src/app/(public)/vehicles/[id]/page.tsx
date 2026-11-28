@@ -1,0 +1,134 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BadgeCheck, ChevronRight, FileText, ShieldCheck } from "lucide-react";
+import { siteConfig } from "@/config/site";
+import { vehicleDetailMock } from "@/features/vehicles/detail-mocks";
+import { VehicleGallery } from "@/features/vehicles/components/vehicle-gallery";
+import { VehicleOverview } from "@/features/vehicles/components/vehicle-overview";
+import { VehicleSpecs } from "@/features/vehicles/components/vehicle-specs";
+import { VehicleEquipment } from "@/features/vehicles/components/vehicle-equipment";
+import { VehicleDossier } from "@/features/vehicles/components/vehicle-dossier";
+import { VehiclePurchaseCard } from "@/features/vehicles/components/vehicle-purchase-card";
+import { SimilarVehicles } from "@/features/vehicles/components/similar-vehicles";
+
+// DESIGN.md Screen 3 — Vehicle Detail. Server Component (the <main> landmark
+// comes from the (public) layout); interactivity is isolated in the gallery,
+// finance and quick-action client leaves. Content is the labelled SAMPLE mock
+// in features/vehicles/detail-mocks.ts until the backend contract lands.
+
+export const metadata: Metadata = {
+  title: "2021 Land Rover Defender 110 D300 HSE",
+  description:
+    "Inspect the 2021 Land Rover Defender 110 D300 HSE at KHANS TRADING Ltd: verified mileage, full specifications, equipment list and reservation options.",
+};
+
+// Static SAMPLE structured data for the mock vehicle (AGENTS.md Section 7 SEO).
+const vehicleJsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "Car",
+  name: vehicleDetailMock.title,
+  brand: { "@type": "Brand", name: "Land Rover" },
+  model: "Defender 110 D300 HSE",
+  vehicleModelDate: "2021",
+  mileageFromOdometer: { "@type": "QuantitativeValue", value: 28450, unitCode: "KMT" },
+  vehicleTransmission: "Automatic",
+  fuelType: "Diesel",
+  offers: {
+    "@type": "Offer",
+    priceCurrency: "KES",
+    price: vehicleDetailMock.price,
+    availability: "https://schema.org/InStock",
+    seller: { "@type": "Organization", name: siteConfig.name },
+  },
+});
+
+const verificationIcons = [BadgeCheck, FileText, ShieldCheck] as const;
+
+export default function VehicleDetailPage({ params }: Readonly<{ params: { id: string } }>) {
+  const vehicle = vehicleDetailMock;
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        // Static object serialised above; no user input reaches this markup.
+        dangerouslySetInnerHTML={{ __html: vehicleJsonLd }}
+      />
+      <article aria-labelledby="vehicle-title">
+        <div className="w-full bg-champagne-tint/40">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
+            <p className="flex items-center gap-2 font-body text-caption uppercase text-graphite">
+              <span aria-hidden="true" className="size-2 rounded-full bg-success" />
+              {vehicle.verificationBar.label}
+            </p>
+            <ul className="flex flex-wrap items-center gap-4">
+              {vehicle.verificationBar.items.map((item, index) => {
+                const Icon = verificationIcons[index] ?? BadgeCheck;
+                return (
+                  <li key={item} className="flex items-center gap-1 font-body text-caption text-slate">
+                    <Icon aria-hidden="true" className="size-4 text-champagne" strokeWidth={1.5} />
+                    {item}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-3 sm:px-6 lg:px-8">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 font-body text-small text-mist">
+            <Link href="/" className="transition-colors hover:text-ink">
+              Home
+            </Link>
+            <ChevronRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            <Link href="/vehicles" className="transition-colors hover:text-ink">
+              Vehicles
+            </Link>
+            <ChevronRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            <span className="max-w-xs truncate font-medium text-ink">{vehicle.title}</span>
+          </nav>
+          <p className="flex items-center gap-3 font-body text-caption text-slate">
+            <span className="rounded-sm bg-stone/40 px-2.5 py-1 tracking-wider text-graphite">
+              REF: {vehicle.reference}
+            </span>
+            <span aria-hidden="true" className="hidden text-mist md:inline">
+              •
+            </span>
+            <span className="hidden md:inline">{vehicle.importLine}</span>
+          </p>
+        </div>
+
+        <section
+          aria-label="Vehicle information"
+          className="mx-auto max-w-7xl px-4 pt-4 pb-16 sm:px-6 lg:px-8 lg:pb-24"
+        >
+          {/* Mobile: gallery, then the purchase card, then the detail sections
+              (task rule: sidebar stacks below the gallery). Desktop: 8/4 grid
+              with the card sticky across both rows. */}
+          <div className="grid grid-cols-1 gap-y-12 lg:grid-cols-12 lg:gap-x-6">
+            <div className="min-w-0 lg:col-span-8 lg:row-start-1">
+              <VehicleGallery
+                cover={vehicle.gallery.cover}
+                angles={vehicle.gallery.angles}
+                status={vehicle.status}
+                statusLine={vehicle.statusLine}
+                inspectedLabel={vehicle.inspectedLabel}
+              />
+            </div>
+            <aside className="min-w-0 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1">
+              <VehiclePurchaseCard vehicleId={params.id} />
+            </aside>
+            <div className="flex min-w-0 flex-col gap-12 lg:col-span-8 lg:row-start-2">
+              <VehicleOverview />
+              <VehicleSpecs />
+              <VehicleEquipment />
+              <VehicleDossier />
+            </div>
+          </div>
+        </section>
+
+        <SimilarVehicles />
+      </article>
+    </>
+  );
+}

@@ -1,0 +1,27 @@
+{
+  "name": "projects/2730876000992488484/screens/95fce908538d472b9df033bf940f1bc6",
+  "title": "Book a Viewing Standalone — KHANS TRADING Ltd (Desktop)",
+  "screenType": "DESIGN",
+  "deviceType": "DESKTOP",
+  "width": "2560",
+  "height": "6574",
+  "htmlCode": {
+    "name": "projects/2730876000992488484/screens/95fce908538d472b9df033bf940f1bc6/fileEntries/html",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/95fce908538d472b9df033bf940f1bc6:download",
+    "mimeType": "text/html"
+  },
+  "screenshot": {
+    "name": "projects/2730876000992488484/screens/95fce908538d472b9df033bf940f1bc6/fileEntries/screenshot",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/screenshot_0006615a791af88d04e74183112b6251:download",
+    "mimeType": "image/png"
+  },
+  "images": [
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuBDxTwokyg_Q5IWkC516HMG1loN2KlGvdC3G9IOQatNCt7dEUm8ImLZnXtrVg_N5uUY-nsx2wWmDe28x-c-APeSfZF1m6JwYKPfTqwb8Uw6zyvjjo7GnuQ1_mHCmQv2kPus-DNRCnT-jxb3CwagkFpJ3ciLDI_j1WuZ4_TqX0EVDU8GbF6bapFrTwcYRozLwJhYvwjS2_U1iAoHKlpNW2Jbwc6lKSPxQmNCp3wdWag",
+      "alt": "Refined contemporary Land Rover Defender 110 in Carpathian Grey parked inside a luxury automotive showroom under soft studio lighting, showcasing clean lines, metallic accents, and pristine presentation.",
+      "role": "vehicle preview thumbnail inside the booking card (the export keeps one photo across all dropdown selections)",
+      "local": "preview-defender"
+    }
+  ],
+  "_provenance": "Fetched 2026-11-28 via the Stitch MCP get_screen tool (tools.stitch.get_screen), Project 2730876000992488484, Screen 95fce908538d472b9df033bf940f1bc6. Full HTML retrieved via the Stitch MCP download_file tool (tools.stitch.download_file); image URLs extracted from the export. The single content photo was downloaded and converted to WebP (512x286) in public/images/book-viewing-standalone/preview-defender.webp via one sharp script in temp_images/ (temp_images/ removed afterwards). The export's two other image assets are the header/footer 'KHANS TRADING LTD' logo lockups, served from public/brand/ by the shared (public) layout shell instead of downloading them. Per the owner's business-data rule, the export's literal operating-hours table and 'Westlands Showroom' location name were replaced with src/config/site.ts placeholders ([ADDRESS], [Opening Hours]); the route is the owner-specified public /book-viewing. The export's inline success dialog (shown after submit) is kept as hidden presentational markup in the client leaf until the backend booking action is wired."
+}

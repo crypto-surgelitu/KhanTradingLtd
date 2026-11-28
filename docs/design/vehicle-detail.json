@@ -1,0 +1,93 @@
+{
+  "name": "projects/2730876000992488484/screens/4996cea691a2414ba675414ceee14208",
+  "title": "Vehicle Detail — KHANS TRADING Ltd (Desktop)",
+  "screenType": "DESIGN",
+  "deviceType": "DESKTOP",
+  "width": "2560",
+  "height": "7646",
+  "htmlCode": {
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/617715506777069726:download",
+    "mimeType": "text/html",
+    "name": "projects/2730876000992488484/files/617715506777069726"
+  },
+  "screenshot": {
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/12770950159364711242:download",
+    "mimeType": "image/jpeg",
+    "name": "projects/2730876000992488484/files/12770950159364711242"
+  },
+  "images": [
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuAMWXdefjRO0OlIaJwfVXTOcTcdCQ2QuMxFSpeVZn31_0kQ0CS17i9kpdiBDTXcfE2JmxkJ4hGRin7_wUTl4O0jStmRE0dLvfadUxcHLS5gGYq5lme3M5Bxu39AQgjAX8MZci2TaDYuN2hy0-jNHof9k5Or7BVwTJXyuJVK307BogwHi3cgTHZzl4NjSS9Qw6jBmB3herO8AxJt7d6KYAph9XjoCHqEC6ZOlRdm-U6XEJ4Z46ceXTxh",
+      "alt": "KHANS TRADING Ltd",
+      "role": "header logo lockup (shared brand asset, served from public/brand/)",
+      "local": null
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuBUal62qy1o0QUqccSX8ekcbs170tSzrFpiFfCCPCeRXGU20xPfi0sdAjgIDlEuPqFOm2l0s_jjS0-XdU5CqJ2rgACoalQXOTA-kIzLNtPfBHNkD886RokwM5fNcgA46F9qCiqzsP4QPrxg7jOJ0pgwGUQbnESdtdn427VXL4kc4ncAvQIHJRi_fhPm2p-f3_dj7yURTTCH7-1gmivteIll2QxpWj4qUeMThlakIqA",
+      "alt": "Modern studio shot of a 2021 Land Rover Defender 110 D300 HSE finished in Fuji White with Santorini Black gloss contrast roof and black styling pack. Editorial automotive lighting on clean neutral grey concrete floor, ultra-high resolution vehicle showcase with razor-sharp reflection lines.",
+      "role": "gallery cover — main studio shot",
+      "local": "gallery-cover-studio"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuDjuXWXKIN8fVnkSAvsTH7vlm_rgAetbTXwmWJK1biB8Loxqjd7kubFM5aYEtMhi-oXFXsAZCqFUL-qsj2a1l_mzhc4cfd3jLvD7wuYAoqUV4pO_vsughbXzveTGkIC2JMiQzLtu6u5Qk_KqNXCFUIETHB47pr_RRlh6ljICLs3kvdz-tDHFRWKAHCBghiOAPFYgrmOr7dpLhQg3hQbJ2jWds_Qdx-1pc8wfUQyMVg",
+      "alt": "Front three-quarter view of the Land Rover Defender 110 in Fuji white with dark tinted matrix LED headlights and satin dark wheels against modern architectural warehouse backdrop.",
+      "role": "gallery thumbnail 1 artwork (front three-quarter view; the export's thumb-1 target is the cover shot)",
+      "local": "gallery-front-three-quarter"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuAqkWJuXEThB2g71Ca7VVfJogr5uxcNL_V4O-0p7s64VHPEDV46rjYmLpi9qcsOpJdJwnZqFi90eQQHc4Dr0eieN3bHYyfRmLMYbGNp0Ec3ohsdphKFCImaA3sup_Z5AvMlI-07WPkcwPcemCH2QryoiKSPzJyRwi_xSxwyWYlL9mVavKuMiL700gG0f2Hj9G4phTPDKMrtpfoWE6acFD1SeVkAJvzM8DLzmf-TL6s",
+      "alt": "Rear profile of Land Rover Defender 110 showing spare wheel carrier on side-hinged tailgate, iconic vertical LED tail lights and gloss black bumper accents.",
+      "role": "gallery image 2 of 5 (rear profile)",
+      "local": "gallery-rear"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuBmyTXREDIigEWPpzhNQEryGOb49jWEDL_PQ48zqelTxuAC1N4kyvHrvLoOe5i5arEQoP8zewzYy3gxctwD2bZU-rSz_TYypGvOaLcjz3JAyTMWiLv0wXvr_kOOIM2kPpUS_70ikTuKqMj8YeBV0mygbPndeYDaEzdQZh6W5y4EpzGQAIMPek581TSYD7bekti7GkHiFVsj72ujol7FCUFt2vxPW0aJm7fhBV5W-Lc",
+      "alt": "Cabin view of Ebony Windsor leather interior cockpit of Defender 110, showing cross-car magnesium beam, center console refrigerator compartment and high-grade stitching.",
+      "role": "gallery image 3 of 5 (cabin interior)",
+      "local": "gallery-cabin"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuBC8U87zb93mEyD1Bd4o4OUCLWKidgnoX0DXAM5nY8FgUWuJYIemnKPe83Nt2Ii4X26TD5yNiea1F51Sc2lfepxwNWCqZYbLbbzzEG1aHfSjNZaUgDqyDWoi2veqhPSL_lVqVHWsGOLVz3IHKkdhvh_EJ_AHopMNSwIR38NOxFv21RRbcawQ6M1cjm_xcjoSuOyQyHTkwbaJElN3zayld3WDelBW3mk8ki70oY8tgg",
+      "alt": "High-definition driver cockpit display and 11.4 inch Pivi Pro infotainment screen of the Defender, displaying 3D terrain guidance and surround camera view.",
+      "role": "gallery image 4 of 5 (cockpit and infotainment)",
+      "local": "gallery-cockpit"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuBlttsTt_AhbrWupCa3qk7gebhGhqQky0K-8zq2MgzQI_3UAmQA6RC5taG9RVrxJUlAIStWDcqbQAUfg-Ms4tKwb-lfsn3dVMXe1XGzDZXsVBdGG2giY0agkJyWfrogiPbMW-31RcWZkfEXX7gg2AwDDHOFXK9fxiFCdxc2q3saYz_bXBnoUmH2LNCMh0i-_exd4RWA4Q9x8AWFkg4y91gqGboHX7f8uOOkscXu6rA",
+      "alt": "Interior looking upward through the sliding panoramic glass roof of the Defender 110, highlighting generous daylight illumination and suedecloth headlining.",
+      "role": "gallery image 5 of 5 (panoramic roof)",
+      "local": "gallery-roof"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuCvS7mB2Mws98D_pc3ZZLxB20WwikfjZE6mpCOGYISZFKHhOotne005ehKvFlPamUvi5BI_ZXuJW8HyQ8OlI-5TSvA9TKQjxP2gWvSTl2G0sPLDpxSCqiY7GXFCjgdX94AMEt2dpG4JBvxWmN93sS182mZCSnawnkTIDjyudM9IGXkTGm0RLityQgZWdYSw76wGVoCkazs9hU8sovPCJXYXXA6DgiT2KDsQ4JwJL3I",
+      "alt": "2020 Toyota Land Cruiser Prado TZ-G in pearl white with full body styling, chrome grille accents, and premium 19-inch split alloy wheels parked outdoors on high-end driveway.",
+      "role": "similar vehicle card 1 (Toyota Land Cruiser Prado TZ-G)",
+      "local": "similar-toyota-prado"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuCiWADh3v9bx_FGGgO33qJ4vZXJaaAGM_59tO1ge0f9JUJI7itbB8zqABIa3vT7W1COU08SY_BazfzTz3rUHpGFtgfKvJenQpMidBMa1hfw9PqbJ40DRtw64d2_f621SNg8akLEFL-v_pmY7UkNilGEhRg9wsQJydpwfnLAMEwjbsiQKn3cvAsjjgCIDLmhoZuvkmej_aTrQ5Rmvae58GWFiOj2EEf0WxbuKSjaB5E",
+      "alt": "2019 Mercedes-Benz GLE 400d AMG Line in Obsidian Black metallic finish, diamond radiator grille, multistream LED lights, elegant showroom spotlighting.",
+      "role": "similar vehicle card 2 (Mercedes-Benz GLE 400d AMG)",
+      "local": "similar-mercedes-gle-400d"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuAXtJow4hKJHZqoRlPq-JT0l_54dm8Fn0cC0BE22ZkF_OeW4AAqHU8Cuj0-7KU2fz1i9ka5MqJyACdvZJOC088Fq-gxFBI2vzzJ81WrznjO3v0YsRnlUmBqHAW2QA7NRw3gHcIQzhdbdtSIsihNhdVsVSzAYiEZ0sSX4RcXnbLgn0-4-wSwU-MrS6GRx5YyZZY12Bya0U17T_vWCZHOEaQa6wq6To5AzBGIDwnQSHE",
+      "alt": "2020 Porsche Cayenne E-Hybrid in Dolomite Silver with Acid Green brake calipers, RS Spyder design wheels, luxury editorial lighting.",
+      "role": "similar vehicle card 3 (Porsche Cayenne E-Hybrid)",
+      "local": "similar-porsche-cayenne"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuAVlX-dvKJN4b48LZwLnc-PgolUiBDTx0J0jDgvguvfsQIqb_wYlopvoXnTmHd7bdijXYnzLTjIj4thtE46ZHwCB8_nXPhhhUXyMmXPA4vo9NLeRXIcxkOXy_HP4nvmw4c7Z1ToQiQ-Mb7dMob2q513uoetXV2tRp45ZZFt0v4-lSGG68mIRzpHrk504YuDXCpPtowCNzTGHRH-W8Rrnb1v2gDWUli0CoCc1r4A1IU",
+      "alt": "2021 Range Rover Sport HSE Dynamic in Carpathian Grey metallic with black pack, red Brembo calipers, 21-inch gloss black rims on wet tarmac.",
+      "role": "similar vehicle card 4 (Range Rover Sport HSE Dynamic)",
+      "local": "similar-range-rover-sport"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuCbS5GtPvjReZgqxalAcwJtQNiBeCz_dPVs6B31fX7KaB1OTm5yk9591mF-fTAVNLMiqM9GC4Ht6fPRwVBi4tojR336MyelTykYXpfnpANB4ug7xtTVyUXC5Z1_NYaKpVI53ikDpQ1FdTYwIV7F7kBm8uD0Vt608p2yaaPVimGTjbsirhLO7sLkfsz52UcCO51N4V9P5XOu93tZ9Shm6hzk2YHX7kxQgMmCrhYLjN8Nu-ewogjwVEfe",
+      "alt": "KHANS TRADING Ltd",
+      "role": "footer logo lockup (shared brand asset, served from public/brand/)",
+      "local": null
+    }
+  ],
+  "_provenance": "Fetched 2026-11-28 via the Stitch MCP get_screen tool (tools.stitch.get_screen), Project 2730876000992488484, Screen 4996cea691a2414ba675414ceee14208, HTML via the Stitch MCP download_file tool (tools.stitch.download_file). Screen: DESIGN.md Section 6 Screen 3 (Vehicle Detail), desktop 2560x7646. Content photography (10 assets: 6 gallery + 4 similar-vehicle cards) downloaded to temp_images/ and converted to WebP in public/images/vehicle-detail/ via one sharp script, then temp_images/ removed. The two logo lockups are the shared brand assets served from public/brand/ by the (public) layout shell (AGENTS.md Section 6), so they are not converted. Export gallery model preserved: main cover + 5 thumbnails (front three-quarter, rear, cabin, cockpit, roof) with counter 'N / 5 Curated Angles'; the export's own galleryImages script targets [studio, rear, cabin, cockpit, roof], so thumbnail 1 artwork (front three-quarter) maps to the cover target exactly as exported (generator artifact preserved for fidelity). Business placeholders ([PHONE], [WHATSAPP], [ADDRESS]) come from src/config/site.ts; the export's sample financing partner names (alert-only copy) were dropped as invented business facts."
+}
