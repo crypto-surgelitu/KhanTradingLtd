@@ -1248,3 +1248,361 @@ export const paymentSettingsRefundWindows: PaymentSettingsOption[] = [
   { value: "same-day", label: "Same business day (Subject to Manager Override)" },
   { value: "custom", label: "[Custom banking arrangement]" },
 ];
+
+// MOCK: Admin Edit Vehicle screen sample data — clearly labelled placeholder
+// content per DESIGN.md Section 0.7 and AGENTS.md Section 2.4, mirroring the
+// approved Stitch export (docs/design/admin-edit-vehicle.json). Pre-fills the
+// edit form so the screen renders an existing listing, not a blank one.
+// Replace with the vehicle update contract when the backend lands
+// (TODO(KHANS TRADING Ltd / backend): features/vehicles/actions.ts).
+
+export type EditVehiclePhoto = {
+  id: string;
+  file: string;
+  size: string;
+  badge?: string;
+  cover?: boolean;
+  image: string;
+  imageAlt: string;
+};
+
+export const editVehiclePhotos: EditVehiclePhoto[] = [
+  {
+    id: "p1",
+    file: "01_front_three_quarter.jpg",
+    size: "4.2 MB",
+    badge: "Cover Photo",
+    cover: true,
+    image: "/images/admin-edit-vehicle/photo-01-front-three-quarter.webp",
+    imageAlt:
+      "Land Rover Defender 110 front three-quarter view parked on polished concrete studio floor, studio strobe lighting, razor sharp reflections on Fuji white bodywork.",
+  },
+  {
+    id: "p2",
+    file: "02_rear_elevation.jpg",
+    size: "3.8 MB",
+    image: "/images/admin-edit-vehicle/photo-02-rear-elevation.webp",
+    imageAlt:
+      "Land Rover Defender 110 rear quarter perspective showcasing squared LED taillights, full sized mounted spare tire, and quad-look rugged bumper.",
+  },
+  {
+    id: "p3",
+    file: "03_cockpit_windsor.jpg",
+    size: "5.1 MB",
+    badge: "Interior",
+    image: "/images/admin-edit-vehicle/photo-03-cockpit-windsor.webp",
+    imageAlt:
+      "High-end Land Rover Defender luxury cockpit showing Ebony Windsor leather seats, exposed structural dashboard beam with cross-car beam in light grey powder coat.",
+  },
+  {
+    id: "p4",
+    file: "04_infotainment_telemetry.jpg",
+    size: "3.4 MB",
+    badge: "Cockpit Tech",
+    image: "/images/admin-edit-vehicle/photo-04-infotainment.webp",
+    imageAlt:
+      "Detailed macro shot of Defender 110 Pivi Pro curved glass central infotainment screen and 12.3-inch interactive driver display with zero odometer error codes.",
+  },
+  {
+    id: "p5",
+    file: "05_d300_engine_bay.jpg",
+    size: "4.9 MB",
+    badge: "Mechanical",
+    image: "/images/admin-edit-vehicle/photo-05-engine-bay.webp",
+    imageAlt:
+      "Pristine showroom-detailed engine bay of Defender D300 twin-turbo diesel, clean factory stamping, pristine hose routing with zero fluid residue.",
+  },
+  {
+    id: "p6",
+    file: "06_panoramic_roof.jpg",
+    size: "2.9 MB",
+    image: "/images/admin-edit-vehicle/photo-06-panoramic-roof.webp",
+    imageAlt:
+      "Interior upward angle looking through full sliding panoramic glass roof of Land Rover Defender against architectural skylight, tinted privacy glass.",
+  },
+  {
+    id: "p7",
+    file: "07_alloy_wheel_rim.jpg",
+    size: "3.1 MB",
+    image: "/images/admin-edit-vehicle/photo-07-alloy-wheel.webp",
+    imageAlt:
+      "Extreme close up of Defender 20-inch Style 5098 5-spoke gloss black alloy wheels with Pirelli Scorpion all-terrain tires and spotless brake calipers.",
+  },
+  {
+    id: "p8",
+    file: "08_kra_kebs_inspection.pdf",
+    size: "1.8 MB",
+    badge: "Certificate",
+    image: "/images/admin-edit-vehicle/photo-08-inspection-certificate.webp",
+    imageAlt:
+      "Document scan of certified KEBS roadworthiness inspection report and Kenya Revenue Authority clearance stamped certificate on vehicle letterhead.",
+  },
+];
+
+export const editVehicle = {
+  ref: "REF #KT-841",
+  stockId: "KT-841",
+  title: "2021 Land Rover Defender 110 D300 HSE",
+  badge: "Flagship Spec",
+  vin: "SALWR2V48MA[381924]",
+  reg: "KDL [Pending]",
+  updatedNote: "Updated 2 hours ago by Tariq K.",
+  statusLabel: "In Stock · Active Listing",
+  visibilityLabel: "Published · Public",
+  featuredLabel: "Hero Slot #3",
+  heroImage: "/images/admin-edit-vehicle/hero-defender.webp",
+  heroAlt:
+    "High-end studio hero shot of a modern 2021 Land Rover Defender 110 in Fuji white with gloss black package, cinematic low-angle lighting, pristine luxury showroom condition, warm champagne bounce tone.",
+  slotsUsed: 8,
+  slotsTotal: 24,
+  basic: {
+    make: "Land Rover",
+    model: "Defender 110",
+    trim: "D300 HSE 3.0D MHEV",
+    year: "2021",
+    bodyStyle: "SUV / 4x4 Luxury",
+    colour: "Fuji White w/ Gloss Black Extended Pack",
+    description:
+      "Commanding presence and peerless off-road heritage converge in this 2021 Land Rover Defender 110 D300 HSE. Finished in pristine Fuji White with the Extended Gloss Black Design Pack, this unit boasts an unstrained 300hp inline-six twin-turbo diesel engine with mild-hybrid efficiency.\n\nImmaculately maintained with complete verified service provenance from official franchise dealers, sliding panoramic glass roof, Matrix LED lighting, and Windsor leather interior in Ebony.",
+    odometer: "28,450",
+    provenanceNote:
+      "JEVIC / QISJ Export verification certificate on record. Matching telemetry recorded in UK MOT logs.",
+    bayNote: "Assigned to primary Nairobi Westlands showroom floor, Bay #04.",
+    associate: "David Mutua",
+  },
+  pricing: {
+    asking: "14,800,000",
+    floor: "14,200,000",
+    landed: "11,650,000",
+    policy: "Negotiable (Capped at 4.2% Max)",
+    yieldPct: "21.28%",
+    marginAtAsking: "KES 3,150,000 gross margin at asking",
+    floorAmount: "KES 2,550,000",
+    floorMarginPct: "17.9% Margin",
+    costLines: [
+      { label: "FOB Purchase (UK)", amount: "KES 7,120,000" },
+      { label: "Maritime Freight & Insurance", amount: "KES 480,000" },
+      { label: "KRA Customs & Excise Duty", amount: "KES 3,680,000" },
+      { label: "Port Clearance & CFS Charges", amount: "KES 145,000" },
+      { label: "Showroom Prep & Ceramic Coating", amount: "KES 225,000" },
+    ],
+  },
+  specs: {
+    engine: "2,996 cc Twin-Turbo Diesel (3.0L MHEV)",
+    transmission: "8-Speed Automatic CommandShift",
+    drivetrain: "Permanent AWD w/ Terrain Response 2",
+    power: "300 PS / 650 Nm Torque",
+    fuel: "Ultra Low Sulphur Diesel (Euro 6)",
+    seats: "5 Executive (Optional Jump Seat Ready)",
+    options: [
+      "Electronic Air Suspension w/ Adaptive Dynamics",
+      "Meridian Surround Sound 700W (14 Speakers)",
+      "3D Surround Camera System w/ ClearSight Ground View",
+      "Sliding Panoramic Sunroof",
+      "Heated & Cooled 14-Way Memory Front Seats",
+    ],
+  },
+  tourUrl: "https://youtu.be/khans-def110-d300",
+} as const;
+
+export const editVehicleBodyStyleOptions = [
+  "SUV / 4x4 Luxury",
+  "Saloon / Sedan",
+  "Coupe",
+  "Pick-up Double Cab",
+];
+
+export const editVehicleFuelOptions = [
+  "Ultra Low Sulphur Diesel (Euro 6)",
+  "Petrol Premium",
+  "Plug-in Hybrid (PHEV)",
+];
+
+export const editVehiclePolicyOptions = [
+  "Negotiable (Capped at 4.2% Max)",
+  "Firm Fixed Price (No Discount)",
+  "Special Consignment Margin",
+];
+
+// MOCK: Admin Deal Detail screen sample data — clearly labelled placeholder
+// content per DESIGN.md Section 0.7 and AGENTS.md Section 2.4, mirroring the
+// approved Stitch export (docs/design/admin-deal-detail.json). Replace with
+// the deal detail contract when the backend lands
+// (TODO(KHANS TRADING Ltd / backend): features/deals/queries.ts + actions.ts).
+
+export type DealStageStep = {
+  n: string;
+  label: string;
+  note: string;
+  state: "done" | "active" | "pending";
+};
+
+export const dealDetail = {
+  reference: "#DL-2024-8842",
+  breadcrumbTitle: "Deal #DL-2024-8842 (2021 Land Rover Defender 110 D300 HSE)",
+  status: "Awaiting Finance Disbursement",
+  created: "Created 12 Oct 2024",
+  advisor: { initials: "TK", name: "Tariq Khan", role: "Senior Client Advisor" },
+  metrics: [
+    {
+      label: "Agreed Deal Price",
+      amount: "14,800,000",
+      tone: "ink" as const,
+      note: "Vehicle purchase specification",
+      noteTone: "mist" as const,
+    },
+    {
+      label: "Deposit Cleared (16.9%)",
+      amount: "2,500,000",
+      tone: "success" as const,
+      note: "2 Bank settlements verified",
+      noteTone: "success" as const,
+    },
+    {
+      label: "Financing Approved",
+      amount: "10,000,000",
+      tone: "info" as const,
+      note: "Stanbic Bank Kenya (Disbursal in transit)",
+      noteTone: "slate" as const,
+    },
+    {
+      label: "Outstanding Balance",
+      amount: "2,300,000",
+      tone: "champagne-dark" as const,
+      note: "Due at NTSA TIMS conveyance",
+      noteTone: "warning" as const,
+    },
+  ],
+  stages: [
+    { n: "1", label: "1. Enquiry", note: "12 Oct", state: "done" as const },
+    { n: "2", label: "2. Reserved", note: "14 Oct", state: "done" as const },
+    { n: "3", label: "3. Documents", note: "18 Oct", state: "done" as const },
+    { n: "4", label: "4. Financing & Pay", note: "Active Stage", state: "active" as const },
+    { n: "5", label: "5. Logbook Transfer", note: "Pending", state: "pending" as const },
+    { n: "6", label: "6. Handover", note: "Pending", state: "pending" as const },
+    { n: "7", label: "7. Completed", note: "Pending", state: "pending" as const },
+  ] satisfies readonly DealStageStep[],
+  customer: {
+    initials: "DK",
+    name: "Dr. David Kamau Mutua",
+    role: "Executive Partner, Mutua & Associates Advocates",
+    location: "Karen, Nairobi, Kenya",
+    badge: "VIP Client (2nd Deal)",
+    kraPin: "A004928172M",
+    kraNote: "Valid TCC attached",
+    idNumber: "#24819034",
+    idNote: "Kenyan Citizen (Scanned)",
+    phone: "+254 712 345 678",
+    phoneHref: "tel:+254712345678",
+    whatsappHref: "https://wa.me/254712345678",
+    email: "d.kamau@mutualaw.co.ke",
+    previous: "2019 Range Rover Sport (Reg KCP 912K)",
+    profileHref: "/admin/customers/david-kamau",
+  },
+  vehicle: {
+    id: "lr-992",
+    title: "2021 Land Rover Defender 110 D300 HSE",
+    edition: "Fuji White / Santorini Black Roof Edition",
+    stock: "Stock #LR-992",
+    reg: "Reg: KDL 482B",
+    mileage: "28,450 km",
+    engine: "3.0L Diesel (D300)",
+    bay: "Westlands Showroom - Bay 04",
+    vin: "SALWR2V48MA381924",
+    asking: "KSh 15,200,000",
+    discountNote: "Contract Price (Discount KSh 400k)",
+    contract: "KSh 14,800,000",
+    status: "Reserved for Delivery",
+    compliance: ["JEVIC Authenticated", "160-Point Pass", "Duty Fully Paid"],
+    image: "/images/admin-deal-detail/deal-vehicle-defender.webp",
+    imageAlt:
+      "Pristine 2021 Land Rover Defender 110 D300 HSE finished in Fuji White with Santorini Black contrast roof, parked cleanly inside an architectural Nairobi luxury automotive showroom with soft ambient spotlights and warm reflections.",
+  },
+  ledger: [
+    {
+      description: "Base Agreed Vehicle Price",
+      reference: "2021 Defender 110 D300 HSE",
+      date: "12 Oct 2024",
+      status: "Contracted",
+      statusTone: "ink" as const,
+      amount: "14,800,000",
+      amountTone: "ink" as const,
+    },
+    {
+      description: "Comprehensive Insurance & Logbook Transfer",
+      reference: "Complimentary promotional inclusion",
+      date: "12 Oct 2024",
+      status: "Waived",
+      statusTone: "champagne-dark" as const,
+      amount: "0",
+      amountTone: "slate" as const,
+    },
+    {
+      description: "Holding Reservation Deposit",
+      reference: "RTGS Stanbic Ref: #STB-9921448",
+      date: "14 Oct 2024",
+      status: "Verified",
+      statusTone: "success" as const,
+      amount: "-500,000",
+      amountTone: "success" as const,
+    },
+    {
+      description: "Stage 2 Commitment Deposit",
+      reference: "Bank Wire Ref: #STB-9981203",
+      date: "18 Oct 2024",
+      status: "Verified",
+      statusTone: "success" as const,
+      amount: "-2,000,000",
+      amountTone: "success" as const,
+    },
+    {
+      description: "Stanbic Bank Asset Finance Approval",
+      reference: "LPO Undertaking: #STAN-AF-2024-098",
+      date: "Today",
+      status: "Disbursal in Transit",
+      statusTone: "champagne-dark" as const,
+      amount: "-10,000,000",
+      amountTone: "info" as const,
+      highlighted: true,
+    },
+  ],
+  ledgerTotals: {
+    paymentsInTransit: "KSh 12,500,000",
+    remaining: "KSh 2,300,000",
+    remainingNote: "Payable via Banker's Cheque or RTGS upon NTSA inspection",
+    auditNote: "Audited by Finance desk",
+  },
+  timelineCount: "6 events logged",
+  timeline: [
+    {
+      title: "Stanbic Asset Finance LPO Issued",
+      when: "Today, 14:15",
+      note: "Asset finance facility of KSh 10M pre-approved. Letter of Undertaking verified by Alex Kariuki.",
+      tone: "champagne" as const,
+    },
+    {
+      title: "NTSA TIMS Docs Prepared",
+      when: "Yesterday, 16:30",
+      note: "Original logbook and transfer forms queued by Tariq Khan for conveyancing.",
+      tone: "graphite" as const,
+    },
+    {
+      title: "Commitment Payment Cleared",
+      when: "18 Oct, 11:20",
+      note: "Wire transfer of KSh 2,000,000 reconciled in Standard Chartered account.",
+      tone: "success" as const,
+    },
+    {
+      title: "Customer KYC Validated",
+      when: "18 Oct, 09:45",
+      note: "Certified National ID & KRA Tax Compliance Certificate recorded.",
+      tone: "slate" as const,
+    },
+    {
+      title: "Holding Deposit & Reservation",
+      when: "14 Oct, 15:10",
+      note: "KSh 500,000 holding deposit verified; vehicle reserved for Dr. David Kamau.",
+      tone: "slate" as const,
+    },
+  ],
+} as const;

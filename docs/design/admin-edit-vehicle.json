@@ -1,0 +1,75 @@
+{
+  "name": "projects/2730876000992488484/screens/2056629983ac4434b1e7fc86285aca51",
+  "title": "Admin Edit Vehicle — KHANS TRADING Ltd (Desktop)",
+  "screenType": "DESIGN",
+  "deviceType": "DESKTOP",
+  "width": "2560",
+  "height": "2992",
+  "htmlCode": {
+    "name": "projects/2730876000992488484/screens/2056629983ac4434b1e7fc86285aca51/fileEntries/html",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/2056629983ac4434b1e7fc86285aca51:download",
+    "mimeType": "text/html"
+  },
+  "screenshot": {
+    "name": "projects/2730876000992488484/screens/2056629983ac4434b1e7fc86285aca51/fileEntries/screenshot",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/screenshot_0006615a9eb186d504e74183112b6251:download",
+    "mimeType": "image/png"
+  },
+  "images": [
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuCaqR65zRbw4Ib1aAH8lwopmMmKGqfE03oJUwdUTqOaht6orcGWe2c73-ce9jfINY1sb2U53cyYSSdza6L6vdeNnsWqgSgpfuwp7YTe9fJw4YDqlmpDO1uZQXYX0RXH4zmcAV9oKkXbMoH1cAn9y8OHHv0N0VHrcxNGNhgnIvt1FVZDe5x3IQjRt77r3B07HnyyuKiUWte_D-_LfFBZJZTGlxDwqixLhVvU2MqVPXs",
+      "alt": "High-end studio hero shot of a modern 2021 Land Rover Defender 110 in Fuji white with gloss black package, cinematic low-angle lighting, pristine luxury showroom condition, warm champagne bounce tone.",
+      "role": "master vehicle summary card thumbnail",
+      "local": "hero-defender"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuBtQ8k3r3n6pkaIsa8f_B6CY8MpEnHP7VEAkH00znXI4Wcar-BzGhScMW5Q4T-tPdEhexrTaTcQNjEURIojL2kZfoIRBoA7NNunIaSU-KhxDYkkCeNAnEIwsELsl9K2pVGUEV2Nlknfb__zJzSFNibuOUdg1VsX1XJesVSUabhgQM5OlbLYxey7X8LP81moHySXzMCvbkAPedBWmY2ldzCDTsn669kc6Zzbz0YOr0I",
+      "alt": "Land Rover Defender 110 front three-quarter view parked on polished concrete studio floor, studio strobe lighting, razor sharp reflections on Fuji white bodywork.",
+      "role": "gallery photo 01 (cover photo)",
+      "local": "photo-01-front-three-quarter"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuCMjJvtZIXe6mcAk_E1490lvFns_2nfF6YiYutMgaU6wtbH6hxpMgYcR2T71OfTpjcn3Z3EYoYOW4p5W0kyM_Rw_5uIUacUGPCGE8iIIFRH4EEVK6WdIUz8lyNPNJQEnY1UYTHaHjlG-_OVDOkYCUDSGul0l1rUWDCZXpPsxsQm-ILMAsKpiqGEhM0YjBFbOE2l7DWMid6O8sB-ANRvehJNTtZQ22idjXHXzNWb1AA",
+      "alt": "Land Rover Defender 110 rear quarter perspective showcasing squared LED taillights, full sized mounted spare tire, and quad-look rugged bumper.",
+      "role": "gallery photo 02 (rear elevation)",
+      "local": "photo-02-rear-elevation"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuBoNCXl7-7RThp8AeOMGgLz2qi3JB_8VURfEgESW_Lk4M9CMzmtxj8SVYTQc7e5LavBCM_YQjpL6UPhVEm1Sp_htjW9NecvWDaMHvLZJXSAN5RV9-biDTV9E0FQDdy7BfMYIYjg-IrlRRNuTUyYVi-7gc6G0U6wfaeVrbZ54ufUwRZOaeLj_qwJD5nRbU4wrLD3ORUtXUT4TfcP-SHFFm9p05r8JwG3rUePLr13sKA",
+      "alt": "High-end Land Rover Defender luxury cockpit showing Ebony Windsor leather seats, exposed structural dashboard beam with cross-car beam in light grey powder coat.",
+      "role": "gallery photo 03 (interior cockpit)",
+      "local": "photo-03-cockpit-windsor"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuAtWsL7oo6FnnKGjXPV7NoTyMUyGk_Z5FhOzfi5dskLteHK74ck7P7450YuJfnmET64gU95sselrnPkGVPPZLrkGV6hJX5ycmKTJ_GXrcJop4xHeU0-ekwK1ZmJTJCEspH_pk88SXuL65i4L7FixSzsx8YLWKsXdFZM-TDbopOI1tt1DCYro0DJJUQjqDRor6ANzFozkzH9Rfi_aIbMsTvsgHgDB9SfDXVPIRvCiMc",
+      "alt": "Detailed macro shot of Defender 110 Pivi Pro curved glass central infotainment screen and 12.3-inch interactive driver display with zero odometer error codes.",
+      "role": "gallery photo 04 (infotainment)",
+      "local": "photo-04-infotainment"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuDdO7i7yYX5PdxS_Dv02TFD8Ur3Tjek6UbwGTeIEgTG7r_lRYXcyvUxRC35aEaailKtopMZDpFxw_yWNoTDmJn9-LdhI7PFUkTjQukW3Ok8-_U6a48E6uF-_OXZ7WEup0i7zCMuF_Fyg1hHlv2a4_ljzAvzK25Obk_eJXp3f28w2CevNrrebgtnxbDZO_A9mfbfg8nSNr1rorA1ddHjbIYXT_HGi-YtG_r-E3_Qs0U",
+      "alt": "Pristine showroom-detailed engine bay of Defender D300 twin-turbo diesel, clean factory stamping, pristine hose routing with zero fluid residue.",
+      "role": "gallery photo 05 (engine bay)",
+      "local": "photo-05-engine-bay"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuDNu4zprOHTDTzOatEavCHcFSMxTy8JtS0vi0j42FfY7K890HvAK5RYkh1fDUvgfAox5LKbWVb0sx5qqGtLGslkjbMEOwwfClLqe5yimu7CrAfvL_Vk_UEvAFDEOMzt8XRj4mXpikYMgcEdlW-ekA7oiIbzVJUL1ZWkf7nsBhCu8dD2PKjCMKw1nKaNBk6xol5kN-fBlmw-BTECB8XzbCUQh-d8Ts9X3jwmjzwRFbw",
+      "alt": "Interior upward angle looking through full sliding panoramic glass roof of Land Rover Defender against architectural skylight, tinted privacy glass.",
+      "role": "gallery photo 06 (panoramic roof)",
+      "local": "photo-06-panoramic-roof"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuDX1iRP5gbUWwVz-P25R6hWwnjYEZqU2YOCCIYNE-6FndTuraSDYLLkQq7ZwaHCQ4aue_O2Pkj71RhtkY0570WfTiSyac7tduLE0QAOaRREBtXuuXI-_MWf3VlJ8Zsrh0n8jOcy3NZE2ZM6kiHvTF2i9uWJXqnTfIrRaH8f0D4dlbCx1fKQGsg7A-TsPurv0LbEZxmpRDUQ-S_QeQee4HxXRKNU9XuVItB7Var6eTQ",
+      "alt": "Extreme close up of Defender 20-inch Style 5098 5-spoke gloss black alloy wheels with Pirelli Scorpion all-terrain tires and spotless brake calipers.",
+      "role": "gallery photo 07 (alloy wheel)",
+      "local": "photo-07-alloy-wheel"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuCOuq9qiTiL0je3eXNWtQfy3bKaa05f55JQI-TgMsUErI7EE_ZLV6sd5RUdKCqI9lF_bdztkbTLjg1sVWUY5KASirYspKAeBsAtR_AreSHEBM-23XyDDFm_6LekkBK9D7IZi9NHt8KRV-jwVJMzdC10gDkZRkWK8vj0jbj7xUHXfBrAcVotonXL5NxXEVR7GnaKuHFrwbfWZYMzuR9OWlH4Kv35EqftAohUWWwdYV4",
+      "alt": "Document scan of certified KEBS roadworthiness inspection report and Kenya Revenue Authority clearance stamped certificate on vehicle letterhead.",
+      "role": "gallery photo 08 (inspection document scan, shown as .pdf asset)",
+      "local": "photo-08-inspection-certificate"
+    }
+  ],
+  "_provenance": "Fetched 2026-11-28 via the Stitch MCP get_screen tool (tools.stitch.get_screen), Project 2730876000992488484, Screen 2056629983ac4434b1e7fc86285aca51. Full HTML retrieved via the Stitch MCP download_file tool (tools.stitch.download_file); image URLs extracted from the export. The nine content photos (summary thumbnail + 8 gallery assets) were downloaded to temp_images/ and converted to WebP in public/images/admin-edit-vehicle/ via one sharp script (temp_images/ removed afterwards). The export's other image asset is the sidebar 'khans_logo_white_tight.png' logo lockup, served from public/brand/ by the shared AdminShell instead of downloading it. The route is the owner-specified /admin/vehicles/[id]/edit; the export's tab panes carry pre-filled SAMPLE vehicle data (2021 Land Rover Defender 110 D300 HSE, REF #KT-841) kept verbatim in src/features/admin/mocks.ts as clearly labelled mock content. Costing figures are SAMPLE mock data shown inside the admin UI (DESIGN.md 7.4 restricts costing to Owner/Manager/Accounts at the RLS layer). The form is presentational: no submit logic invented, TODO marks where the backend vehicle-update wiring goes."
+}

@@ -1,0 +1,27 @@
+{
+  "name": "projects/2730876000992488484/screens/e7d2628dd693409cbb53f02194e321f3",
+  "title": "Admin Deal Detail — KHANS TRADING Ltd (Desktop)",
+  "screenType": "DESIGN",
+  "deviceType": "DESKTOP",
+  "width": "2560",
+  "height": "4298",
+  "htmlCode": {
+    "name": "projects/2730876000992488484/screens/e7d2628dd693409cbb53f02194e321f3/fileEntries/html",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/e7d2628dd693409cbb53f02194e321f3:download",
+    "mimeType": "text/html"
+  },
+  "screenshot": {
+    "name": "projects/2730876000992488484/screens/e7d2628dd693409cbb53f02194e321f3/fileEntries/screenshot",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/screenshot_0006615adf974c220968962f631ca853:download",
+    "mimeType": "image/png"
+  },
+  "images": [
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuCFgyhadg-CPcWRSKjzkgQAa5VhssIwA8JG7GuBQme5YTVDx_cEP3at20xJj1OEwzjubMj69F58emeEnL3wcw7bmDZtFdZhrr9xSBbD9K4o8P3CoUva3NH-w_0KESrWL3LE-RoACQSdIEXDLxgZ_l6bXFCV8otsvoTtdUmxEhnq0f8MLcofr8Dcw0khUWUDqMZ0o8tIpwWFs_6oH5aMW0DC-xkdqWx3g-zFxVEoc7c",
+      "alt": "Pristine 2021 Land Rover Defender 110 D300 HSE finished in Fuji White with Santorini Black contrast roof, parked cleanly inside an architectural Nairobi luxury automotive showroom with soft ambient spotlights and warm reflections.",
+      "role": "contracted vehicle thumbnail in the deal detail vehicle card",
+      "local": "deal-vehicle-defender"
+    }
+  ],
+  "_provenance": "Fetched 2026-11-28 via the Stitch MCP get_screen tool (tools.stitch.get_screen), Project 2730876000992488484, Screen e7d2628dd693409cbb53f02194e321f3. Full HTML retrieved via the Stitch MCP download_file tool (tools.stitch.download_file); image URLs extracted from the export. The single content photo (contracted vehicle thumbnail) was downloaded to temp_images/ and converted to WebP (512x279) in public/images/admin-deal-detail/deal-vehicle-defender.webp via one sharp script (temp_images/ removed afterwards). The export's other image asset is the sidebar 'khans_logo_white_tight.png' logo lockup, served from public/brand/ by the shared AdminShell instead of downloading it. The route is the owner-specified /admin/deals/[id]. Deal, customer, vehicle, ledger and timeline values are clearly labelled SAMPLE mock data in src/features/admin/mocks.ts (dealDetail), matching DESIGN.md Section 8 Admin Screen H; customer contact links are mock values (wa.me / tel / mailto treated as external URLs). The form and menu interactions (overflow dropdown, quick-note input) are presentational client leaves with TODO markers where the backend deal-actions wiring goes."
+}
