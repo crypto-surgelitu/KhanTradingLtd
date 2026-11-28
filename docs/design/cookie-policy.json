@@ -1,0 +1,19 @@
+{
+  "name": "projects/2730876000992488484/screens/169bf4e1547b48a89b63e10b6f9e02b6",
+  "title": "Cookie Policy — KHANS TRADING Ltd (Desktop)",
+  "screenType": "DESIGN",
+  "deviceType": "DESKTOP",
+  "width": "2560",
+  "height": "10706",
+  "htmlCode": {
+    "name": "projects/2730876000992488484/files/16960628955801111242",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/16960628955801111242:download",
+    "mimeType": "text/html"
+  },
+  "screenshot": {
+    "name": "projects/2730876000992488484/files/9467207890820538953",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/9467207890820538953:download",
+    "mimeType": "image/png"
+  },
+  "_provenance": "Fetched 2026-11-28 via the Stitch MCP get_screen tool (tools.stitch.get_screen), Project 2730876000992488484, Screen 169bf4e1547b48a89b63e10b6f9e02b6, html file via the Stitch MCP download_file tool. The export contains no content photography (its only two image assets are the header and footer logo lockups), so no public/images/cookie-policy/ WebP assets were needed: the shared header and footer serve the logos from public/brand/. The screen is DESIGN.md Section 6 Screen 12B (Cookie Policy): breadcrumb, compact legal hero with compliance metadata pills (Last updated [DATE], ODPC Compliant, Consent Lifecycle 12 Months), a sticky 7-item table of contents with a Manage Preferences trigger and a Compliance Desk contact card, an At a Glance executive summary, seven numbered policy sections (01 What Are Cookies, 02 How We Use Cookies, 03 Cookie Categories & Audit, 04 Third-Party Cookies, 05 Managing Your Preferences, 06 Browser Controls, 07 Policy Updates & Contact), and the Cookie Preferences modal (Strictly Necessary / Analytics / Marketing toggles, Reject Non-Essential + Save Preferences). NOTE: the export's Section 03 body is an empty placeholder comment; its table was composed strictly from the export's own category wording (At a Glance card + preferences modal) per DESIGN.md Section 12B. All policy text is the export's clearly-labelled SAMPLE content."
+}

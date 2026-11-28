@@ -1,0 +1,32 @@
+{
+  "name": "projects/2730876000992488484/screens/e4b2510ab64846d0a2a3ce5ac6166d1e",
+  "title": "Terms of Service — KHANS TRADING Ltd (Desktop)",
+  "screenType": "DESIGN",
+  "deviceType": "DESKTOP",
+  "width": "2560",
+  "height": "12030",
+  "htmlCode": {
+    "name": "projects/2730876000992488484/files/e4b2510ab64846d0a2a3ce5ac6166d1e",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/e4b2510ab64846d0a2a3ce5ac6166d1e:download",
+    "mimeType": "text/html"
+  },
+  "screenshot": {
+    "name": "projects/2730876000992488484/files/screenshot_00066133e4a244d00356cb517c14c08b",
+    "downloadUrl": "https://stitch.googleapis.com/v1/projects/2730876000992488484/files/screenshot_00066133e4a244d00356cb517c14c08b:download",
+    "mimeType": "image/png"
+  },
+  "images": [
+    {
+      "url": "https://lh3.googleusercontent.com/aida-public/AB6AXuB4DqQyDE59JMU2DMBWg05h-msGQj1XZe_j32P2FNC7VCbJI0vCg3fd_jTwj_qZa7TspwZZTFLGYfFpuehDf_qiB839CnD2oflcU3x48P3s4ChFhMDqYcJK3_gcJnHiKqdJuCyMs6aW-WNP6_vpxk-ajLbf9wmbWOFSP8SfCG689w88LWDgs7xgy9T4lteZ_Er8R0jjIkoRhCtUZnr60gztzdjoLlYR0HMcpb2vdYeKwpJ5o3YZzDsm",
+      "alt": "KHANS TRADING LTD",
+      "role": "header logo lockup (shared brand asset, served from public/brand/)"
+    },
+    {
+      "url": "https://lh3.googleusercontent.com/aida/ALJJyrCWOuut0PB--NcUrG6A0zbyq2dVRGTp-7uWVQXSbePuAArGrGvIRj_INLAb7zsgzW5ghmaEvbB_djfbnj8785LWrT8vSIf3WI3CTPMX-q247abBLzqpRrad_90pzyYbiiOkfK3EU06Ou7vSJBzs81hzEp4_yKfg3b9kXBSlN2JS30ECWKrOQa635kO4of_6CuO5Z8DRLEhkLTgzXmR9LxvZA1CFg2sjfphVt_2jdfafHOaBq_78GeeZtSM",
+      "alt": "KHANS TRADING LTD",
+      "role": "footer logo lockup (shared brand asset, served from public/brand/)",
+      "note": "download returned an HTML error page (asset URL not directly fetchable); duplicate brand lockup, not needed"
+    }
+  ],
+  "_provenance": "Fetched 2026-11-28 via the Stitch MCP get_screen tool (tools.stitch.get_screen), Project 2730876000992488484, Screen e4b2510ab64846d0a2a3ce5ac6166d1e, HTML via the Stitch MCP download_file tool (tools.stitch.download_file). The export contains no content photography: its only two image assets are the header and footer 'KHANS TRADING LTD' logo lockups (512x172 header PNG; the footer asset URL returned an HTML error page), which are served from public/brand/ by the shared (public) layout shell per AGENTS.md Section 6, so no public/images/terms/ WebP assets were needed and the sharp conversion script exited gracefully with nothing to convert (temp_images/ removed). The screen is DESIGN.md Section 6 Screen 12B (Terms of Service): breadcrumb, compact legal hero with metadata pills (Last updated [DATE], Governed by Laws of Kenya), a sticky 'Index of Articles' table of contents (09 sections) with a Download Terms PDF trigger and a Corporate Legal Desk contact card, a 'Terms at a Glance' executive summary (4 covenant cards), and nine numbered articles (Using This Website; Vehicle Listings & Pricing Accuracy; Reservations & Holding Deposits; Payments, Settlement & Asset Finance; Viewings & Accompanied Test Drives; Vehicle Inspection, Condition & Logbooks; Limitation of Liability & Warranties; Governing Law & Dispute Resolution; Contact Information & Showroom Desk with the WhatsApp Legal Desk / Call Showroom CTA). All legal wording is the export's SAMPLE template text verbatim (DESIGN.md 12B note: requires qualified legal review before launch). Header/footer are the shared (public) layout shell, not copied into the page. Business placeholders ([EMAIL], [PHONE], [ADDRESS], [Opening Hours]) come from src/config/site.ts."
+}
