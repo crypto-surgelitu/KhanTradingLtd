@@ -110,6 +110,8 @@ export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
           </Link>
           <a
             href="https://wa.me/[WHATSAPP]"
+            target="_blank"
+            rel="noopener noreferrer"
             aria-label={`Enquire about ${vehicle.make} ${vehicle.model} on WhatsApp`}
             className={cn(
               buttonVariants({ variant: "primary", size: "icon" }),

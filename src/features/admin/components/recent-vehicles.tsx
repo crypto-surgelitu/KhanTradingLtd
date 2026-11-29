@@ -12,7 +12,7 @@ export function RecentVehicles() {
       <AdminSectionHeader
         title="Recently added vehicles"
         caption="Showroom updates"
-        viewAllHref="/admin/vehicles"
+        viewAllHref="/admin/inventory"
         viewAllLabel="Inventory catalog"
       />
 

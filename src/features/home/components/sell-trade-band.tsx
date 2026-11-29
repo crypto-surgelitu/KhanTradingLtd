@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 
 // DESIGN.md Screen 1 section 8: graphite band with headline, short copy and
@@ -18,9 +19,9 @@ export function SellTradeBand() {
             conditions with zero obligation.
           </p>
         </div>
-        <a href="/sell" className={buttonVariants({ variant: "accent" })}>
+        <Link href="/sell-or-trade" className={buttonVariants({ variant: "accent" })}>
           Get a valuation
-        </a>
+        </Link>
       </div>
     </section>
   );

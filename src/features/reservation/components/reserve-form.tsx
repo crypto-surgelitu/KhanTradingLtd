@@ -43,8 +43,9 @@ export function ReserveForm() {
       <fieldset className="flex flex-col gap-4">
         <legend className="sr-only">Deposit payment method</legend>
 
-        <label className="relative">
+        <div className="relative">
           <input
+            id="deposit-method-bank"
             type="radio"
             name="deposit_method"
             value="bank_transfer"
@@ -52,15 +53,18 @@ export function ReserveForm() {
             className="peer sr-only"
           />
           <div className={methodCardClasses}>
-            <div className="flex flex-wrap items-center gap-3">
+            <label
+              htmlFor="deposit-method-bank"
+              className="flex cursor-pointer flex-wrap items-center gap-3"
+            >
               <Landmark aria-hidden="true" className="size-6 text-champagne" strokeWidth={1.5} />
-              <p className="font-heading text-h3 lg:text-h3-lg">
+              <span className="font-heading text-h3 lg:text-h3-lg">
                 Direct Bank Transfer (EFT / RTGS / Cheque)
-              </p>
+              </span>
               <span className="inline-flex items-center rounded-full bg-champagne-tint px-2.5 py-1 font-body text-caption font-medium text-champagne-dark">
                 Recommended
               </span>
-            </div>
+            </label>
             <p className="font-body text-small text-slate">
               Direct corporate clearance into KHANS TRADING verified treasury
               accounts. Same-day settlement verification.
@@ -120,7 +124,7 @@ export function ReserveForm() {
               </p>
             </div>
           </div>
-        </label>
+        </div>
 
         <label className="relative">
           <input type="radio" name="deposit_method" value="showroom" className="peer sr-only" />
@@ -146,15 +150,24 @@ export function ReserveForm() {
           </div>
         </label>
 
-        <label className="relative">
-          <input type="radio" name="deposit_method" value="finance" className="peer sr-only" />
+        <div className="relative">
+          <input
+            id="deposit-method-finance"
+            type="radio"
+            name="deposit_method"
+            value="finance"
+            className="peer sr-only"
+          />
           <div className={methodCardClasses}>
-            <div className="flex flex-wrap items-center gap-3">
+            <label
+              htmlFor="deposit-method-finance"
+              className="flex cursor-pointer flex-wrap items-center gap-3"
+            >
               <Wallet aria-hidden="true" className="size-6 text-champagne" strokeWidth={1.5} />
-              <p className="font-heading text-h3 lg:text-h3-lg">
+              <span className="font-heading text-h3 lg:text-h3-lg">
                 Financed Purchase (Bank Asset Finance or Sacco)
-              </p>
-            </div>
+              </span>
+            </label>
             <p className="font-body text-small text-slate">
               Financing through an institutional asset lender? We issue proforma
               invoices directly to all accredited financial institutions.
@@ -186,7 +199,7 @@ export function ReserveForm() {
               </div>
             </div>
           </div>
-        </label>
+        </div>
       </fieldset>
 
       <div className="flex items-start gap-3 rounded-md bg-champagne-tint p-4">

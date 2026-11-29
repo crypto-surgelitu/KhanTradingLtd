@@ -95,7 +95,7 @@ export function SiteHeader({ variant }: SiteHeaderProps = {}) {
             <Search aria-hidden="true" className="size-5" strokeWidth={1.5} />
           </Link>
           <Link
-            href="/saved"
+            href="/saved-vehicles"
             aria-label="Saved vehicles, 0 saved"
             className={
               buttonVariants({
@@ -112,6 +112,8 @@ export function SiteHeader({ variant }: SiteHeaderProps = {}) {
           {/* Between 1024px and 1180px the WhatsApp action is icon-only (5.1). */}
           <a
             href={siteConfig.links.whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
             aria-label="WhatsApp us"
             className={
               buttonVariants({
@@ -124,6 +126,8 @@ export function SiteHeader({ variant }: SiteHeaderProps = {}) {
           </a>
           <a
             href={siteConfig.links.whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
             className={
               buttonVariants({ variant: dark ? "accent" : "secondary" }) +
               " hidden xl:inline-flex"

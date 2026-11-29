@@ -395,7 +395,7 @@ export default function AdminDealDetailPage() {
 
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone pt-6">
               <Link
-                href={`/admin/vehicles/${deal.vehicle.id}`}
+                href={`/vehicles/${deal.vehicle.id}`}
                 className="flex h-10 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone"
               >
                 <Eye aria-hidden="true" className="size-4" strokeWidth={1.5} />

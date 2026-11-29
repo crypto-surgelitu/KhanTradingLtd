@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 
 const panels = [
@@ -28,7 +29,7 @@ export function CollectionPanels() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           {panels.map((panel) => (
-            <div
+            <article
               key={panel.title}
               className="relative flex aspect-panel items-end overflow-hidden rounded-md"
             >
@@ -48,21 +49,21 @@ export function CollectionPanels() {
                   {panel.title}
                 </h2>
                 <div className="flex flex-wrap items-center gap-4">
-                  <a
+                  <Link
                     href={panel.exploreHref}
                     className={buttonVariants({ variant: "accent" })}
                   >
                     Explore
-                  </a>
-                  <a
+                  </Link>
+                  <Link
                     href="/vehicles"
                     className={buttonVariants({ variant: "ghostWhite" })}
                   >
                     View inventory
-                  </a>
+                  </Link>
                 </div>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       </div>

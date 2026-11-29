@@ -55,29 +55,32 @@ export function CustomerTabs({ overview }: CustomerTabsProps) {
         ))}
       </div>
 
-      {active === "overview" ? (
-        <div role="tabpanel" id="customer-panel-overview" aria-labelledby="customer-tab-overview">
-          {overview}
-        </div>
-      ) : (
+      {customerDetailProfile.tabs.map((tab) => (
         <div
+          key={tab.id}
           role="tabpanel"
-          id={`customer-panel-${active}`}
-          aria-labelledby={`customer-tab-${active}`}
-          className="flex flex-col items-center gap-4 rounded-md border border-stone bg-white px-6 py-16 text-center"
+          id={`customer-panel-${tab.id}`}
+          aria-labelledby={`customer-tab-${tab.id}`}
+          hidden={active !== tab.id}
         >
-          <Inbox aria-hidden="true" className="size-10 text-mist" strokeWidth={1.5} />
-          <p className="font-body text-body-l text-slate">
-            This section of the customer record is not connected yet.
-          </p>
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center rounded-sm border border-ink px-6 font-body text-button text-ink transition-colors hover:bg-ink hover:text-white"
-          >
-            View full timeline
-          </button>
+          {tab.id === "overview" ? (
+            overview
+          ) : (
+            <div className="flex flex-col items-center gap-4 rounded-md border border-stone bg-white px-6 py-16 text-center">
+              <Inbox aria-hidden="true" className="size-10 text-mist" strokeWidth={1.5} />
+              <p className="font-body text-body-l text-slate">
+                This section of the customer record is not connected yet.
+              </p>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center rounded-sm border border-ink px-6 font-body text-button text-ink transition-colors hover:bg-ink hover:text-white"
+              >
+                View full timeline
+              </button>
+            </div>
+          )}
         </div>
-      )}
+      ))}
     </div>
   );
 }

@@ -37,6 +37,8 @@ export function ContactDetails() {
         <p className="font-heading text-h3 lg:text-h3-lg">{siteConfig.whatsapp}</p>
         <a
           href={siteConfig.links.whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
           className={`${actionClasses} pt-1`}
         >
           Message on WhatsApp
@@ -76,7 +78,9 @@ export function ContactDetails() {
         <p className="font-body text-small text-slate">{siteConfig.address}</p>
         <p className="font-body text-small text-slate">Nairobi, Kenya</p>
         <a
-          href={siteConfig.links.whatsapp}
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(siteConfig.address)}`}
+          target="_blank"
+          rel="noopener noreferrer"
           className={`${buttonVariants({ variant: "secondary" })} mt-2`}
         >
           Get directions

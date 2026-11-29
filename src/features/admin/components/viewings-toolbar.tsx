@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ChevronLeft, ChevronRight, Filter, Settings, Timer } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { viewingsStats, viewingsToolbarOptions } from "@/features/admin/mocks";
@@ -55,13 +56,13 @@ export function ViewingsToolbar() {
               </button>
             ))}
           </div>
-          <a
-            href="#availability"
+          <Link
+            href="/admin/settings"
             className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-stone bg-white px-4 font-body text-small font-medium text-ink transition-colors hover:bg-champagne-tint"
           >
             <Settings aria-hidden="true" className="size-5" strokeWidth={1.5} />
             Availability settings
-          </a>
+          </Link>
         </div>
       </div>
 

@@ -56,6 +56,8 @@ export function VisitUsSection() {
               </a>
               <a
                 href={siteConfig.links.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
                 className={buttonVariants({ variant: "secondary" })}
               >
                 <MessageCircle

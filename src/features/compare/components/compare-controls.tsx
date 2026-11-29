@@ -49,7 +49,7 @@ export function CompareControls({ children }: CompareControlsProps) {
               onChange={(event) => setHighlightDiffs(event.target.checked)}
               className="peer sr-only"
             />
-            <span className="h-6 w-11 rounded-full bg-stone peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:content-[''] peer-checked:after:translate-x-5" />
+            <span className="h-6 w-11 rounded-full bg-stone peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white peer-checked:after:translate-x-5" />
             <span className="ml-3 font-body text-small font-medium text-ink">
               Highlight differences only
             </span>

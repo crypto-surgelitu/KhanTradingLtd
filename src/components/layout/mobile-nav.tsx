@@ -109,6 +109,8 @@ export function MobileNav({ navLinks }: MobileNavProps) {
           <div className="mt-auto flex flex-col gap-4 border-t border-graphite px-4 py-8">
             <a
               href={siteConfig.links.whatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
               className={buttonVariants({ variant: "accent" })}
             >
               Contact us on WhatsApp

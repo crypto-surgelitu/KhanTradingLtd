@@ -21,7 +21,7 @@ export function PaymentsToolbarTabs() {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
       <div
-        role="tablist"
+        role="group"
         aria-label="Payments views"
         className="flex flex-wrap items-center gap-2 rounded-md bg-ivory p-1"
       >
@@ -29,8 +29,6 @@ export function PaymentsToolbarTabs() {
           <button
             key={tab.label}
             type="button"
-            role="tab"
-            aria-selected={tab.active}
             className={
               tab.active
                 ? "rounded-sm bg-white px-4 py-1.5 font-body text-small font-medium text-ink shadow-sm"

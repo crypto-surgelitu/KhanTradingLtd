@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Search } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
@@ -35,12 +36,12 @@ export function HeroSection() {
             Premium vehicles. Honest dealing. Curated for Kenyan roads.
           </p>
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <a href="/vehicles" className={buttonVariants({ variant: "accent" })}>
+            <Link href="/vehicles" className={buttonVariants({ variant: "accent" })}>
               Browse vehicles
-            </a>
-            <a href="/sell" className={buttonVariants({ variant: "ghostWhite" })}>
+            </Link>
+            <Link href="/sell-or-trade" className={buttonVariants({ variant: "ghostWhite" })}>
               Sell or trade in
-            </a>
+            </Link>
           </div>
         </div>
 
