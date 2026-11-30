@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { CookieBanner } from "@/components/shared/cookie-banner";
+import { ScrollToTop } from "@/components/shared/scroll-to-top";
 import { ToastProvider } from "@/components/shared/toast-provider";
 import { WhatsAppFloat } from "@/components/shared/whatsapp-float";
 import { ScrollRevealObserver } from "@/features/shared/components/scroll-reveal-observer";
@@ -19,6 +20,7 @@ export default function PublicLayout({
       <main className="motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-design">
         <ScrollRevealObserver />
         {children}
+        <ScrollToTop />
       </main>
       <SiteFooter />
       <WhatsAppFloat />

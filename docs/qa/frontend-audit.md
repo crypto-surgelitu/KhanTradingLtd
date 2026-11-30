@@ -262,3 +262,75 @@ Verified clean (no issue):
 ### Verdict
 
 **PASS WITH FINDINGS.** No CRITICAL or HIGH issues — 1 MEDIUM (declare or drop the `notFound()` routing change in `vehicles/[id]/page.tsx`) and 4 LOW. The toast, skeletons, focus ring and scrollbar utilities meet DESIGN.md/AGENTS.md; none of the findings block merge.
+
+---
+
+## Phase 6 micro-interactions — 2026-12-01
+
+Companion pass to the "(fresh audit)" section above. Read-only audit of the Phase 6 micro-interaction changes, re-verified at HEAD `404e9e0` (the Phase 6 diff landed in `773e155`; `404e9e0` closed several earlier LOWs mid-audit — those are marked RESOLVED below). Scope audited: `toast-provider.tsx`, `(public)/layout.tsx`, `favourite-toggle-button.tsx`, `vehicle-quick-actions.tsx`, `vehicle-gallery.tsx` + `vehicles/[id]/page.tsx`, `skeleton.tsx`, `vehicle-card-skeleton.tsx`, both `loading.tsx` files, `tailwind.config.ts`, `admin-shell.tsx`, `button.tsx`, `faq/page.tsx`. No source files were modified by this auditor.
+
+### Findings
+
+| # | Severity | File | Line(s) | Rule Violated | Description | Status |
+|---|----------|------|---------|---------------|-------------|--------|
+| 1 | MEDIUM | src/components/shared/toast-provider.tsx | 26, 77-89, 103-113 | AGENTS.md §5 (shared code is domain-agnostic) | The shared toast API hard-codes the saved-vehicles domain: `type ToastVariant = "saved" \| "removed"`, `Heart`/`HeartOff` icons, and `variant = "saved"` as the default. AGENTS.md §5 requires `components/shared/` to stay domain-agnostic, so any future non-save toast must either fake a save variant or render a heart by default. Pass the icon (or none) in from the caller, or keep the provider neutral. | OPEN |
+| 2 | MEDIUM | src/components/shared/favourite-toggle-button.tsx; src/features/vehicles/components/vehicle-quick-actions.tsx; src/features/vehicles/components/vehicle-gallery.tsx | 28-35; 24-31; 44-51 | AGENTS.md §7 (DRY after the third repetition) | The identical save-toggle handler (`showToast(saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles", saved ? "removed" : "saved"); toggleSaved(vehicleId)`) now exists in three files — the extraction threshold has been reached. Extract a shared hook so the message, variant and ordering cannot drift between the card, the sidebar and the gallery. | OPEN |
+| 3 | LOW | src/app/(public)/layout.tsx | 11-12 | AGENTS.md §7 (comments must be accurate) | Comment states "ToastProvider is the only client boundary here; header, main and footer stay Server Components", but `site-header.tsx:1`, `cookie-banner.tsx:1` and `scroll-reveal-observer.tsx:1` are all `"use client"`. It is the only *new* client boundary of this change — correct the wording. | OPEN |
+| 4 | LOW | tailwind.config.ts; src/components/layout/admin-shell.tsx | config 93 vs 114-116; shell 133, 168 | Design system consistency (cross-browser) | `.admin-scroll-dark` is applied without `.admin-scroll`, so Firefox receives `scrollbar-color` but not `scrollbar-width: thin` (that rule only ships on `.admin-scroll`, config line 93), and the `html:has(.admin-scroll)` root-scrollbar scoping does not cover the dark variant. The WebKit path is complete. Fold the width into `.admin-scroll-dark` or require both classes. | OPEN |
+| 5 | LOW | src/app/(public)/vehicles/[id]/loading.tsx | 27 | Fidelity (comment claims "mirrors the real grid") | Thumbnail skeleton is `grid grid-cols-4` with 4 blocks; the real strip is `grid grid-cols-5` with 5 thumbs (`vehicle-gallery.tsx:106`, five angles in `detail-mocks.ts:53-77`), so the row reflows from 4 to 5 columns when the route resolves. | OPEN |
+| 6 | LOW | src/components/shared/toast-provider.tsx vs src/components/shared/cookie-banner.tsx | toast 123; banner 39 | Responsive / overlapping fixed UI (needs browser check) | On a first mobile visit the cookie consent sheet (`fixed bottom-0 z-40`, `p-6`, three wrapping buttons ≈200px tall) sits below a toast pinned at `bottom-24` (96px, `z-toast` 60), so a save toast fired while the banner is up would draw over the consent buttons. Not reproducible without a browser run — confirm at 360px on a fresh profile. (The mobile conversion bar, `bottom-0 z-50` ≈68px, clears the toast by ~28px — no conflict there.) | OPEN |
+
+**Already logged elsewhere (not duplicated):** the `notFound()`/Zod route-boundary change in `vehicles/[id]/page.tsx` is recorded as MEDIUM #1 of the "(fresh audit)" section above; the fixed 3s auto-dismiss / no-close-button timing point is its LOW #3. This auditor concurs with both.
+
+**Fixed mid-audit by `404e9e0` (findings in the first draft of this pass, now RESOLVED):** distinct `Heart`/`HeartOff` toast icons per variant (`toast-provider.tsx:77-89`) so add and remove no longer look identical; sr-only `role="status"` "Loading vehicles" / "Loading vehicle details" announcements added to both `loading.tsx` roots, which previously were `aria-hidden` with no AT notice.
+
+### Verified clean (no issue)
+
+- **Design tokens:** zero arbitrary Tailwind values and zero hard-coded hex in any audited file (grep); the only hex in `tailwind.config.ts` is the token table itself (AGENTS.md §6). New utilities reference existing CSS vars — `--champagne-dark`, `--stone` and `--mist` confirmed in `globals.css:11-15`.
+- **Toast spec (DESIGN.md §4 / §3.4):** ink bg + white text (≈17:1), top-right desktop / bottom mobile, 3000ms hold + 200ms exit inside the 200–300ms band with the `cubic-bezier(0.22, 1, 0.36, 1)` easing, maximum 3 stacked, `role="status"` + `aria-live="polite"` region mounted from first paint, `z-toast` (60) above the z-50 header and dialogs, `motion-reduce:animate-none`, champagne icon on ink ≈7:1 and `aria-hidden`.
+- **Focus ring:** the zero-specificity `:where(...)` base rule emits `outline: 2px solid var(--champagne-dark); outline-offset: 2px` — ≈3.75:1 on white/ivory, passing the 3:1 non-text minimum; component `focus-visible:outline-ink` / `focus-visible:outline-white` utilities override it (verified with `tailwind-merge`: ink is dropped in favour of white on accent/iconDark), and those white rings sit 2px off the button against the dark section background (DESIGN.md §4). No `focus:outline-none` remains anywhere in `src/`.
+- **Skeletons / loading:** `aria-hidden` on the visible placeholder trees, `motion-reduce:animate-none` on the pulse, `bg-slate/10` token-only, sr-only status line present; both `loading.tsx` files and `faq/page.tsx` remain Server Components (no `"use client"`).
+- **Scrollbar scoping:** `.admin-scroll*` appears only in `admin-shell.tsx` (3 matches) — public pages are untouched; `html:has(.admin-scroll)` confines root-scrollbar styling to admin routes.
+- **Shared saved state:** gallery, quick-actions and favourite-toggle all drive `useSavedVehicles` plus the shared toast (exactly 3 `showToast` call sites, all inside the `(public)` layout where `ToastProvider` mounts; zero admin usage), so the gallery heart and sidebar Save can no longer disagree — resolves Vehicle-Detail audit MEDIUM #3 (duplicate saved states).
+- **Constraints:** no new dependencies (`package.json` and `pnpm-lock.yaml` untouched by `773e155`/`404e9e0`); no API, server-action, schema or route additions (only the already-logged public-page `notFound()` hardening); Server Component boundaries intact (client leaves: toast-provider, gallery, quick-actions, favourite-toggle); `prefers-reduced-motion` honoured for all new motion; no displayed copy, mock data or business facts changed — the only new strings are the two save toasts and the two sr-only loading announcements.
+
+### Verification
+
+- `pnpm lint` ✔ "No ESLint warnings or errors"
+- `pnpm typecheck` ✔ `tsc --noEmit` clean
+- Tailwind CLI compile ✔ (5.1s): `z-toast`, `animate-toast-in`/`animate-toast-out` + the `toast-in` keyframes, `sr-only`, `motion-reduce:animate-none`, `.admin-scroll-dark` and the base `:focus-visible` rule all emit
+- Not run: `pnpm build`, `pnpm test`, browser/breakpoint QA (findings 5–6 need a real viewport)
+
+### Scope notes
+
+- `docs/design/vehicle-detail.json` was **not** changed by this auditor. The working-tree edit observed earlier (renaming the `local` image fields to the on-disk WebP names, plus one `_provenance` sentence) was made by another agent and committed in `773e155` (author TheDon); it is documentation-only with no UI impact.
+- Phase 5 (`33ad645`) was separately re-verified as clean: token-only size/gap/padding fixes, no new CRITICAL or HIGH issues; the open CRITICAL (missing Privacy Policy route) and all prior rows remain recorded above under "Active Issues".
+- This auditor created and then deleted one untracked scratch file, `docs/qa/.phase5-review.tmp` (a `git show 33ad645` dump). No source file was modified.
+
+### Verdict
+
+**PASS WITH FINDINGS.** No CRITICAL or HIGH issues — 2 MEDIUM (saved-vehicles domain leaking into the shared toast provider; the third copy of the save-toggle handler) and 4 LOW. The toast, skeletons, focus ring, scrollbar utilities and saved-state unification meet DESIGN.md and AGENTS.md; nothing blocks merge.
+
+## Global utilities — favicon, scroll-to-top, WhatsApp icon — 2026-12-01
+
+Scope: `public/favicon.ico`, `public/apple-touch-icon.png`, `src/app/layout.tsx`, `src/app/(public)/layout.tsx`, `src/components/shared/{scroll-to-top,whatsapp-icon,whatsapp-float,toast-provider}.tsx`. Read-only audit; no source file modified.
+
+**Verified**
+- Favicon (binary parse): ICONDIR `reserved=0, type=1, count=3`; entries 16/32/48 at 32bpp, offsets 54/401/1204 contiguous, sizes sum exactly to file size 2618; each entry is a PNG (sig, IHDR dims match entry, all CRCs valid, chunks parse to exact length). Real multi-resolution icon. ✔
+- `apple-touch-icon.png`: PIL reports 180x180, mode RGB (no alpha channel → fully opaque), corner pixel (11,11,12) = ink #0B0B0C. ✔
+- `src/app/layout.tsx:24-27`: `icons: { icon, apple }` matches Next.js 14 `Metadata` type (string allowed). Root layout stays a Server Component (no `"use client"`). ✔
+- `scroll-to-top.tsx:37-38`: hidden state `aria-hidden` + `tabIndex={-1}` is the axe-legal combination; `aria-label="Back to top"` unique (1 match in `src`); global focus ring from `tailwind.config.ts:84-87` (`button:focus-visible`, champagne-dark 2px) covers it; `size-12` = 48px ≥ 44px touch target. Reduced motion: `motion-reduce:transition-none`, `motion-reduce:translate-y-0`, and `matchMedia` → `behavior:"auto"` (lines 29, 43). Initial state `false` on server and client → no hydration mismatch. ✔
+- `whatsapp-icon.tsx`: 24x24 viewBox, `fill="currentColor"`, `aria-hidden`, `focusable="false"`. `whatsapp-float.tsx:10-15`: real `siteConfig` href, `target="_blank"`, `rel="noopener noreferrer"`, `aria-label="Chat on WhatsApp"` (unique), champagne-on-ink tokens. ✔
+- Tokens: grep for hex colours / `style={{` across `src/**/*.tsx` → no matches; `#0B0B0C` exists only inside the generated PNG. All classes are tokens (`bg-ink`, `text-champagne`, `size-12/14`, `bottom-4/20/36`, `shadow-lg`, `z-40`). ✔
+- Stacking: scroll-to-top 80–128px vs WhatsApp float 16–72px (8px gap); toast `bottom-36` = 144px+ (16px clearance); conversion bar `py-3`+content ≈ 69px top edge, `z-50`, `lg:hidden` (≈11px clearance). No real overlap. ✔
+- Boundaries/scope: only `scroll-to-top.tsx` adds `"use client"`; `git status` shows exactly the 8 listed files, no `package.json`, no API/schema/route changes, no copy or mock data edits; toast diff is the single `bottom-36` className line. ✔
+
+**Findings**
+- LOW — `src/components/shared/scroll-to-top.tsx:9`: comment says "WhatsApp float (bottom-20)"; the WhatsApp float is `bottom-4` and the scroll button is `bottom-20`. Misleading comment only.
+- LOW — `scroll-to-top.tsx:37-38`: if the button holds focus and the visitor scrolls back above 400px, focus stays on a now-`aria-hidden` element until focus moves. Edge case; consider `blur()` on hide.
+- LOW — `cookie-banner.tsx:39`: mobile banner (`fixed inset-x-0 bottom-0 z-40`, rendered after) covers both floats while visible on first visit. Pre-existing pattern (WhatsApp float already behaved this way); transient until dismissed.
+- LOW — conversion-bar clearance is only ≈11px; if that bar's content grows past 80px tall it will cover the scroll button (`z-50` > `z-40`). No overlap today.
+
+**Verification:** `pnpm lint` → `next lint` ✔ "No ESLint warnings or errors" (exit 0); `pnpm typecheck` → `tsc --noEmit` clean (exit 0). Not run: `pnpm build`, browser QA.
+
+**Verdict: PASS WITH FINDINGS** — no CRITICAL/HIGH/MEDIUM; 4 LOW, none blocking.
