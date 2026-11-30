@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
 import { BadgeCheck, ChevronRight, FileText, ShieldCheck } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { vehicleDetailMock } from "@/features/vehicles/detail-mocks";
@@ -23,6 +25,13 @@ export const metadata: Metadata = {
     "Inspect the 2021 Land Rover Defender 110 D300 HSE at KHANS TRADING Ltd: verified mileage, full specifications, equipment list and reservation options.",
 };
 
+// AGENTS.md Section 7: validate the route boundary with Zod before the id is
+// used — it is interpolated into /vehicles/[id]/reserve and /book links, so
+// only plain slug segments may pass (dots, slashes or encoding must 404
+// before they can alter a link target). Mirrors SLUG_PATTERN in
+// src/hooks/use-saved-vehicles.ts (second use; share at the third).
+const vehicleIdSchema = z.string().regex(/^[a-z0-9-]{1,120}$/);
+
 // Static SAMPLE structured data for the mock vehicle (AGENTS.md Section 7 SEO).
 const vehicleJsonLd = JSON.stringify({
   "@context": "https://schema.org",
@@ -41,11 +50,17 @@ const vehicleJsonLd = JSON.stringify({
     availability: "https://schema.org/InStock",
     seller: { "@type": "Organization", name: siteConfig.name },
   },
-});
+  // "<" is escaped so the JSON can never terminate the script element early
+  // (AGENTS.md Section 13: sanitise dangerouslySetInnerHTML content).
+}).replace(/</g, "\\u003c");
 
 const verificationIcons = [BadgeCheck, FileText, ShieldCheck] as const;
 
 export default function VehicleDetailPage({ params }: Readonly<{ params: { id: string } }>) {
+  // AGENTS.md Section 7: validate the route boundary before the id is used.
+  const parsedId = vehicleIdSchema.safeParse(params.id);
+  if (!parsedId.success) notFound();
+  const vehicleId = parsedId.data;
   const vehicle = vehicleDetailMock;
 
   return (
@@ -109,6 +124,7 @@ export default function VehicleDetailPage({ params }: Readonly<{ params: { id: s
           <div className="grid grid-cols-1 gap-y-12 lg:grid-cols-12 lg:gap-x-8">
             <div className="min-w-0 lg:col-span-8 lg:row-start-1">
               <VehicleGallery
+                vehicleId={vehicleId}
                 cover={vehicle.gallery.cover}
                 angles={vehicle.gallery.angles}
                 status={vehicle.status}
@@ -117,7 +133,7 @@ export default function VehicleDetailPage({ params }: Readonly<{ params: { id: s
               />
             </div>
             <aside className="min-w-0 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1">
-              <VehiclePurchaseCard vehicleId={params.id} />
+              <VehiclePurchaseCard vehicleId={vehicleId} />
             </aside>
             <div className="flex min-w-0 flex-col gap-12 lg:col-span-8 lg:row-start-2">
               <VehicleOverview />
@@ -130,7 +146,7 @@ export default function VehicleDetailPage({ params }: Readonly<{ params: { id: s
 
         <SimilarVehicles />
         <VehicleMobileConversionBar
-          vehicleId={params.id}
+          vehicleId={vehicleId}
           price={vehicle.price}
           priceNote={vehicle.priceNote}
         />

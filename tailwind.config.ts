@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 // DESIGN.md Section 3 tokens. Typography (3.2), elevation (3.3) and motion (3.4)
 // are baked in here so no component needs an arbitrary value (AGENTS.md Section 6).
@@ -51,8 +52,84 @@ const config: Config = {
       aspectRatio: { card: "4 / 3", panel: "3 / 2" },
       // Cookie banner max width 440px (Section 4).
       maxWidth: { banner: "440px" },
+      // Toasts sit above the sticky header and dialogs (both z-50).
+      zIndex: { toast: "60" },
+      // Toast lifecycle (Section 3.4: 200-300ms, design easing).
+      keyframes: {
+        "toast-in": {
+          from: { opacity: "0", transform: "translateY(-8px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        "toast-out": {
+          from: { opacity: "1", transform: "translateY(0)" },
+          to: { opacity: "0", transform: "translateY(-4px)" },
+        },
+      },
+      animation: {
+        "toast-in": "toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "toast-out": "toast-out 200ms cubic-bezier(0.22, 1, 0.36, 1) both",
+      },
     },
   },
-  plugins: [],
+  plugins: [
+    // Phase 6 system polish. globals.css sits outside this agent's edit
+    // envelope, so the focus ring, toast motion and admin scrollbar CSS are
+    // registered here as build-time utilities instead of an inline <style>
+    // block (AGENTS.md Section 6 forbids inline styles). Token values only.
+    plugin(({ addBase, addUtilities }) => {
+      addBase({
+        // DESIGN.md Section 11: visible keyboard focus on every interactive
+        // element. champagne-dark keeps the 3:1 non-text contrast on white;
+        // button and input utilities override it with the ink outline (Section 4).
+        ":where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex='-1'])):focus-visible":
+          {
+            outline: "2px solid var(--champagne-dark)",
+            outlineOffset: "2px",
+          },
+      });
+      addUtilities({
+        // DESIGN.md Section 8 admin shell: thin, subtle scrollbars.
+        ".admin-scroll, html:has(.admin-scroll)": {
+          scrollbarWidth: "thin",
+          scrollbarColor: "var(--stone) transparent",
+        },
+        ".admin-scroll::-webkit-scrollbar, html:has(.admin-scroll)::-webkit-scrollbar": {
+          width: "8px",
+          height: "8px",
+        },
+        ".admin-scroll::-webkit-scrollbar-track, html:has(.admin-scroll)::-webkit-scrollbar-track":
+          {
+            background: "transparent",
+          },
+        ".admin-scroll::-webkit-scrollbar-thumb, html:has(.admin-scroll)::-webkit-scrollbar-thumb":
+          {
+            backgroundColor: "var(--stone)",
+            borderRadius: "999px",
+          },
+        ".admin-scroll::-webkit-scrollbar-thumb:hover, html:has(.admin-scroll)::-webkit-scrollbar-thumb:hover":
+          {
+            backgroundColor: "var(--mist)",
+          },
+        // Graphite sidebar variant (Section 8).
+        ".admin-scroll-dark": {
+          scrollbarColor: "var(--mist) transparent",
+        },
+        ".admin-scroll-dark::-webkit-scrollbar": {
+          width: "8px",
+          height: "8px",
+        },
+        ".admin-scroll-dark::-webkit-scrollbar-track": {
+          background: "transparent",
+        },
+        ".admin-scroll-dark::-webkit-scrollbar-thumb": {
+          backgroundColor: "var(--mist)",
+          borderRadius: "999px",
+        },
+        ".admin-scroll-dark::-webkit-scrollbar-thumb:hover": {
+          backgroundColor: "var(--champagne)",
+        },
+      });
+    }),
+  ],
 };
 export default config;

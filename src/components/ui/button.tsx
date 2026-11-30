@@ -13,8 +13,10 @@ const buttonVariants = cva(
         primary: "bg-ink text-white hover:bg-graphite hover:shadow-sm",
         secondary:
           "border border-ink bg-transparent text-ink hover:bg-ink hover:text-white",
-        // Accent is for dark sections only (DESIGN.md Section 4).
-        accent: "bg-champagne text-ink hover:bg-champagne-dark hover:shadow-sm",
+        // Accent is for dark sections only (DESIGN.md Section 4). The white
+        // focus ring keeps it visible against ink and graphite.
+        accent:
+          "bg-champagne text-ink hover:bg-champagne-dark hover:shadow-sm focus-visible:outline-white",
         ghostWhite:
           "bg-white/10 text-white backdrop-blur-md hover:bg-white/20 focus-visible:outline-white",
         destructive: "bg-danger text-white hover:bg-danger/90",
@@ -22,7 +24,8 @@ const buttonVariants = cva(
         // Light-surface icon button: white with stone border (Section 4).
         iconLight: "border border-stone bg-white text-ink hover:bg-champagne-tint",
         // Dark-surface adaptation used on the ink header.
-        iconDark: "bg-graphite text-white hover:bg-champagne hover:text-ink",
+        iconDark:
+          "bg-graphite text-white hover:bg-champagne hover:text-ink focus-visible:outline-white",
       },
       size: {
         default: "h-11 rounded-sm px-6 lg:h-12",

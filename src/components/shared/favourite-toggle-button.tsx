@@ -4,6 +4,7 @@ import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
+import { useToast } from "@/components/shared/toast-provider";
 
 // TODO(saved-vehicles): persists per vehicle id to localStorage via useSavedVehicles.
 // Wire to the backend saved-vehicles mutation (src/features/vehicles/actions.ts)
@@ -21,7 +22,14 @@ export function FavouriteToggleButton({
   className,
 }: FavouriteToggleButtonProps) {
   const { isSaved, toggleSaved } = useSavedVehicles();
+  const { showToast } = useToast();
   const saved = isSaved(vehicleId);
+
+  const handleToggle = () => {
+    // Announce the resulting state before the hook re-renders.
+    showToast(saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles");
+    toggleSaved(vehicleId);
+  };
 
   return (
     <Button
@@ -30,7 +38,7 @@ export function FavouriteToggleButton({
       size="icon"
       aria-pressed={saved}
       aria-label={saved ? `Remove ${vehicleLabel} from saved vehicles` : `Save ${vehicleLabel}`}
-      onClick={() => toggleSaved(vehicleId)}
+      onClick={handleToggle}
       className={cn("shadow-sm", className)}
     >
       <Heart

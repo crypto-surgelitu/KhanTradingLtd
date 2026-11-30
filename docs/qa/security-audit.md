@@ -954,3 +954,435 @@ Commands run in this session, with real results:
 - `md5sum` on the hero images → **only one file remains** (`public/images/home/hero-showroom.webp`, `a0f22c92522729af4423ae2f414716ba`). `public/images/hero/` and `public/images/slideshow/home/slide-1-showroom-suv.webp` no longer exist.
 - `grep -rn "images/hero/hero-showroom\|images/home/hero-showroom\|slide-1-showroom" src/` → **1 match** (`hero-section.tsx:13`), confirming a single canonical referenced copy.
 - Full-file read of all 14 in-scope Phase 2 + Phase 3 files plus `src/features/saved-vehicles/components/compare-toggle.tsx`, `src/app/(public)/saved-vehicles/page.tsx`, `src/app/(public)/vehicles/page.tsx`, `src/app/(public)/vehicles/[id]/page.tsx`, and `src/features/shared/components/scroll-reveal-observer.tsx`.
+
+---
+
+## Security Audit — Vehicle Detail — 2026-12-01
+
+**Scope:** the Vehicle Detail screen deliverables (11 files) plus their transitive dependencies (`src/config/site.ts`, `src/components/shared/vehicle-card.tsx`, `src/hooks/use-saved-vehicles.ts`, `src/features/vehicles/components/vehicle-mobile-conversion-bar.tsx`, `src/app/(public)/vehicles/[id]/{reserve,book}/page.tsx`, `next.config.mjs`).
+**Assessor:** Security Risk Assessor (read-only)
+**Date:** 2026-12-01
+**Model:** `opencode-go/minimax-m3` (identity verified before assessment)
+**Repo state:** HEAD `33ad645` ("Phase 5 trust & typography complete"); working tree concurrently modified by other agents
+**Prior audit:** `docs/qa/security-audit.md` @ `33ad645` (2026-11-30) — prior sections preserved unchanged; this section **supersedes nothing** and adds to it.
+**Explicitly requested checks:** XSS sinks, secret/token leakage in client-reachable code and committed files, injection risks in `href`/`src` construction, missing `rel="noopener noreferrer"` on external links, and internal-URL/PII leakage via mock or image metadata.
+
+### Files assessed
+
+| File | Lines | Client-reachable |
+|---|---|---|
+| `src/app/(public)/vehicles/[id]/page.tsx` | 140 | Server Component (RSC payload) |
+| `src/features/vehicles/detail-mocks.ts` | 280 | **Yes — imported by 3 `"use client"` leaves** |
+| `src/features/vehicles/components/vehicle-gallery.tsx` | 118 | **Yes** (`"use client"`) |
+| `src/features/vehicles/components/vehicle-finance-options.tsx` | 59 | **Yes** (`"use client"`) |
+| `src/features/vehicles/components/vehicle-quick-actions.tsx` | 75 | **Yes** (`"use client"`) |
+| `src/features/vehicles/components/vehicle-overview.tsx` | 36 | RSC |
+| `src/features/vehicles/components/vehicle-specs.tsx` | 51 | RSC |
+| `src/features/vehicles/components/vehicle-equipment.tsx` | 37 | RSC |
+| `src/features/vehicles/components/vehicle-dossier.tsx` | 34 | RSC |
+| `src/features/vehicles/components/vehicle-purchase-card.tsx` | 116 | RSC (embeds 2 client leaves) |
+| `src/features/vehicles/components/similar-vehicles.tsx` | 41 | RSC |
+
+### Findings summary
+
+| # | Severity | Title | File:Line | Exploitable now |
+|---|----------|-------|-----------|-----------------|
+| 36 | **HIGH** | Unvalidated `params.id` interpolated into `next/link` hrefs → browser-normalised path traversal to any same-origin route (incl. `/admin/*`) | `vehicle-purchase-card.tsx:70,77`; `vehicle-mobile-conversion-bar.tsx:61,72` | **Yes** (requires a crafted URL) |
+| 37 | **MEDIUM** | `dangerouslySetInnerHTML` JSON-LD not hardened against `</script>` breakout — reachable the moment `vehicleDetailMock` becomes a DB lookup | `page.tsx:56` | Latent (static today) |
+| 38 | **MEDIUM** | Vehicle Detail page renders a **hardcoded mock vehicle for every possible `params.id`** with no 404 / not-found handling → unlimited fake-vehicle content + broken canonical/SEO | `page.tsx:48-49`; `detail-mocks.ts:31` | **Yes** |
+| 39 | **MEDIUM** | `metadata` is a hardcoded string, not derived from the vehicle → every `/vehicles/<id>` returns identical title/description, and the JSON-LD `name`/`price` are decoupled from the page | `page.tsx:20-24,30,40` | **Yes** |
+| 40 | **LOW** | `vehicleDetailMock` imported directly by 5 components — the entire mock object (incl. every future field) is inlined into the browser bundle with no server/client boundary | `vehicle-overview.tsx:1`; `vehicle-specs.tsx:2`; `vehicle-equipment.tsx:2`; `vehicle-dossier.tsx:3`; `vehicle-purchase-card.tsx:6` | **Yes** |
+| 41 | **LOW** | `VehicleGallery` full-size link uses `href={current.src}` — a plain `<a>` with the raw image path, relying on the mock for URL safety | `vehicle-gallery.tsx:73` | Latent |
+| 42 | **LOW** | `VehicleDossier` "Download Dossier (PDF)" is a non-functional `<Button>` with no `href` — a download affordance that silently does nothing | `vehicle-dossier.tsx:28-31` | No (functional defect) |
+| 43 | **LOW** | `price` is a JS `number` (float) in the mock and JSON-LD, contrary to the `numeric(14,2)` money rule; risk of drift when the DB lands | `detail-mocks.ts:42`; `page.tsx:40` | No (latent) |
+| 44 | **LOW** | `vehicle-quick-actions.tsx` treats the route param as a "vehicle id" and carries a stale `TODO`; the id is not a slug | `vehicle-quick-actions.tsx:8-10,17-18,27` | No |
+
+### Detailed findings
+
+---
+
+#### 36 — HIGH — Unvalidated `params.id` interpolated into `next/link` hrefs → path traversal to any same-origin route
+
+**Locations:**
+- `src/app/(public)/vehicles/[id]/page.tsx:120` — `<VehiclePurchaseCard vehicleId={params.id} />`
+- `src/app/(public)/vehicles/[id]/page.tsx:133` — `<VehicleMobileConversionBar vehicleId={params.id} ... />`
+- `src/features/vehicles/components/vehicle-purchase-card.tsx:70` — `href={`/vehicles/${vehicleId}/reserve`}`
+- `src/features/vehicles/components/vehicle-purchase-card.tsx:77` — `href={`/vehicles/${vehicleId}/book`}`
+- `src/features/vehicles/components/vehicle-mobile-conversion-bar.tsx:61` — `href={`/vehicles/${vehicleId}/book`}`
+- `src/features/vehicles/components/vehicle-mobile-conversion-bar.tsx:72` — `href={`/vehicles/${vehicleId}/reserve`}`
+
+**The defect.** `params.id` is the raw route segment. It is never validated, parsed, or checked against the vehicle catalogue anywhere in the request path:
+
+```
+grep -rn "params" src/features/vehicles/                          -> 0 hits (no validation helper)
+grep -rn "generateStaticParams|dynamicParams" src/app/(public)/vehicles/  -> 0 hits
+```
+
+The four `href` values are built by **template-literal concatenation** with no `encodeURIComponent`.
+
+**Verified exploit.** I server-rendered the actual `next/link` from the installed `next@14.2.x` with a malicious id:
+
+```
+node -e "ReactDOMServer.renderToStaticMarkup(<Link href={'/vehicles/'+id+'/reserve'}>x</Link>)"
+
+"../../../admin/settings"        -> <a href="/vehicles/../../../admin/settings/reserve">x</a>
+"x\" onmouseover=\"alert(1)"    -> <a href="/vehicles/x&quot; onmouseover=&quot;alert(1)/reserve">x</a>
+"a b/c"                          -> <a href="/vehicles/a b/c/reserve">x</a>
+"//evil.com/x"                   -> <a href="/vehicles///evil.com/x/reserve">x</a>
+"javascript:alert(1)"            -> <a href="/vehicles/javascript:alert(1)/reserve">x</a>
+```
+
+Analysis of each case:
+
+| Payload | Result | Risk |
+|---|---|---|
+| `x" onmouseover="alert(1)` | React HTML-escapes `"` -> `&quot;` | **Not exploitable** — no attribute injection |
+| `javascript:alert(1)` | Prefix becomes `/vehicles/javascript:alert(1)/reserve` | **Not exploitable** — no JS protocol |
+| `//evil.com/x` | Becomes `/vehicles///evil.com/x/reserve` | **Not exploitable** — path-absolute, not protocol-relative |
+| `a b/c` | Browser encodes to `/vehicles/a%20b/c/reserve` | **Not exploitable** |
+| `../../../admin/settings` | **Preserved verbatim in the `href`** | **EXPLOITABLE** |
+
+**Why the traversal works.** The `href` is emitted with the dot-segments intact. The *browser* resolves dot-segments when it navigates, before the request is sent:
+
+```
+new URL('/vehicles/../../../admin/settings/reserve', 'https://example.com').pathname
+  -> '/admin/settings/reserve'
+```
+
+So a visitor arriving at `/vehicles/..%2f..%2f..%2fadmin%2fsettings` (or the equivalent dot-segment form) sees a fully-rendered "Reserve this vehicle" page whose primary CTA button links to `/admin/settings`, and whose mobile sticky bar "Reserve"/"Book Viewing" buttons do the same. Clicking it silently navigates off the intended route.
+
+**Why this is HIGH and not MEDIUM.** The traversal target is not limited to public pages. The repo has **16 admin routes** with **no admin layout** (`find "src/app/(admin)" -name "layout.tsx"` -> 0 results) and **no working middleware gate** — `src/middleware.ts` calls `supabase.auth.getUser()` but **discards the result** and returns `NextResponse.next()` unconditionally (`src/lib/supabase/middleware.ts:57-59`). It is a session *refresh*, not an access control. `/admin/settings`, `/admin/costing`, `/admin/payments`, `/admin/customers`, `/admin/deals` are therefore fully readable by an anonymous visitor (this is carried-forward CRITICAL Finding 4, not new). The Vehicle Detail page is a **same-origin, trusted-looking, publicly-indexable launch point** into that unauthenticated admin surface.
+
+Note the traversal is **same-origin only** — an attacker cannot redirect a victim to an external domain through this vector, because the `//evil.com/x` case is neutralised by the `/vehicles/` prefix. The impact is therefore *unauthenticated access to same-origin routes that should be gated*, not credential phishing off-domain.
+
+**Additional aggravating factor — the id is never validated even for shape.** The route segment is used verbatim as a "vehicle id", but the rest of the codebase treats vehicle ids as lowercase slugs: `src/hooks/use-saved-vehicles.ts:12` defines `SLUG_PATTERN = /^[a-z0-9-]{1,120}$/`, and `src/components/shared/vehicle-card.tsx:104` links with `href={`/vehicles/${vehicle.slug}`}`. The Vehicle Detail page therefore accepts ids that its own sibling features would reject — the validation convention exists in the codebase but is not applied at this boundary.
+
+**Recommendation (frontend agent owns these files; `params.id` validation belongs at the page boundary):**
+1. Validate `params.id` in `src/app/(public)/vehicles/[id]/page.tsx` against the vehicle catalogue **before** rendering, and call `notFound()` when it does not resolve. This closes Findings 36, 38 and 39 at once.
+2. As a defence in depth, `encodeURIComponent(params.id)` at the four href construction sites, or — better — pass a **validated** id (resolved from the catalogue) down to `VehiclePurchaseCard` / `VehicleMobileConversionBar` instead of the raw route param.
+3. Do **not** use `encodeURIComponent` as the sole fix: it encodes `/` as `%2F`, which changes routing semantics. Validation against the catalogue is the correct primary control.
+
+---
+
+#### 37 — MEDIUM — `dangerouslySetInnerHTML` JSON-LD not hardened against `</script>` breakout
+
+**Location:** `src/app/(public)/vehicles/[id]/page.tsx:53-57`
+
+```tsx
+<script
+  type="application/ld+json"
+  // Static object serialised above; no user input reaches this markup.
+  dangerouslySetInnerHTML={{ __html: vehicleJsonLd }}
+/>
+```
+
+This is the **only** `dangerouslySetInnerHTML` in the entire codebase (verified: `grep -rn "dangerouslySetInnerHTML|insertAdjacentHTML|srcdoc|eval(|new Function" src/` -> 1 match). The inline comment is **accurate today**: `vehicleJsonLd` is built at module scope (lines 27-44) from `vehicleDetailMock` and `siteConfig.name`, both static constants.
+
+**Verified breakout.** `JSON.stringify` does **not** escape `<`, `>`, `&`, or U+2028/U+2029:
+
+```
+node -e "console.log(JSON.stringify({name:'Land Rover </script><script>alert(document.cookie)</script>'}))"
+  -> {"name":"Land Rover </script><script>alert(document.cookie)</script>","price":1}
+  -> contains raw '</script>'? true
+```
+
+**Impact — latent, but one step closer than in the prior audit.** The moment the backend contract lands and `vehicleDetailMock` is replaced by a database row, any `title`, `description`, `trim`, or `features[]` value containing `</script>` terminates the JSON-LD block and executes arbitrary script in the page origin. The Vehicle Detail page is precisely the screen the backend will make dynamic, and its data is the most user-controllable on the site (vehicle listings are admin-authored free text).
+
+Additionally, `JSON.stringify` output injected into an HTML `<script>` element will be corrupted by any `<`, `>`, `&`, U+2028 or U+2029 in the data, producing an invalid JSON-LD document that search engines will silently ignore — a correctness defect even when no attacker is involved.
+
+**Recommendation:** escape `<`, `>`, `&`, U+2028, U+2029 in the serialized output before injection (or use a single reviewed JSON-LD helper). Do not rely on `JSON.stringify` alone.
+
+---
+
+#### 38 — MEDIUM — Every `params.id` renders the same hardcoded mock vehicle; no 404 handling
+
+**Locations:** `src/app/(public)/vehicles/[id]/page.tsx:48-49`; `src/features/vehicles/detail-mocks.ts:31`
+
+```tsx
+export default function VehicleDetailPage({ params }: Readonly<{ params: { id: string } }>) {
+  const vehicle = vehicleDetailMock;   // params.id is never used to resolve anything
+```
+
+`params.id` is read but **never used to select a vehicle**. Any path under `/vehicles/` renders the identical "2021 Land Rover Defender 110 D300 HSE" page:
+
+- `/vehicles/anything`
+- `/vehicles/this-vehicle-does-not-exist`
+- `/vehicles/../../etc`
+
+There is **no** `not-found.tsx` under `src/app/(public)/vehicles/` and **no** `notFound()` call (`find "src/app/(public)/vehicles" -name "not-found.tsx" -o -name "error.tsx"` -> 0 results).
+
+**Security impact.** This is an **unbounded content-fabrication and SEO surface**: an attacker can create arbitrarily many distinct, indexable, full-content pages (`/vehicles/a`, `/vehicles/b`, ...) each with a unique URL, all carrying a fabricated vehicle listing, a `REF: KHS-2021-LD110` reference, and `application/ld+json` structured data advertising a specific price and mileage to search engines. Combined with Finding 36, each such page is also a traversal launch point. Crawlers will treat this as an infinite pool of near-duplicate product pages (cloaking-adjacent spam), and `sitemap.ts` (carried-forward Finding 24) does not exclude `/vehicles/`.
+
+**Recommendation:** resolve `params.id` against the catalogue; call `notFound()` when it does not resolve; add a `not-found.tsx` for the segment.
+
+---
+
+#### 39 — MEDIUM — `metadata` and JSON-LD are hardcoded, not derived from the vehicle
+
+**Locations:** `src/app/(public)/vehicles/[id]/page.tsx:20-24` (metadata), `:30` (JSON-LD `name`), `:32-34` (JSON-LD `model`, `vehicleModelDate`, `mileageFromOdometer`), `:40` (JSON-LD `price`)
+
+```tsx
+export const metadata: Metadata = {
+  title: "2021 Land Rover Defender 110 D300 HSE",
+  description: "Inspect the 2021 Land Rover Defender 110 D300 HSE at KHANS TRADING Ltd: ...",
+};
+```
+
+The `metadata` export does not read `params` at all, so **every** `/vehicles/<id>` returns an identical `<title>`, `<meta name="description">` and Open Graph set - including for ids that do not exist (Finding 38). The JSON-LD is a hand-written literal that duplicates (rather than derives from) the mock: `model` is the hardcoded `"Defender 110 D300 HSE"` while `name` is `vehicleDetailMock.title`; `mileageFromOdometer.value` is the hardcoded `28450`; `price` is `vehicleDetailMock.price`.
+
+**Security impact.** Two concrete problems:
+
+1. **Canonical/duplicate content:** every id serves identical metadata. When the backend lands, this silently produces a large-scale duplicate-content and misleading-SERP problem across the entire inventory.
+2. **Structured-data desynchronisation:** the JSON-LD asserts a specific price, mileage, model year and availability (`https://schema.org/InStock`) independently of the data actually rendered on the page. These two can drift apart without any error. A page could render "In Stock - Immediate Handover" while the structured data says something else, or (once dynamic) the JSON-LD would continue to advertise the mock's price for every vehicle in the catalogue - misrepresenting price to search engines and price-comparison scrapers.
+
+**Recommendation:** derive `metadata` and the JSON-LD from the resolved vehicle; add `alternates.canonical` pointing at the vehicle's own URL.
+
+---
+
+#### 40 — LOW — The full mock object is inlined into the client bundle
+
+**Locations:** `src/features/vehicles/components/vehicle-overview.tsx:1`, `vehicle-specs.tsx:2`, `vehicle-equipment.tsx:2`, `vehicle-dossier.tsx:3`, `vehicle-purchase-card.tsx:6`
+
+Five components import `vehicleDetailMock` directly. `src/features/vehicles/components/vehicle-purchase-card.tsx:6` imports the mock into a component that embeds `VehicleFinanceOptions` and `VehicleQuickActions` - both `"use client"`. Because the mock is a module-scope object referenced by a client boundary, **every field of it is bundled into the browser JavaScript**, not just the fields the client leaf actually renders.
+
+**Impact today: low.** The mock contains no secrets, no PII and no internal URLs - verified (see "Positive controls"). The risk is **structural**: when `detail-mocks.ts` is replaced by real vehicle data (or when a costing, customer or finance field is added to the same object), it will be inlined into the browser bundle by default, with no compiler or lint gate to stop it. This is precisely the class of defect carried forward as CRITICAL Finding 6 ("sensitive financial/customer data in client bundles").
+
+**Recommendation:** pass only the fields a component needs as props from the server component, rather than importing the whole data module. Establish the convention now, before the mock becomes real data.
+
+---
+
+#### 41 — LOW — Full-size photo link uses a raw `<a href>` with the mock image path
+
+**Location:** `src/features/vehicles/components/vehicle-gallery.tsx:72-83`
+
+```tsx
+<a href={current.src} target="_blank" rel="noopener noreferrer" aria-label="Open full size photo" ...>
+```
+
+`current.src` is the raw mock string (`/images/vehicle-detail/gallery-cover.webp`). This is **correctly** attributed with `rel="noopener noreferrer"` (verified present, line 75) - a positive control. The residual risk is that `current.src` is trusted verbatim: today all 10 values are local `/images/**` paths (verified: no `http`/`https` src anywhere in `detail-mocks.ts`), but the gallery will accept a CDN URL (`media.[DOMAIN]`, per `next.config.mjs`) once the backend lands. A `javascript:` value would be accepted without complaint by a raw `<a>`.
+
+**Recommendation:** when the source becomes dynamic, validate the scheme against an allowlist (`https:`, or same-origin relative) before rendering.
+
+---
+
+#### 42 — LOW — "Download Dossier (PDF)" button has no destination and no handler
+
+**Location:** `src/features/vehicles/components/vehicle-dossier.tsx:28-31`
+
+```tsx
+<Button type="button" className="gap-2 shrink-0">
+  <Download aria-hidden="true" className="size-5" strokeWidth={1.5} />
+  {dossier.action}
+</Button>
+```
+
+The button has `type="button"` and no `onClick`, no `href`, no form. It is inert. The dossier content described at `detail-mocks.ts:177` includes *"original KRA Custom Entry declarations, KEBS Certificate of Conformity, UK HPI Gold clear report, and verified maintenance logs"* - documents that must, once real, live in a **private bucket with short-lived signed URLs** (`AGENTS.md` Section 8), never at a static public path.
+
+**Security impact (forward-looking):** the natural implementation of this affordance is a static `<a href="/documents/dossier.pdf">` or a public Storage URL. Either would publish client-supplied identity and financial documents without authentication, bypassing the private-bucket/signed-URL control the security model depends on. Recording this now, before the button is wired.
+
+**Recommendation:** when implementing, require authentication (or a one-time token) and issue a short-lived signed URL server-side. Never a static path.
+
+---
+
+#### 43 — LOW — Money held as a JS float in the mock and JSON-LD
+
+**Locations:** `src/features/vehicles/detail-mocks.ts:42` (`price: 14800000`); `src/app/(public)/vehicles/[id]/page.tsx:40` (`price: vehicleDetailMock.price`)
+
+`AGENTS.md` Section 8 requires money to be stored as `numeric(14,2)` in Postgres with a currency code. The mock's `price` is a bare `number` and is passed straight into the JSON-LD `Offer.price`. The rendered display path is correct (`formatCurrency` in `src/lib/format.ts:1-7` uses `Intl.NumberFormat` with `maximumFractionDigits: 0`), so there is no visible rounding defect. The risk is drift: the mock establishes a `number`-typed money field that the backend contract will be tempted to mirror, rather than a decimal-string / minor-units type.
+
+**Recommendation:** type the mock's money as the same shape the backend contract will use (decimal string or integer minor units), so the swap-in is type-safe.
+
+---
+
+#### 44 — LOW — `vehicle-quick-actions.tsx` treats the route param as a "vehicle id" and carries a stale TODO
+
+**Location:** `src/features/vehicles/components/vehicle-quick-actions.tsx:8-10, 17-18, 27`
+
+```tsx
+// Sidebar utility bar (save, compare, share). Save persists per vehicle id to
+// localStorage via useSavedVehicles (TODO(saved-vehicles): replace with backend
+// server action persistence when features/vehicles actions land).
+const { isSaved, toggleSaved } = useSavedVehicles();
+const saved = isSaved(vehicleId);
+```
+
+`vehicleId` here is `params.id` - a raw route segment that is **not** a slug. `useSavedVehicles` defends against this correctly: `toggleSaved` returns early unless `isValidVehicleId(vehicleId)` passes `SLUG_PATTERN = /^[a-z0-9-]{1,120}$/` (`src/hooks/use-saved-vehicles.ts:12, 73`). So a malicious id **cannot** pollute `localStorage` - a genuine positive control, and prior Finding 35's write path is fully remediated (bounded by `MAX_SAVED_VEHICLES = 50`, `use-saved-vehicles.ts:11, 29, 76`).
+
+The residual issue is a **semantic mismatch**: the component is named for a *vehicle id* but is handed an *arbitrary route segment*. A visitor on `/vehicles/<valid-slug>` will find the Save button silently does nothing (the id fails the slug pattern if the slug contains uppercase or `_`), and the Compare toggle is entirely local state with no persistence - a UX inconsistency, not a vulnerability.
+
+**Recommendation:** pass the resolved vehicle slug (validated at the page boundary, per Finding 36) rather than the raw route param.
+
+---
+
+### Positive controls observed (Vehicle Detail deliverables)
+
+Credit where due - verified correct and to be preserved:
+
+- **Zero new XSS sinks.** The Vehicle Detail deliverables contain exactly one `dangerouslySetInnerHTML` (the JSON-LD block), which is the same single instance already tracked as Finding 17. No `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`, `document.write`, or `srcdoc` anywhere in the scope.
+- **Zero secrets, tokens or keys.** No API key, bearer token, password, private key, `sk_live`, `ghp_`, `AIza`, `eyJ...` JWT or `SUPABASE_*` reference in any deliverable. A broad secret-pattern grep over the scope returned only 3 false positives on the substring "token"/"tokenised" in unrelated comments (`vehicle-filter-sidebar.tsx:27-28`, `vehicles/loading.tsx:2`).
+- **Zero `process.env` / `NEXT_PUBLIC_*` reads** in any deliverable - no environment access from the public screen.
+- **Every `target="_blank"` anchor in the scope carries `rel="noopener noreferrer"`:** `vehicle-gallery.tsx:74-75`, `vehicle-purchase-card.tsx:88-89`, `vehicle-card.tsx:114-115` (the latter two are `siteConfig.links.whatsapp`). A repo-wide AST-style scan of every `<a>` tag in `src/` found **42** anchors with `target="_blank"` and **0** missing `noopener`. *(Note: this corrects carried-forward Finding 16, which reported "44 matches, 0 with noopener" - that count came from a same-line `grep` that could not see the `rel` attribute on the following line. Finding 16 should be treated as resolved.)*
+- **All external contact links are sourced from `src/config/site.ts`** - `vehicle-purchase-card.tsx:87` (`siteConfig.links.whatsapp`) and `:96` (`siteConfig.links.phone`). No hardcoded phone numbers, no `wa.me` literal in the deliverables, no invented business data. The placeholders `[PHONE]`, `[WHATSAPP]`, `[ADDRESS]` remain intact (`site.ts:4-8`).
+- **No internal URL or internal hostname leakage.** The only absolute URLs in the scope are the two public `https://schema.org` constants (`page.tsx:28, 41`). No `localhost`, no RFC-1918 address, no `supabase.co`, `vercel.app`, `.internal`, `.local`, or absolute filesystem path in any deliverable or in `detail-mocks.ts`.
+- **No PII in the mock data.** A PII-pattern grep over `detail-mocks.ts` (long digit runs, `+254`/`07...` phone patterns, email addresses) returned **0 matches**. The only partially identifying string is the **deliberately masked** chassis number `SALWR2V48MA****** [Provided]` (`detail-mocks.ts:131`). (For contrast, the admin mocks expose two unmasked VINs - `src/features/admin/mocks.ts:1347` and `:1511` - which is carried-forward Finding 25, outside this scope.)
+- **No image metadata leakage.** All 10 files in `public/images/vehicle-detail/` were scanned with `strings` for EXIF/XMP, internal hostnames, absolute filesystem paths and CDN origins -> **0 matches** in every file. The images are clean WebP with no embedded provenance.
+- **All image sources are local and relative.** Every one of the 10 `src` values in `detail-mocks.ts` is a `/images/vehicle-detail/*.webp` path; no absolute `http(s)://` image source, so no `next/image` remote-loader SSRF or third-party tracking pixel. `next.config.mjs` declares only `images.remotePatterns` for the future `media.[DOMAIN]` Cloudflare R2 origin, and no `dangerouslyAllowSVG` / `unoptimized`.
+- **`localStorage` write path is properly hardened.** `use-saved-vehicles.ts` validates every id against `SLUG_PATTERN` (`:12, 27`), caps the list at `MAX_SAVED_VEHICLES = 50` (`:11, 29, 76`), type-narrows `JSON.parse` output to `string[]` and rejects non-array payloads (`:23-24`), and wraps all storage access in `try/catch` for private-browsing and quota failures. **Prior Finding 35 is RESOLVED.**
+- **No server/client boundary crossing.** None of the `"use client"` leaves (`vehicle-gallery`, `vehicle-finance-options`, `vehicle-quick-actions`, `vehicle-mobile-conversion-bar`) imports from `src/lib/supabase/**` or `src/server/**`. The Supabase service-role key cannot reach the browser bundle through these files.
+- **No form, no server action, no route handler, no auth surface** in the Vehicle Detail deliverables - consistent with the stated task boundary. The Reserve and Book sub-routes (`src/app/(public)/vehicles/[id]/reserve/page.tsx`, `.../book/page.tsx`) are static presentational screens that ignore their own `params` entirely.
+- **No raw SQL, no `supabase.rpc()` with interpolated arguments, no `console.log`/`console.error`** anywhere in the scope - so no log-based PII or secret leakage.
+- **No `any`, no `@ts-ignore`, no `@ts-expect-error`** in the deliverables.
+- **`navigator.clipboard.writeText(window.location.href)`** (`vehicle-quick-actions.tsx:24`) copies the current URL only - no data exfiltration, no external call.
+- **The `"use client"` boundary is correctly minimal.** `vehicle-overview`, `vehicle-specs`, `vehicle-equipment` and `vehicle-dossier` are server components with no `"use client"` directive.
+
+### Carried-forward findings re-verified in this session
+
+| Prior finding | Status in this session | Evidence |
+|---|---|---|
+| **17** - `dangerouslySetInnerHTML` JSON-LD without escaping | **STILL OPEN** -> restated as **Finding 37**; line moved from `:55` to `:56` | grep confirms the single sink; `JSON.stringify` breakout reproduced |
+| **16** - "44 `target="_blank"` anchors, 0 with `noopener`" | **RESOLVED / was a false positive** | AST-style scan: **42** anchors with `target="_blank"`, **0** missing `noopener`. The prior same-line grep could not see the `rel` attribute on the next line |
+| **35** - unbounded, unvalidated `localStorage` saved-id list | **RESOLVED** | `MAX_SAVED_VEHICLES = 50` + `SLUG_PATTERN` validation on both read and write paths |
+| **4** - all `/admin/*` routes unauthenticated | **STILL OPEN** (CRITICAL) - and now directly reachable via Finding 36 | `find "src/app/(admin)" -name "layout.tsx"` -> 0; `src/middleware.ts` discards the `getUser()` result |
+| **6** - sensitive data in client bundles | **STILL OPEN** (CRITICAL) - structurally aggravated by Finding 40 | mock imported wholesale across a client boundary |
+| **1-3, 15** - Next.js runtime advisories | **STILL OPEN** | `pnpm audit --prod` -> **31 vulnerabilities: 3 critical, 12 high, 14 moderate, 2 low** |
+
+### IDOR assessment — Vehicle Detail
+
+**No exploitable IDOR in the current code, but the page is one backend commit away from one.**
+
+| Route | ID source | Object lookup | Verdict |
+|---|---|---|---|
+| `/vehicles/[id]` | `params.id` (route segment) | **None** - `vehicleDetailMock` is a static constant; `params.id` is used only for `next/link` hrefs and the localStorage save id | **No IDOR today** (no object is resolved from the id). Becomes an IDOR the moment a DB lookup lands without an authorisation check. See Finding 36 for the path-traversal risk that *already* exists |
+| `/vehicles/[id]/reserve` | none used | static `reserveVehicleSummary` mock | No IDOR |
+| `/vehicles/[id]/book` | none used | static `bookingVehicleSummary` mock | No IDOR |
+
+**Forward-looking requirements for the backend handoff (when `features/vehicles/queries.ts` lands):**
+
+1. The vehicle lookup must be scoped to **published** vehicles. `AGENTS.md` Section 8 requires anonymous access to read published vehicles only; a draft, unpublished, or archived vehicle must not be reachable via its id on the public route.
+2. `params.id` must be validated at the page boundary **before** it is used to build any href, and an unresolvable id must produce `notFound()` - not a silent render of the default vehicle (Finding 38).
+3. The public Vehicle Detail query must **not** join costing, profit, supplier, cost-item or shipment-cost tables. `DESIGN.md` Section 7.4 makes costing/profit invisible to the public and to `sales`, and `AGENTS.md` Section 8 requires that to be enforced by **RLS, not by the UI**. A single over-broad `select` is enough to leak it - the enforcement point is the RLS policy on the costing tables, not the component.
+4. Any real vehicle data must not be added to `detail-mocks.ts` in a form that a `"use client"` component imports (Finding 40) - that is a bundle-level leak, not an RLS-level one, and RLS will not catch it.
+
+### Remediation priority for the Vehicle Detail deliverables
+
+**Before the backend contract lands (do now - cheap, and it closes three findings at once):**
+
+1. Validate `params.id` in `src/app/(public)/vehicles/[id]/page.tsx` against the vehicle catalogue; `notFound()` on no match; add `not-found.tsx` for the segment. -> closes **36**, **38**, and the root cause of **39**.
+2. Derive `metadata` (and `alternates.canonical`) and the JSON-LD from the resolved vehicle instead of the hardcoded literal at `page.tsx:20-24`. -> closes **39**.
+3. Escape `<`, `>`, `&`, U+2028, U+2029 in the JSON-LD serialization, or route it through one reviewed helper. -> closes **37**.
+
+**With the backend contract:**
+
+4. Pass a validated slug down to `VehiclePurchaseCard` / `VehicleMobileConversionBar` / `VehicleQuickActions`; do not thread the raw route param. -> closes the remainder of **36** and **44**.
+5. Pass only the fields each component needs as props; do not import the data module into a client boundary. -> closes **40**.
+6. Implement the dossier download against a **private bucket with a short-lived signed URL**, behind authentication. -> closes **42**.
+7. Type money as decimal string / minor units in the mock so it matches the `numeric(14,2)` contract. -> closes **43**.
+
+**Repo-wide, carried forward (not introduced here):**
+
+8. Add an admin layout with `await requireAuth()` and per-page `requireRole()`; make `src/middleware.ts` actually enforce it rather than refresh the session. -> closes carried-forward **4** and removes the high-value target that Finding 36 points at.
+9. Add an ESLint rule (`react/jsx-no-target-blank`) so new `target="_blank"` anchors always carry `rel="noopener noreferrer"`, and retire Finding 16 as a false positive.
+
+### Verification notes
+
+Commands run in this session, with real results:
+
+- `grep -rn "dangerouslySetInnerHTML|innerHTML|outerHTML|eval(|new Function|document.write|insertAdjacentHTML|srcdoc" src/features/vehicles/ "src/app/(public)/vehicles/"` -> **1 match** (`page.tsx:56`).
+- `grep -rn "dangerouslySetInnerHTML|insertAdjacentHTML|srcdoc|eval(|new Function" src/` -> **1 match** repo-wide.
+- Broad secret-pattern grep over `src/features/vehicles/` and `src/app/(public)/vehicles/` -> **3 matches, all false positives** on the substring "token"/"tokenised" in unrelated comments.
+- `grep -rn "process\.env|NEXT_PUBLIC" src/features/vehicles/ "src/app/(public)/vehicles/"` -> **0 matches**.
+- Internal-URL/hostname grep (http(s), localhost, RFC-1918, `.internal`, `.local`, `supabase.co`, `vercel.app`, `ngrok`) across all 11 deliverables -> **2 matches**, both `https://schema.org` (`page.tsx:28, 41`).
+- Python AST-style scan of every `<a>` tag in `src/` for `target="_blank"` without `noopener` -> **42** anchors, **0** missing.
+- `node -e "ReactDOMServer.renderToStaticMarkup(<Link href={'/vehicles/'+id+'/reserve'}>x</Link>)"` against 5 payloads -> attribute injection **blocked** (`"` -> `&quot;`); `javascript:` **neutralised**; `//evil.com/x` **neutralised**; `../../../admin/settings` **preserved verbatim**.
+- `node -e "new URL('/vehicles/../../../admin/settings/reserve','https://example.com').pathname"` -> `/admin/settings/reserve` - confirms the browser-normalised traversal.
+- `node -e "JSON.stringify({name:'</script><script>alert(1)</script>'})"` -> raw `</script>` present in output (`true`) - confirms the JSON-LD breakout is unguarded.
+- `grep -rn "params" src/features/vehicles/` -> **0 hits** - no id validation anywhere in the feature.
+- `grep -rn "generateStaticParams|dynamicParams|export const dynamic|export const revalidate" "src/app/(public)/vehicles/"` -> **0 hits**.
+- `find "src/app/(public)/vehicles" -name "not-found.tsx" -o -name "error.tsx"` -> **0 results**.
+- `find "src/app/(admin)" -name "layout.tsx"` -> **0 results** (16 admin `page.tsx` files exist).
+- `cat src/middleware.ts` + `cat src/lib/supabase/middleware.ts` -> `await supabase.auth.getUser()` result discarded; `NextResponse.next()` returned unconditionally.
+- `find "src/app/(public)/vehicles" -type f` -> `page.tsx`, `loading.tsx`, `book/page.tsx`, `reserve/page.tsx`.
+- Image-src extraction from `detail-mocks.ts` -> **10** local `/images/vehicle-detail/*.webp` paths; `src: "http..."` -> **0 matches**.
+- `strings` scan of all **10** files in `public/images/vehicle-detail/` for EXIF/XMP, internal hostnames, absolute paths, CDN origins -> **0 matches** in every file.
+- PII-pattern grep over `detail-mocks.ts` -> **0 matches**; VIN present only in masked form (`SALWR2V48MA****** [Provided]`, `:131`).
+- `grep -n "MAX_SAVED_VEHICLES|SLUG_PATTERN" src/hooks/use-saved-vehicles.ts` -> `:11` (cap = 50), `:12` (pattern), `:29`, `:76` (enforced) - prior Finding 35 confirmed **resolved**.
+- `pnpm audit --prod` -> **31 vulnerabilities found - 2 low, 14 moderate, 12 high, 3 critical**.
+- `git status --short` -> 15 entries, all pre-existing modifications by concurrent agents; **the assessor modified no source file** (this report is the only write).
+
+### Verdict
+
+**CONDITIONAL PASS — the Vehicle Detail screen introduces no critical secret leak, no exploitable XSS, and no injection sink, but it must not ship with unvalidated route parameters.**
+
+The deliverables are, on the whole, a clean presentational screen: no secrets, no PII, no internal URLs, no unsafe image metadata, no form or auth surface, correctly attributed external links, a properly bounded and validated `localStorage` path, and a single `dangerouslySetInnerHTML` that is accurate today. The one XSS sink is real but latent.
+
+The one finding that must be fixed before this screen is merged is **Finding 36 (HIGH)**: `params.id` is read from the URL, never validated, and concatenated into four `next/link` hrefs. The browser's own dot-segment normalisation turns `/vehicles/../../../admin/settings/reserve` into `/admin/settings/reserve`, so a crafted Vehicle Detail URL becomes a same-origin launch point into the currently **unauthenticated** admin surface (carried-forward CRITICAL Finding 4). The attacker's route is same-origin only - external redirect and script injection are both blocked by React's attribute escaping and the path prefix - so this is an access-control problem, not a phishing or RCE primitive.
+
+Findings 36, 38 and 39 all share a single root cause and a single fix: **resolve `params.id` against the vehicle catalogue at the page boundary, and derive the page's metadata, JSON-LD and hrefs from that resolved vehicle.** That single change closes the HIGH finding, removes the unbounded fake-content surface, and fixes the duplicated-metadata problem that would otherwise hit every vehicle in the catalogue the day the backend lands.
+
+Findings 37, 40, 41, 42, 43 and 44 are MEDIUM/LOW and should be addressed in the same pass or as part of the backend handoff - none is independently exploitable in the current code, but 37, 40 and 42 each become exploitable *by construction* the moment real data, a real dossier, or a real CDN URL replaces the mock, and none of them will be caught by a compiler or by RLS.
+
+### Verification 2026-12-01 — Findings 36 & 37
+
+Re-verification pass (single round) against the current contents of `src/app/(public)/vehicles/[id]/page.tsx` after the frontend agent's fixes. Only Findings 36 and 37 were in scope; no other files were edited other than this report.
+
+| Finding | Severity | Status | Evidence |
+|---|---|---|---|
+| **36** - unvalidated `params.id` in `next/link` hrefs | HIGH | **RESOLVED** | `page.tsx:33` (schema), `:61-63` (parse + 404), `:127,136,149` (validated id threaded) |
+| **37** - JSON-LD `dangerouslySetInnerHTML` unescaped `<` | MEDIUM | **RESOLVED** | `page.tsx:36-55` (escape at `:55`), `:68-72` (sink) |
+
+**Finding 36 - RESOLVED.** The route boundary is now validated before the id is used:
+
+- `src/app/(public)/vehicles/[id]/page.tsx:33` - `const vehicleIdSchema = z.string().regex(/^[a-z0-9-]{1,120}$/);`
+- `src/app/(public)/vehicles/[id]/page.tsx:61-63` - `safeParse(params.id)`; `if (!parsedId.success) notFound();`; `const vehicleId = parsedId.data;`
+- `src/app/(public)/vehicles/[id]/page.tsx:127,136,149` - only the validated `vehicleId` is passed to `VehicleGallery`, `VehiclePurchaseCard` and `VehicleMobileConversionBar`.
+
+Verified the regex rejects every payload class from the original finding: `../../../admin/settings`, `..%2f..%2fadmin`, `a/b`, `a.b`, `UPPER`, `a_b`, `x".onmouseover="alert(1)`, `javascript:alert(1)`, `//evil.com/x` and `""` are all **BLOCKED**; only lowercase-hyphen slugs within 1-120 chars pass. The dot-segment traversal that drove the original HIGH finding can therefore no longer reach any `href` construction site - `notFound()` fires first. `grep -n "params.id" src/app/(public)/vehicles/[id]/page.tsx` returns exactly one hit (`:61`, the `safeParse` call itself); no raw `params.id` reaches a component.
+
+`notFound()` is typed `never` (`node_modules/next/dist/client/components/not-found.d.ts:19`), so `parsedId.data` narrows to `string` after `:62` - confirmed by `pnpm typecheck` (clean, no output).
+
+**Finding 37 - RESOLVED.** `src/app/(public)/vehicles/[id]/page.tsx:36-55` now escapes every `<` in the serialised JSON, with the intent documented inline at `:53-54` and the escape applied at `:55`:
+
+```
+}).replace(/</g, "\\u003c");
+```
+
+Verified by executing the exact source expression against a hostile title (`Land Rover </script><script>alert(document.cookie)</script>`), driven from the file's own bytes rather than a re-typed literal:
+
+```
+replacement runtime value: "\\u003c"  len=6
+SERIALISED: {"name":"Land Rover \\u003c/script>\\u003cscript>alert(document.cookie)\\u003c/script>"}
+raw </script> present?      false
+ANY raw < present?        false
+index of literal </script in body: -1   (element CANNOT be closed early)
+JSON.parse OK -> name = Land Rover </script><script>alert(document.cookie)</script>
+```
+
+Three properties confirmed: (a) the replacement literal's runtime value is the 6-character sequence backslash-`u003c`, so **no raw `<` survives** in the script body; (b) because an HTML `<script>` element is parsed as raw text and terminates only on a literal `</script`, and that sequence no longer occurs, the element **cannot be closed early** - the breakout is impossible; (c) `<` is a valid JSON escape for `<`, so `JSON.parse` still succeeds and the JSON-LD consumer still receives the original title. The fix is correct and does not corrupt the structured data.
+
+**New issues introduced by the changes - none found.** The changes were checked for regressions:
+
+- **XSS sink count unchanged:** `grep -rn "dangerouslySetInnerHTML" src/` returns exactly **one** hit, still `page.tsx:71`. No new `innerHTML` / `eval` / `new Function` / `insertAdjacentHTML` anywhere in `src/`.
+- **No new secret exposure:** a secret-pattern grep over `page.tsx` and the four client leaves returns **NONE**. No `process.env` or `NEXT_PUBLIC_*` read was introduced.
+- **`rel="noopener noreferrer"` intact:** `vehicle-gallery.tsx:86-87` still carries both attributes on the `target="_blank"` full-size link.
+- **`useToast()` has a provider:** the gallery newly calls `useToast()` (`vehicle-gallery.tsx:35`), whose implementation **throws** if no provider exists (`toast-provider.tsx:38-40`). `ToastProvider` is mounted in `src/app/(public)/layout.tsx:17`, which wraps the Vehicle Detail route, so the context resolves. No runtime break.
+- **Type safety of the new prop:** `vehicleId` is `string` on all four consuming components (`vehicle-gallery.tsx:19`, `vehicle-purchase-card.tsx:14`, `vehicle-mobile-conversion-bar.tsx:16`, `vehicle-quick-actions.tsx:14`); the gallery's new `vehicleId` prop is a strict addition and does not alter its existing props.
+
+**Verification commands run in this session, with real results:**
+
+- `pnpm typecheck` -> clean, no output.
+- `pnpm lint` -> "No ESLint warnings or errors".
+- `pnpm build` -> **succeeds**; `/vehicles/[id]` is emitted as a dynamic route (6.55 kB) and the compiled server chunk contains the slug-regex validation, the `notFound()` call and the `u003c` escape, with **no** raw `</script>` breakout.
+- An initial build run failed at the trace-collection step on a stale `.next/server/pages/_app.js.nft.json` artifact (leftover Pages Router output from an earlier build, in a repo that uses only the App Router). Clearing `.next` and rebuilding resolved it, confirming the failure was environmental and unrelated to this scope.
+
+**Residual items, unchanged and out of scope for this round:**
+
+| Item | Severity | Status | Ownership |
+|---|---|---|---|
+| **38** - every `params.id` still renders the same hardcoded mock vehicle (no catalogue lookup) | MEDIUM | **Still open, substantially mitigated.** `page.tsx:64` still assigns `const vehicle = vehicleDetailMock;` regardless of the (now validated) id. The validation fix means unknown or malformed ids 404 instead of rendering fake content, so the unbounded fake-content surface is largely closed - but a *valid-format* slug that does not exist in the catalogue still renders the mock. | **In scope (frontend)** - needs a catalogue lookup once the backend contract lands; cannot be fully closed while only mock data exists. |
+| **39** - `metadata` and the JSON-LD `model` / `vehicleModelDate` / `mileageFromOdometer` remain hardcoded | MEDIUM | **Still open.** `page.tsx:22-26` (metadata), `:41-43` (JSON-LD literals). Note the JSON-LD `name` at `:39` *is* derived from `vehicleDetailMock.title`; the remaining literals are the three fields above. | **In scope (frontend)** for the metadata block; the JSON-LD literals become correctly derived once `detail-mocks.ts` is replaced by real data - that file is **out of scope (backend)** (`src/features/vehicles/detail-mocks.ts`, owned by the backend contract work). |
+| **40** - `vehicleDetailMock` imported wholesale across the client boundary | LOW | **Still open.** `vehicle-overview.tsx:1`, `vehicle-specs.tsx:2`, `vehicle-equipment.tsx:2`, `vehicle-dossier.tsx:3`, `vehicle-purchase-card.tsx:6`. | **In scope (frontend)** |
+| **41** - `href={current.src}` trusts the image path verbatim | LOW | **Still open.** `vehicle-gallery.tsx:84`. All 10 current values are local `/images/**` paths. | **In scope (frontend)** |
+| **42** - "Download Dossier (PDF)" button is inert; no signed-URL design | LOW | **Still open.** `vehicle-dossier.tsx:28-31`. | **In scope (frontend)** for the affordance; **out of scope (backend)** for the private-bucket / short-lived signed-URL mechanism it will need. |
+| **43** - money typed as a JS float | LOW | **Still open.** `detail-mocks.ts:42`; `page.tsx:48`. | **Out of scope (backend)** - the type must match the `numeric(14,2)` contract the backend defines. |
+| **44** - route param used as a "vehicle id" | LOW | **Effectively resolved.** `useSavedVehicles` already enforced `SLUG_PATTERN` on the write path (`use-saved-vehicles.ts:12, 73`); the page-level schema now applies the same rule upstream, so the id reaching `vehicle-quick-actions.tsx:17` is a validated slug. The stale TODO comment at `vehicle-quick-actions.tsx:8-10` remains. | **In scope (frontend)** for the comment only. |
+| **4** - all `/admin/*` routes unauthenticated | CRITICAL | **Still open** (carried forward). | **Out of scope (backend)** - requires `src/app/(admin)/admin/layout.tsx` with `await requireAuth()` and an enforcing `src/middleware.ts`. |

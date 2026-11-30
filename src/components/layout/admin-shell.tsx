@@ -128,9 +128,9 @@ function AdminSidebarNav({ current }: { current?: string }) {
 
 export function AdminShell({ children, current, topBarTitle, action }: AdminShellProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-ivory lg:flex-row">
+    <div className="admin-scroll flex min-h-screen flex-col bg-ivory lg:flex-row">
       {/* Desktop sidebar */}
-      <aside className="hidden flex-col gap-8 bg-graphite px-4 py-6 text-white lg:flex lg:w-64 lg:shrink-0">
+      <aside className="admin-scroll-dark hidden flex-col gap-8 bg-graphite px-4 py-6 text-white lg:flex lg:w-64 lg:shrink-0">
         <div>
           <Image
             src="/brand/logo-white.png"
@@ -165,7 +165,7 @@ export function AdminShell({ children, current, topBarTitle, action }: AdminShel
             <Menu aria-hidden="true" className="size-5" strokeWidth={1.5} />
           </span>
         </summary>
-        <div className="flex flex-col gap-6 border-t border-white/10 px-4 py-6 sm:px-6">
+        <div className="admin-scroll-dark flex flex-col gap-6 border-t border-white/10 px-4 py-6 sm:px-6">
           <AdminSidebarNav current={current} />
         </div>
       </details>

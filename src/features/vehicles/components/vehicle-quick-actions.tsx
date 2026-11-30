@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Heart, Scale, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
+import { useToast } from "@/components/shared/toast-provider";
 
 // Sidebar utility bar (save, compare, share). Save persists per vehicle id to
 // localStorage via useSavedVehicles (TODO(saved-vehicles): replace with backend
@@ -15,9 +16,16 @@ type VehicleQuickActionsProps = {
 
 export function VehicleQuickActions({ vehicleId }: VehicleQuickActionsProps) {
   const { isSaved, toggleSaved } = useSavedVehicles();
+  const { showToast } = useToast();
   const saved = isSaved(vehicleId);
   const [compared, setCompared] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const handleSaveToggle = () => {
+    // Announce the resulting state before the hook re-renders.
+    showToast(saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles");
+    toggleSaved(vehicleId);
+  };
 
   async function handleShare() {
     try {
@@ -37,7 +45,7 @@ export function VehicleQuickActions({ vehicleId }: VehicleQuickActionsProps) {
         type="button"
         aria-pressed={saved}
         aria-label={saved ? "Remove vehicle from saved vehicles" : "Save vehicle"}
-        onClick={() => toggleSaved(vehicleId)}
+        onClick={handleSaveToggle}
         className={cn(itemClass, saved && "text-ink")}
       >
         <Heart

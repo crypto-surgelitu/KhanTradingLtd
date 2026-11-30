@@ -5,6 +5,8 @@ import Image from "next/image";
 import { Camera, Heart, Maximize2, ShieldCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badge";
+import { useToast } from "@/components/shared/toast-provider";
+import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
 import { cn } from "@/lib/utils";
 import type { VehicleDetailImage } from "@/features/vehicles/detail-mocks";
 
@@ -14,6 +16,7 @@ import type { VehicleDetailImage } from "@/features/vehicles/detail-mocks";
 // counter keeps the export's "N / 5 Curated Angles" label.
 
 type VehicleGalleryProps = {
+  vehicleId: string;
   cover: VehicleDetailImage;
   angles: VehicleDetailImage[];
   status: VehicleStatus;
@@ -22,6 +25,7 @@ type VehicleGalleryProps = {
 };
 
 export function VehicleGallery({
+  vehicleId,
   cover,
   angles,
   status,
@@ -30,10 +34,18 @@ export function VehicleGallery({
 }: VehicleGalleryProps) {
   const images = [cover, ...angles];
   const [active, setActive] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const { isSaved, toggleSaved } = useSavedVehicles();
+  const { showToast } = useToast();
+  const saved = isSaved(vehicleId);
   const current = images[active] ?? cover;
   // Thumb 1 stands for "angle 1" (the cover) until another angle is picked.
   const highlightedThumb = active === 0 ? 0 : active - 1;
+
+  const handleSaveToggle = () => {
+    // One saved-vehicle source of truth for the gallery and the sidebar card.
+    showToast(saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles");
+    toggleSaved(vehicleId);
+  };
 
   return (
     <section aria-label="Vehicle photos" className="flex flex-col gap-2">
@@ -58,9 +70,9 @@ export function VehicleGallery({
           <Button
             variant="iconDark"
             size="icon"
-            aria-label="Save vehicle to favourites"
+            aria-label={saved ? "Remove vehicle from saved vehicles" : "Save vehicle"}
             aria-pressed={saved}
-            onClick={() => setSaved((value) => !value)}
+            onClick={handleSaveToggle}
             className="bg-ink/60 hover:bg-ink"
           >
             <Heart

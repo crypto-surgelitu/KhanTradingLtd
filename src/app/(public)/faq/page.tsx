@@ -85,7 +85,7 @@ export default function FaqPage({ searchParams }: FaqPageProps) {
                 type="search"
                 defaultValue={query}
                 placeholder="Search questions, e.g. reservation deposit, NTSA logbook transfer, bank finance..."
-                className="w-full min-w-0 border-0 bg-transparent px-3 py-2 font-body text-body text-ink placeholder:text-mist focus:outline-none"
+                className="w-full min-w-0 border-0 bg-transparent px-3 py-2 font-body text-body text-ink placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               />
               <button
                 type="submit"
