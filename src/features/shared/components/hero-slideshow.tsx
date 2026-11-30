@@ -146,7 +146,7 @@ export function HeroSlideshow({
           <div
             role="group"
             aria-label="Choose slide"
-            className="flex flex-nowrap items-center gap-0.5 overflow-hidden rounded-full border border-white/20 bg-ink/70 px-1.5 py-1 backdrop-blur-md sm:gap-1 sm:px-2"
+            className="scrollbar-hide flex flex-nowrap items-center justify-center gap-2 overflow-hidden overflow-x-hidden rounded-full border border-white/20 bg-ink/70 px-3 py-2 backdrop-blur-md [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
           >
             {slides.map((slide, index) => {
               const isActive = index === activeIndex;
@@ -157,13 +157,15 @@ export function HeroSlideshow({
                   onClick={() => setActiveIndex(index)}
                   aria-label={`Go to slide ${index + 1}`}
                   aria-current={isActive ? "true" : undefined}
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "block h-2 rounded-full transition-all duration-300 ease-design",
-                      isActive ? "w-6 bg-champagne" : "w-2 bg-white/50 hover:bg-white/80",
+                      "block size-2.5 rounded-full transition-all duration-300 ease-design",
+                      isActive
+                        ? "bg-champagne"
+                        : "bg-white/50 hover:bg-white/80",
                     )}
                   />
                 </button>
