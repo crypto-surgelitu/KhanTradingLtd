@@ -27,7 +27,7 @@ export default function HomePage() {
       <TrustStrip />
       <BodyTypeTiles />
 
-      <section className="bg-ivory py-14 sm:py-18 lg:py-24">
+      <section className="bg-ivory pt-8 pb-16 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeader
             eyebrow="Curated Selection"

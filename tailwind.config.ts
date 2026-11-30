@@ -88,6 +88,13 @@ const config: Config = {
           },
       });
       addUtilities({
+        ".scrollbar-hide": {
+          "-ms-overflow-style": "none",
+          scrollbarWidth: "none",
+        },
+        ".scrollbar-hide::-webkit-scrollbar": {
+          display: "none",
+        },
         // DESIGN.md Section 8 admin shell: thin, subtle scrollbars.
         ".admin-scroll, html:has(.admin-scroll)": {
           scrollbarWidth: "thin",

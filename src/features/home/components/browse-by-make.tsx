@@ -16,17 +16,18 @@ const makes = [
 // centred and wrapping on small screens.
 export function BrowseByMake() {
   return (
-    <section className="border-y border-stone bg-white py-14 sm:py-18 lg:py-24">
+    <section className="border-y border-stone bg-white py-14 sm:py-16 lg:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <h2 className="mb-8 text-center font-body text-eyebrow uppercase text-champagne-dark">
           Browse by make
         </h2>
-        <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+        <ul className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
           {makes.map((make) => (
-            <li key={make.slug}>
+            <li key={make.slug} className="group">
               <Link
                 href={`/vehicles?make=${make.slug}`}
-                className="inline-flex min-h-11 items-center font-body text-body text-slate transition-colors hover:text-ink lg:text-body-l"
+                data-reveal
+                className="inline-flex min-h-11 items-center justify-center rounded-md border border-stone/10 bg-ivory px-6 py-3 font-body text-body font-medium text-slate transition-all duration-300 ease-design group-hover:scale-105 group-hover:border-champagne/30 group-hover:bg-white group-hover:text-ink group-hover:shadow-lg motion-reduce:transition-none motion-reduce:group-hover:scale-100 lg:text-body-l"
               >
                 {make.label}
               </Link>

@@ -26,13 +26,19 @@ const statements = [
 // no statistics or invented numbers.
 export function WhyChooseUs() {
   return (
-    <section className="bg-ivory py-14 sm:py-18 lg:py-24">
+    <section className="bg-ivory py-14 sm:py-16 lg:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <SectionHeader eyebrow="Our Standard" title="Why choose KHANS TRADING Ltd" />
+        <SectionHeader
+          eyebrow="Our Standard"
+          title="Why choose KHANS TRADING Ltd"
+        />
         <ul className="grid grid-cols-1 gap-8 md:grid-cols-3">
           {statements.map((statement) => (
-            <li key={statement.title} className="flex">
-              <article className="flex flex-1 flex-col gap-4 rounded-md border border-stone bg-white/90 p-6 shadow-md backdrop-blur transition-all duration-300 ease-design hover:border-champagne/40 lg:p-8">
+            <li key={statement.title} className="group flex">
+              <article
+                data-reveal
+                className="flex flex-1 flex-col gap-4 rounded-md border border-stone bg-white/90 p-6 shadow-md backdrop-blur transition-all duration-300 ease-design group-hover:-translate-y-1 group-hover:border-champagne/30 group-hover:shadow-lg motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 lg:p-8"
+              >
                 <div className="flex size-12 items-center justify-center rounded-sm bg-champagne-tint/60 text-champagne">
                   <statement.icon
                     aria-hidden="true"

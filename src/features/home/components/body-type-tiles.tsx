@@ -15,7 +15,7 @@ const bodyTypes = [
 // Two columns on mobile, three on tablet, six on desktop.
 export function BodyTypeTiles() {
   return (
-    <section className="bg-ivory py-14 sm:py-18 lg:py-24">
+    <section className="bg-ivory pt-14 pb-6 sm:pt-16 sm:pb-8 lg:pt-16 lg:pb-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader eyebrow="Categories" title="Browse by body type" />
         <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
