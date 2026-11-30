@@ -56,7 +56,7 @@ export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
           fill
           priority={priority}
           sizes="(min-width: 1280px) 296px, (min-width: 768px) 45vw, calc(100vw - 32px)"
-          className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-design motion-safe:group-hover:scale-103"
+          className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-design motion-safe:group-hover:scale-105"
         />
         <StatusBadge
           status={vehicle.status}
@@ -65,9 +65,9 @@ export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
         <FavouriteToggleButton
           vehicleId={vehicle.slug}
           vehicleLabel={`${vehicle.make} ${vehicle.model}`}
-          className="absolute top-3 right-3 z-10"
+          className="absolute top-3 right-3 z-10 motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-design lg:opacity-80 lg:motion-safe:translate-y-1 lg:group-hover:opacity-100 lg:motion-safe:group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0"
         />
-        <span className="absolute right-3 bottom-3 z-10 rounded-full bg-ink/80 px-2.5 py-0.5 font-body text-caption text-white">
+        <span className="absolute right-3 bottom-3 z-10 rounded-full bg-ink/80 px-2 py-1 font-body text-caption text-white">
           1/{vehicle.photoCount}
         </span>
       </div>
@@ -102,7 +102,10 @@ export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
         <div className="mt-auto flex items-center gap-2 pt-2">
           <Link
             href={`/vehicles/${vehicle.slug}`}
-            className={buttonVariants({ variant: "secondary" }) + " flex-1"}
+            className={cn(
+              buttonVariants({ variant: "secondary" }),
+              "flex-1 motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-design motion-safe:group-hover:-translate-y-1 group-hover:bg-ink group-hover:text-white",
+            )}
           >
             View details
           </Link>

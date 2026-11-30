@@ -8,6 +8,7 @@ import { VehicleOverview } from "@/features/vehicles/components/vehicle-overview
 import { VehicleSpecs } from "@/features/vehicles/components/vehicle-specs";
 import { VehicleEquipment } from "@/features/vehicles/components/vehicle-equipment";
 import { VehicleDossier } from "@/features/vehicles/components/vehicle-dossier";
+import { VehicleMobileConversionBar } from "@/features/vehicles/components/vehicle-mobile-conversion-bar";
 import { VehiclePurchaseCard } from "@/features/vehicles/components/vehicle-purchase-card";
 import { SimilarVehicles } from "@/features/vehicles/components/similar-vehicles";
 
@@ -56,7 +57,7 @@ export default function VehicleDetailPage({ params }: Readonly<{ params: { id: s
       />
       <article aria-labelledby="vehicle-title">
         <div className="w-full bg-champagne-tint/40">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
             <p className="flex items-center gap-2 font-body text-caption uppercase text-graphite">
               <span aria-hidden="true" className="size-2 rounded-full bg-success" />
               {vehicle.verificationBar.label}
@@ -66,7 +67,7 @@ export default function VehicleDetailPage({ params }: Readonly<{ params: { id: s
                 const Icon = verificationIcons[index] ?? BadgeCheck;
                 return (
                   <li key={item} className="flex items-center gap-1 font-body text-caption text-slate">
-                    <Icon aria-hidden="true" className="size-4 text-champagne" strokeWidth={1.5} />
+                    <Icon aria-hidden="true" className="size-5 text-champagne" strokeWidth={1.5} />
                     {item}
                   </li>
                 );
@@ -75,20 +76,20 @@ export default function VehicleDetailPage({ params }: Readonly<{ params: { id: s
           </div>
         </div>
 
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-3 sm:px-6 lg:px-8">
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 font-body text-small text-mist">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-6 pb-3 sm:px-6 lg:px-8">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 font-body text-small text-mist">
             <Link href="/" className="transition-colors hover:text-ink">
               Home
             </Link>
-            <ChevronRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            <ChevronRight aria-hidden="true" className="size-5" strokeWidth={1.5} />
             <Link href="/vehicles" className="transition-colors hover:text-ink">
               Vehicles
             </Link>
-            <ChevronRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            <ChevronRight aria-hidden="true" className="size-5" strokeWidth={1.5} />
             <span className="max-w-xs truncate font-medium text-ink">{vehicle.title}</span>
           </nav>
           <p className="flex items-center gap-3 font-body text-caption text-slate">
-            <span className="rounded-sm bg-stone/40 px-2.5 py-1 tracking-wider text-graphite">
+            <span className="rounded-sm bg-stone/40 px-2 py-1 tracking-wider text-graphite">
               REF: {vehicle.reference}
             </span>
             <span aria-hidden="true" className="hidden text-mist md:inline">
@@ -128,6 +129,11 @@ export default function VehicleDetailPage({ params }: Readonly<{ params: { id: s
         </section>
 
         <SimilarVehicles />
+        <VehicleMobileConversionBar
+          vehicleId={params.id}
+          price={vehicle.price}
+          priceNote={vehicle.priceNote}
+        />
       </article>
     </>
   );
