@@ -23,7 +23,10 @@ export function VehicleQuickActions({ vehicleId }: VehicleQuickActionsProps) {
 
   const handleSaveToggle = () => {
     // Announce the resulting state before the hook re-renders.
-    showToast(saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles");
+    showToast(
+      saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles",
+      saved ? "removed" : "saved",
+    );
     toggleSaved(vehicleId);
   };
 

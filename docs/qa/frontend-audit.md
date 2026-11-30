@@ -236,3 +236,29 @@ Read-only audit of the Vehicle Detail deliverables: `src/app/(public)/vehicles/[
 ### Verdict
 
 **PASS WITH FINDINGS.** No CRITICAL or HIGH issues: the screen is correctly routed, semantically sound, token-clean and properly split between Server Component page and small client leaves. 6 MEDIUM and 6 LOW findings are logged above — the most impactful are the two independent "saved" states (MEDIUM #3), `mist` used for real content below AA contrast (MEDIUM #1–2), the sub-44px finance disclosure (MEDIUM #4), unconfirmed business-policy claims in the mock copy (MEDIUM #5), and the under-sized `<h1>` (MEDIUM #6). None block merge; all should be addressed or explicitly accepted before launch.
+
+---
+
+## Phase 6 micro-interactions — 2026-12-01 (fresh audit)
+
+Read-only audit of the Phase 6 working-tree diff (toast provider, saved-state unification, skeletons/loadings, tailwind plugin, admin-shell/button/faq className changes). Verification: `pnpm lint` ✔ "No ESLint warnings or errors"; `pnpm typecheck` ✔ clean; Tailwind CLI compile ✔ (`z-toast`, `toast-in/out`, `:focus-visible` base rule, `.admin-scroll*`, `outline-white` all emit). Not run: `pnpm build`, browser QA.
+
+| # | Sev | File | Finding | Status |
+|---|-----|------|---------|--------|
+| 1 | MEDIUM | `vehicles/[id]/page.tsx:33,57,61-62` | Undeclared routing-behaviour change: Zod slug regex + `notFound()` now 404s any id not matching `^[a-z0-9-]{1,120}$` (previously every slug rendered the mock), plus JSON-LD `<` escaping — beyond this file's declared Phase 6 scope (toasts/shared state). No internal link breaks (all mock slugs and admin `deal.vehicle.id` = `lr-992` match), but bookmarked/uppercase URLs now 404. Declare it (likely security-audit hardening; also closes Vehicle-Detail finding #12) or drop it. | OPEN |
+| 2 | LOW | `toast-provider.tsx:73-77` | Toast always renders a filled champagne Heart, including "Removed from Saved Vehicles" — add and remove look identical; icon doesn't match the message. | OPEN |
+| 3 | LOW | `toast-provider.tsx:21,54-58` | Fixed 3s auto-dismiss with no close button or pause (WCAG 2.2.1 timing). Mitigated: the state is redundantly shown on the control (`aria-pressed` + "Saved" label) and announced via the live region. | OPEN |
+| 4 | LOW | `vehicles/loading.tsx:10`, `vehicles/[id]/loading.tsx:9` | Entire loading fallback is `aria-hidden` with no sr-only `role="status"` "Loading" text — screen-reader users get silence during route transitions. | OPEN |
+| 5 | LOW | `vehicles/loading.tsx:21`, `vehicles/[id]/loading.tsx:54` | Skeleton block heights use default Tailwind values off the DESIGN 3.3 spacing scale (`h-96` = 384px, `h-10` = 40px, `h-64` = 256px); placeholder-only, cosmetic. | OPEN |
+
+Verified clean (no issue):
+- **Tokens only:** zero arbitrary values or hex in any changed file; new `z-toast`, toast keyframes and `.admin-scroll*` utilities live in `tailwind.config.ts` and reference existing CSS vars (`--champagne-dark`/`--stone`/`--mist` confirmed in `globals.css:11-15`).
+- **Toast spec (DESIGN 4 / 3.4):** ink bg + white text (AA), top-right desktop / bottom mobile, 3s + 200ms exit with the design easing inside the 200–300ms band, 8px fade-up, `motion-reduce:animate-none`, max 3 enforced, `role="status"` + `aria-live="polite"` region mounted from first paint, `z-60` above the z-50 header/dialogs, positioned clear of the WhatsApp float and mobile conversion bar.
+- **Focus ring:** zero-specificity `:where(...)` base rule (champagne-dark ≈3.75:1 on white — passes the 3:1 non-text minimum; ≈5.2:1 on ink) so component `focus-visible:outline-ink`/`outline-white` utilities override correctly; accent/iconDark get white rings on dark surfaces.
+- **Scrollbar scoping:** `.admin-scroll*` appears only in `admin-shell.tsx`, so public pages are untouched; `html:has(.admin-scroll)` confines root-scrollbar styling to admin routes.
+- **Shared saved state:** gallery now drives `useSavedVehicles` (same hook as quick-actions/favourite-toggle, cross-component sync via the change event) — resolves Vehicle-Detail audit MEDIUM #3.
+- **Boundaries/dep/copy:** `ToastProvider` is the only new client boundary; public layout, pages and both `loading.tsx` files stay Server Components; `package.json`/lockfile untouched (no new deps); no API/server/action changes; faq/admin-shell/button diffs are className-only — no displayed copy or mock data changed.
+
+### Verdict
+
+**PASS WITH FINDINGS.** No CRITICAL or HIGH issues — 1 MEDIUM (declare or drop the `notFound()` routing change in `vehicles/[id]/page.tsx`) and 4 LOW. The toast, skeletons, focus ring and scrollbar utilities meet DESIGN.md/AGENTS.md; none of the findings block merge.

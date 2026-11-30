@@ -10,25 +10,29 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Heart } from "lucide-react";
+import { Heart, HeartOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // DESIGN.md Section 4 toast: ink surface, white text, top-right on desktop and
 // bottom on mobile. It fades in, holds for three seconds and fades out
 // (Section 3.4 motion, 200-300ms). Auto-dismiss only; no close button, no
-// action, so the page below stays untouched.
+// action, so the page below stays untouched. The icon mirrors the variant so
+// adding and removing a saved vehicle never look identical.
 
 const TOAST_VISIBLE_MS = 3000;
 const TOAST_EXIT_MS = 200;
 const MAX_TOASTS = 3;
 
+type ToastVariant = "saved" | "removed";
+
 type ToastMessage = {
   id: number;
   message: string;
+  variant: ToastVariant;
 };
 
 type ToastContextValue = {
-  showToast: (message: string) => void;
+  showToast: (message: string, variant?: ToastVariant) => void;
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -70,11 +74,19 @@ function ToastItem({
         "motion-reduce:animate-none",
       )}
     >
-      <Heart
-        aria-hidden="true"
-        className="size-5 shrink-0 fill-champagne text-champagne"
-        strokeWidth={1.5}
-      />
+      {toast.variant === "removed" ? (
+        <HeartOff
+          aria-hidden="true"
+          className="size-5 shrink-0 text-champagne"
+          strokeWidth={1.5}
+        />
+      ) : (
+        <Heart
+          aria-hidden="true"
+          className="size-5 shrink-0 fill-champagne text-champagne"
+          strokeWidth={1.5}
+        />
+      )}
       <p>{toast.message}</p>
     </div>
   );
@@ -88,14 +100,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
-  const showToast = useCallback((message: string) => {
-    const id = nextId.current;
-    nextId.current += 1;
-    setToasts((current) => [
-      ...current.slice(-(MAX_TOASTS - 1)),
-      { id, message },
-    ]);
-  }, []);
+  const showToast = useCallback(
+    (message: string, variant: ToastVariant = "saved") => {
+      const id = nextId.current;
+      nextId.current += 1;
+      setToasts((current) => [
+        ...current.slice(-(MAX_TOASTS - 1)),
+        { id, message, variant },
+      ]);
+    },
+    [],
+  );
 
   const value = useMemo(() => ({ showToast }), [showToast]);
 
