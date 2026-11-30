@@ -407,6 +407,13 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Backend Agent Edits
 
+### Session: 2026-12-01 02:00
+- **Task:** Temporarily pause the Automated QA Chain for the UI/UX Polisher (owner task, backend/DevOps only): replace the polisher's `## AUTOMATED QA CHAIN (CRITICAL - MANDATORY EXECUTION)` block with a PAUSED notice.
+- **Changes:** `.opencode/prompts/ui-ux-polisher.md`: the entire QA chain block (STRICT RULE, CONDITIONAL INVOCATION RULE, auditor/assessor steps, READ both reports, SCOPE GUARD remediation loop, final summary requirement) replaced with the owner's exact `## AUTOMATED QA CHAIN (TEMPORARILY PAUSED)` text (sub-agents paused due to free-tier message limits; DO NOT invoke frontend-auditor/backend-auditor/security-risk-assessor; finish with `pnpm lint` + `pnpm typecheck`, commit, push). Verified by re-read: file now ends at the PAUSED block; no CRITICAL chain content remains. No `opencode.json`, `src/`, `public/`, or application files touched.
+- **Reason:** Owner task — the free-tier auditors have hit message limits and the Polisher was failing when invoking them; the pause lets the Polisher finish remaining visual tasks. Temporary by intent: the full chain text was removed per the owner's exact replacement (not preserved inline).
+- **Status:** Completed
+- **Next Session:** Re-enable the chain when the owner confirms the sub-agent limits are reset (restore the CRITICAL block; last full version available in Edits.md history 2026-11-30 entries). Remaining open owner items unchanged (Next.js patch approval, rel="noopener"/security-headers handoff, backend phase gates).
+
 ### Session: 2026-12-01 01:58
 - **Task:** Switch the UI/UX Polisher back to the premium model and remove its strict model enforcement (owner task, backend/DevOps only): `ui-ux-polisher` model → `opencode-go/gemini-4-argon`, and replace the prompt's hard `# MODEL ENFORCEMENT PROTOCOL (CRITICAL)` block with a flexible `# MODEL PREFERENCE (FLEXIBLE)` block.
 - **Changes:** `opencode.json`: `ui-ux-polisher.model` `opencode/deepseek-v4.1-flash-free` → `opencode-go/gemini-4-argon` (exact registry ID). `.opencode/prompts/ui-ux-polisher.md`: lines 1–6 replaced with the owner's exact flexible block (preferred model `opencode-go/gemini-4-argon`, explicit instruction to proceed on any current model and never emit a wrong-model error). JSON validation passed (`valid`, run twice). No other agents, prompts, or files touched; no `src/` changes.
