@@ -48,7 +48,7 @@ export default function ComparePage() {
 
   return (
     <div className="w-full">
-      <section aria-labelledby="compare-heading" className="pt-8 pb-6">
+      <section aria-labelledby="compare-heading" className="pt-12 pb-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 font-body text-small text-slate">
             <Link href="/" className="transition-colors hover:text-ink">
@@ -127,7 +127,7 @@ export default function ComparePage() {
                                 sizes="(min-width: 1024px) 320px, (min-width: 768px) 45vw, 80vw"
                                 className="object-cover"
                               />
-                              <StatusBadge status={vehicle.status} className="absolute top-3 left-3 shadow-sm" />
+                              <StatusBadge status={vehicle.status} className="absolute top-3 left-3 z-10 shadow-sm" />
                               <CompareRemoveButton vehicleTitle={vehicle.title} />
                             </div>
                             <div className="mt-4 flex flex-col">

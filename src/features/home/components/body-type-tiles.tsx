@@ -18,7 +18,7 @@ export function BodyTypeTiles() {
     <section className="bg-ivory py-14 sm:py-18 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader eyebrow="Categories" title="Browse by body type" />
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
           {bodyTypes.map((type) => (
             <li key={type.slug}>
               <Link

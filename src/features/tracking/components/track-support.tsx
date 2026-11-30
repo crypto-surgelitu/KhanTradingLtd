@@ -7,7 +7,7 @@ import { siteConfig } from "@/config/site";
 
 export function TrackSupport() {
   return (
-    <section aria-label="Support" className="pb-14 sm:pb-18 lg:pb-24">
+    <section aria-label="Support">
       <div className="rounded-md border border-stone bg-white p-6 lg:p-8">
         <div className="flex flex-col gap-1 pb-6">
           <h2 className="font-heading text-h2 lg:text-h2-lg">Need Assistance?</h2>

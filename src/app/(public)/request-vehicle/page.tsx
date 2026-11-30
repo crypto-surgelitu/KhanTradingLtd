@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function RequestVehiclePage() {
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-0 pt-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pb-6 font-body text-small text-slate">
         <Link href="/" className="transition-colors hover:text-ink">
           Home
@@ -33,7 +33,7 @@ export default function RequestVehiclePage() {
         <span className="font-medium text-ink">Request a Vehicle</span>
       </nav>
 
-      <div className="flex flex-col gap-2 pb-12">
+      <div className="flex flex-col gap-3 pb-12">
         <span className="font-body text-eyebrow uppercase text-champagne-dark">
           Bespoke Vehicle Sourcing
         </span>
@@ -48,13 +48,13 @@ export default function RequestVehiclePage() {
         </p>
       </div>
 
-      <RequestProtocols />
-      <RequestForm />
-      <div className="pt-12">
+      <div className="flex flex-col gap-16">
+        <RequestProtocols />
+        <RequestForm />
         <RequestConfirmation />
+        <RequestGuarantee />
+        <RequestRecent />
       </div>
-      <RequestGuarantee />
-      <RequestRecent />
     </div>
   );
 }

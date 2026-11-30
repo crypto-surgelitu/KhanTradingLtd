@@ -36,7 +36,7 @@ const guaranteeItems = [
 
 export function RequestGuarantee() {
   return (
-    <section aria-label="Sourcing guarantee" className="pb-12">
+    <section aria-label="Sourcing guarantee">
       <div className="rounded-md border border-stone bg-white p-6 lg:p-8">
         <div className="flex flex-wrap items-center gap-3 pb-6">
           <Shield aria-hidden="true" className="size-6 text-champagne" strokeWidth={1.5} />

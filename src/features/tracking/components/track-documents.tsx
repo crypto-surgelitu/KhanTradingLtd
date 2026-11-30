@@ -14,7 +14,7 @@ const toneStyles: Record<TrackTone, string> = {
 
 export function TrackDocuments() {
   return (
-    <section aria-label="Documents" className="pb-12">
+    <section aria-label="Documents">
       <div className="rounded-md border border-stone bg-white p-6 lg:p-8">
         <div className="flex flex-col gap-1 pb-6">
           <h2 className="font-heading text-h2 lg:text-h2-lg">

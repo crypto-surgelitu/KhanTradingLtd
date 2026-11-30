@@ -114,12 +114,12 @@ export default function BookViewingStandalonePage() {
       </section>
 
       {/* Centered booking card */}
-      <section className="w-full bg-ivory py-12 lg:py-16">
+      <section className="w-full bg-ivory py-14 sm:py-18 lg:py-24">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-          <div className="relative z-10 -mt-8 rounded-md bg-white p-6 shadow-md sm:p-10 lg:-mt-12 lg:p-12">
+          <div className="relative z-10 -mt-12 rounded-md border border-stone bg-white p-6 shadow-md sm:p-10 lg:-mt-16 lg:p-12">
             <ol
               aria-label="Booking progress"
-              className="mb-8 flex items-center gap-3 border-b border-stone pb-8 sm:gap-6"
+              className="mb-8 flex flex-wrap items-center gap-3 border-b border-stone pb-8 sm:gap-6"
             >
               {progressSteps.map((title, index) => (
                 <li key={title} className="flex items-center gap-3 sm:gap-6">
@@ -197,7 +197,7 @@ export default function BookViewingStandalonePage() {
                     href={siteConfig.links.whatsapp}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-10 items-center justify-center gap-2 rounded-sm bg-stone/40 px-4 font-body text-button text-ink transition-colors hover:bg-stone"
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-sm bg-stone/40 px-4 font-body text-button text-ink transition-colors hover:bg-stone"
                   >
                     <MessageCircle aria-hidden="true" className="size-5 text-success" strokeWidth={1.5} />
                     WhatsApp Concierge
@@ -206,7 +206,7 @@ export default function BookViewingStandalonePage() {
                     href={siteConfig.links.phone}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-10 items-center justify-center gap-2 rounded-sm px-4 font-body text-small text-slate transition-colors hover:text-ink"
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 font-body text-small text-slate transition-colors hover:text-ink"
                   >
                     <Phone aria-hidden="true" className="size-5" strokeWidth={1.5} />
                     Call {siteConfig.phone}

@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function TermsOfServicePage() {
   return (
     <div className="w-full">
-      <section aria-labelledby="terms-heading" className="pt-8 pb-12 sm:pb-14 lg:pb-18">
+      <section aria-labelledby="terms-heading" className="pt-12 pb-12 sm:pb-14 lg:pb-18">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav
             aria-label="Breadcrumb"

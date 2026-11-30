@@ -7,7 +7,7 @@ export function ReservationAlert() {
   return (
     <section
       aria-label="Reservation alert"
-      className="mb-8 flex flex-wrap items-start gap-4 rounded-md border border-warning/30 bg-warning/10 p-4"
+      className="flex flex-wrap items-start gap-4 rounded-md border border-warning/30 bg-warning/10 p-4"
     >
       <Timer aria-hidden="true" className="size-6 shrink-0 text-warning" strokeWidth={1.5} />
       <div className="min-w-0 flex-1">

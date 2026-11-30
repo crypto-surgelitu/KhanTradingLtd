@@ -7,7 +7,7 @@ import { requestRecentSourced } from "@/features/request/mocks";
 
 export function RequestRecent() {
   return (
-    <section aria-label="Recently sourced" className="pb-14 sm:pb-18 lg:pb-24">
+    <section aria-label="Recently sourced">
       <h2 className="pb-6 font-heading text-h2 lg:text-h2-lg">Recently Sourced</h2>
 
       <ul className="grid grid-cols-1 gap-6 md:grid-cols-2">

@@ -291,7 +291,7 @@ export default function AdminDealDetailPage() {
                 href={deal.customer.whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-10 items-center gap-2 rounded-md bg-champagne-tint px-4 font-body text-button text-champagne-dark transition-colors hover:bg-champagne hover:text-ink"
+                className="flex min-h-11 items-center gap-2 rounded-md bg-champagne-tint px-4 font-body text-button text-champagne-dark transition-colors hover:bg-champagne hover:text-ink"
               >
                 <MessageCircle aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 WhatsApp
@@ -300,14 +300,14 @@ export default function AdminDealDetailPage() {
                 href={deal.customer.phoneHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-10 items-center gap-2 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone"
+                className="flex min-h-11 items-center gap-2 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone"
               >
                 <Phone aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 Call Client
               </a>
               <Link
                 href={deal.customer.profileHref}
-                className="ml-auto flex items-center gap-1 font-body text-button text-slate transition-colors hover:text-ink"
+                className="ml-auto flex min-h-11 items-center gap-1 font-body text-button text-slate transition-colors hover:text-ink"
               >
                 Full Profile
                 <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
@@ -396,7 +396,7 @@ export default function AdminDealDetailPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone pt-6">
               <Link
                 href={`/vehicles/${deal.vehicle.id}`}
-                className="flex h-10 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone"
+                className="flex min-h-11 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone"
               >
                 <Eye aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 Vehicle Listing
@@ -405,14 +405,14 @@ export default function AdminDealDetailPage() {
                   wiring (features/documents). */}
               <button
                 type="button"
-                className="flex h-10 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="flex min-h-11 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 <FileText aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 Spec Sheet
               </button>
               <button
                 type="button"
-                className="ml-auto flex h-10 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="ml-auto flex min-h-11 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 <Download aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 Inspection Dossier
@@ -434,7 +434,7 @@ export default function AdminDealDetailPage() {
                 </div>
                 <button
                   type="button"
-                  className="flex h-9 items-center gap-1.5 rounded-sm bg-ivory px-3 font-body text-button text-ink transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  className="flex min-h-11 items-center gap-1.5 rounded-sm bg-ivory px-3 font-body text-button text-ink transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   <Download aria-hidden="true" className="size-4" strokeWidth={1.5} />
                   PDF Statement
@@ -501,14 +501,14 @@ export default function AdminDealDetailPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone pt-6">
               <button
                 type="button"
-                className="flex h-10 items-center gap-1.5 rounded-md bg-ink px-4 font-body text-button text-white transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="flex min-h-11 items-center gap-1.5 rounded-md bg-ink px-4 font-body text-button text-white transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 <PlusCircle aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 Record New Payment
               </button>
               <button
                 type="button"
-                className="flex h-10 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="flex min-h-11 items-center gap-1.5 rounded-md bg-ivory px-4 font-body text-button text-ink transition-colors hover:bg-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 <Mail aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 Email Statement

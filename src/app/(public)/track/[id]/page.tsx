@@ -25,8 +25,8 @@ export const metadata: Metadata = {
 
 export default function TrackDetailPage() {
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pb-6 font-body text-small text-slate">
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pb-8 font-body text-small text-slate">
         <Link href="/" className="transition-colors hover:text-ink">
           Home
         </Link>
@@ -38,14 +38,16 @@ export default function TrackDetailPage() {
         <span className="font-medium text-ink">{trackSummary.ref}</span>
       </nav>
 
-      <TrackSummaryHeader />
-      <TrackProgress />
-      <TrackCurrentStep />
-      <TrackDocuments />
-      <TrackUpdates />
-      <TrackPayments />
-      <AlertSettings />
-      <TrackSupport />
+      <div className="flex flex-col gap-10">
+        <TrackSummaryHeader />
+        <TrackProgress />
+        <TrackCurrentStep />
+        <TrackDocuments />
+        <TrackUpdates />
+        <TrackPayments />
+        <AlertSettings />
+        <TrackSupport />
+      </div>
     </div>
   );
 }

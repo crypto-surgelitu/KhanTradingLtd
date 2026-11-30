@@ -32,7 +32,7 @@ const faqs = [
 // Zero-JS native <details>; chevrons rotate via globals.css.
 export function FaqSection() {
   return (
-    <section className="bg-ivory py-14 sm:py-18 lg:py-24">
+    <section className="border-t border-stone bg-white py-14 sm:py-18 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-8 text-center lg:mb-12">
           <p className="mb-2 font-body text-eyebrow uppercase text-champagne-dark">

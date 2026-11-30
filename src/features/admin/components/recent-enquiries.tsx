@@ -10,7 +10,7 @@ import { recentEnquiries } from "@/features/admin/mocks";
 
 export function RecentEnquiries() {
   return (
-    <section aria-label="Recent enquiries" className="pb-12">
+    <section aria-label="Recent enquiries">
       <AdminSectionHeader
         title="Recent enquiries"
         caption="5 active"

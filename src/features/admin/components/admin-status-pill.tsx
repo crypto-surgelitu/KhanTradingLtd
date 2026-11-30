@@ -5,11 +5,11 @@ import type { StatusTone } from "@/features/admin/mocks";
 // Text always accompanies colour (DESIGN.md Section 11).
 
 const toneStyles: Record<StatusTone, string> = {
-  success: "bg-success/10 text-success",
-  warning: "bg-warning/10 text-warning",
-  info: "bg-info/10 text-info",
-  ink: "bg-ink text-white",
-  muted: "bg-stone text-slate",
+  success: "border border-success bg-white text-success",
+  warning: "border border-warning bg-champagne-tint text-warning",
+  info: "border border-info bg-white text-info",
+  ink: "border border-champagne bg-ink text-white",
+  muted: "border border-stone bg-stone text-slate",
 };
 
 type AdminStatusPillProps = {
@@ -24,7 +24,7 @@ export function AdminStatusPill({ label, tone, icon, className }: AdminStatusPil
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-body text-caption",
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-body text-caption font-semibold",
         toneStyles[tone],
         className,
       )}

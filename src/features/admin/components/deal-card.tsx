@@ -38,7 +38,7 @@ export function DealCard({ deal }: { deal: DealCardData }) {
           <button
             type="button"
             aria-label={`Actions for ${deal.ref}`}
-            className="flex size-8 items-center justify-center rounded-full text-slate transition-colors hover:bg-champagne-tint hover:text-ink"
+            className="flex size-11 items-center justify-center rounded-full text-slate transition-colors hover:bg-champagne-tint hover:text-ink"
           >
             <MoreHorizontal aria-hidden="true" className="size-5" strokeWidth={1.5} />
           </button>

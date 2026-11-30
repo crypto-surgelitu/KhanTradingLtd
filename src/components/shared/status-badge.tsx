@@ -1,13 +1,22 @@
 import { cn } from "@/lib/utils";
 
 // DESIGN.md Section 3.1 status badges. Text labels always accompany colour
-// (Section 11: status is never conveyed by colour alone).
+// (Section 11: status is never conveyed by colour alone). Solid/opaque backing
+// guarantees contrast and legibility when overlaid on vehicle photography.
 const statusStyles: Record<VehicleStatus, string> = {
-  in_stock: "bg-success/10 text-success",
-  new_arrival: "bg-ink text-white",
-  reserved: "bg-warning/10 text-warning",
-  sold: "bg-stone text-slate",
-  incoming: "bg-info/10 text-info",
+  in_stock: "border border-success bg-white text-success",
+  new_arrival: "border border-champagne bg-ink text-white",
+  reserved: "border border-warning bg-champagne-tint text-warning",
+  sold: "border border-stone bg-stone text-slate",
+  incoming: "border border-info bg-white text-info",
+};
+
+const statusDots: Record<VehicleStatus, string> = {
+  in_stock: "bg-success",
+  new_arrival: "bg-champagne",
+  reserved: "bg-warning",
+  sold: "bg-slate",
+  incoming: "bg-info",
 };
 
 const statusLabels: Record<VehicleStatus, string> = {
@@ -35,11 +44,15 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 font-body text-caption",
+        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-caption font-semibold shadow-sm",
         statusStyles[status],
         className,
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn("size-1.5 shrink-0 rounded-full", statusDots[status])}
+      />
       {statusLabels[status]}
     </span>
   );

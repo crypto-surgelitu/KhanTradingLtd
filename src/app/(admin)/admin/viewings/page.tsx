@@ -27,7 +27,7 @@ export default function AdminViewingsPage() {
       action={
         <button
           type="button"
-          className={buttonVariants({ variant: "primary" })}
+          className={buttonVariants({ variant: "accent" })}
         >
           <Plus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
           Add Booking

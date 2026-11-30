@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
+  Menu,
   CalendarDays,
   Plus,
   PlusCircle,
@@ -66,10 +67,70 @@ const navGroups = [
   },
 ] as const;
 
+function AdminSidebarNav({ current }: { current?: string }) {
+  return (
+    <>
+      <nav aria-label="Admin" className="flex flex-1 flex-col gap-6">
+        {navGroups.map((group) => (
+          <div key={group.label} className="flex flex-col gap-1">
+            <p className="px-3 pb-1 font-body text-eyebrow uppercase text-mist">
+              {group.label}
+            </p>
+            {group.items.map((item) => {
+              const active = current === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-11 items-center gap-3 rounded-sm px-3 font-body text-small transition-colors",
+                    active
+                      ? "bg-white/10 text-white"
+                      : "text-mist hover:bg-white/5 hover:text-white",
+                  )}
+                >
+                  <item.icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      <div className="flex items-center gap-3 border-t border-white/10 pt-4">
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-champagne font-body text-caption font-semibold text-ink"
+        >
+          {dashboardUser.initials}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-body text-small font-medium text-white">
+            {dashboardUser.name}
+          </p>
+          <p className="truncate font-body text-caption text-mist">
+            {dashboardUser.role}
+          </p>
+        </div>
+        <Link
+          href="/admin/login"
+          aria-label="Log out"
+          className="flex size-11 items-center justify-center rounded-sm text-mist transition-colors hover:text-white"
+        >
+          <LogOut aria-hidden="true" className="size-5" strokeWidth={1.5} />
+        </Link>
+      </div>
+    </>
+  );
+}
+
 export function AdminShell({ children, current, topBarTitle, action }: AdminShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-ivory lg:flex-row">
-      <aside className="flex flex-col gap-8 bg-graphite px-4 py-6 text-white lg:w-64 lg:shrink-0">
+      {/* Desktop sidebar */}
+      <aside className="hidden flex-col gap-8 bg-graphite px-4 py-6 text-white lg:flex lg:w-64 lg:shrink-0">
         <div>
           <Image
             src="/brand/logo-white.png"
@@ -82,64 +143,36 @@ export function AdminShell({ children, current, topBarTitle, action }: AdminShel
             Dealership Ops
           </p>
         </div>
-
-        <nav aria-label="Admin" className="flex flex-1 flex-col gap-6">
-          {navGroups.map((group) => (
-            <div key={group.label} className="flex flex-col gap-1">
-              <p className="px-3 pb-1 font-body text-eyebrow uppercase text-mist">
-                {group.label}
-              </p>
-              {group.items.map((item) => {
-                const active = current === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-11 items-center gap-3 rounded-sm px-3 font-body text-small transition-colors",
-                      active
-                        ? "bg-white/10 text-white"
-                        : "text-mist hover:bg-white/5 hover:text-white",
-                    )}
-                  >
-                    <item.icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-3 border-t border-white/10 pt-4">
-          <span
-            aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-champagne font-body text-caption font-semibold text-ink"
-          >
-            {dashboardUser.initials}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-body text-small font-medium text-white">
-              {dashboardUser.name}
-            </p>
-            <p className="truncate font-body text-caption text-mist">
-              {dashboardUser.role}
-            </p>
-          </div>
-          <Link
-            href="/admin/login"
-            aria-label="Log out"
-            className="flex size-11 items-center justify-center rounded-sm text-mist transition-colors hover:text-white"
-          >
-            <LogOut aria-hidden="true" className="size-5" strokeWidth={1.5} />
-          </Link>
-        </div>
+        <AdminSidebarNav current={current} />
       </aside>
 
+      {/* Mobile collapsible sidebar bar */}
+      <details className="group border-b border-ink bg-graphite text-white lg:hidden">
+        <summary className="flex h-16 cursor-pointer list-none items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Image
+              src="/brand/logo-white.png"
+              alt="KHANS TRADING Ltd."
+              width={1600}
+              height={537}
+              className="h-10 w-auto object-contain"
+            />
+            <span className="hidden font-body text-eyebrow uppercase text-mist sm:inline">
+              Dealership Ops
+            </span>
+          </div>
+          <span className="flex size-11 items-center justify-center rounded-full bg-ink text-white transition-colors group-hover:bg-champagne group-hover:text-ink">
+            <Menu aria-hidden="true" className="size-5" strokeWidth={1.5} />
+          </span>
+        </summary>
+        <div className="flex flex-col gap-6 border-t border-white/10 px-4 py-6 sm:px-6">
+          <AdminSidebarNav current={current} />
+        </div>
+      </details>
+
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex flex-wrap items-center gap-3 border-b border-stone bg-white px-4 py-3 sm:px-6">
-          <p className="font-heading text-h3 lg:text-h3-lg">
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b border-graphite bg-ink px-4 text-white sm:px-6 lg:h-20 lg:px-8">
+          <p className="truncate font-heading text-h3 text-white lg:text-h3-lg">
             {topBarTitle ?? "Dealership Operations"}
           </p>
           <div className="relative hidden flex-1 items-center md:flex">
@@ -154,27 +187,27 @@ export function AdminShell({ children, current, topBarTitle, action }: AdminShel
             <input
               id="admin-search"
               type="search"
-              className="h-11 w-full max-w-md rounded-sm border border-stone bg-ivory pl-10 pr-14 font-body text-small text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="h-11 w-full max-w-md rounded-sm border border-graphite bg-graphite pl-10 pr-14 font-body text-small text-white placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
             />
             <span
               aria-hidden="true"
-              className="absolute right-3 rounded-sm border border-stone bg-white px-1.5 font-body text-caption text-slate"
+              className="absolute right-3 rounded-sm border border-stone/20 bg-ink px-1.5 font-body text-caption text-mist"
             >
               ⌘K
             </span>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-3">
             <button
               type="button"
               aria-label="Notifications"
-              className="flex size-11 items-center justify-center rounded-full border border-stone bg-white text-ink transition-colors hover:bg-champagne-tint"
+              className="flex size-11 items-center justify-center rounded-full bg-graphite text-white transition-colors hover:bg-champagne hover:text-ink"
             >
               <Bell aria-hidden="true" className="size-5" strokeWidth={1.5} />
             </button>
             {action ?? (
               <Link
                 href="/admin/add-vehicle"
-                className={buttonVariants({ variant: "primary" })}
+                className={buttonVariants({ variant: "accent" })}
               >
                 <Plus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
                 Add vehicle
@@ -183,14 +216,14 @@ export function AdminShell({ children, current, topBarTitle, action }: AdminShel
             <button
               type="button"
               aria-label="Account"
-              className="flex size-11 items-center justify-center rounded-full border border-stone bg-white text-ink transition-colors hover:bg-champagne-tint"
+              className="flex size-11 items-center justify-center rounded-full bg-graphite text-white transition-colors hover:bg-champagne hover:text-ink"
             >
               <User aria-hidden="true" className="size-5" strokeWidth={1.5} />
             </button>
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">{children}</main>
       </div>
     </div>
   );

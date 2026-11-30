@@ -147,13 +147,6 @@ export default function AdminLoginPage() {
       </div>
 
       <footer className="px-4 pb-8 sm:px-6">
-        <Image
-          src="/brand/logo-black.png"
-          alt="KHANS TRADING Ltd."
-          width={1600}
-          height={537}
-          className="mx-auto h-12 w-auto object-contain"
-        />
         <p className="pt-4 text-center font-body text-small text-slate">
           KHANS TRADING <span aria-hidden="true">•</span> Dealership Management
           System <span aria-hidden="true">•</span> Support:{" "}

@@ -31,7 +31,7 @@ const protocols = [
 
 export function RequestProtocols() {
   return (
-    <section aria-label="Sourcing protocol" className="pb-12">
+    <section aria-label="Sourcing protocol">
       <ul className="grid grid-cols-1 gap-6 md:grid-cols-3">
         {protocols.map((protocol) => (
           <li key={protocol.label}>

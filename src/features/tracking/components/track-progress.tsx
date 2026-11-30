@@ -7,7 +7,7 @@ import { trackStages, trackSummary } from "@/features/tracking/mocks";
 
 export function TrackProgress() {
   return (
-    <section aria-label="Order progress" className="pb-12">
+    <section aria-label="Order progress">
       <div className="rounded-md border border-stone bg-white p-6 lg:p-8">
         <div className="flex flex-wrap items-end justify-between gap-3 pb-6">
           <div className="flex flex-col gap-1">

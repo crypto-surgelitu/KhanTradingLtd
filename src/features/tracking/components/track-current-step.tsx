@@ -9,7 +9,7 @@ export function TrackCurrentStep() {
   const { alert } = trackCurrentStep;
 
   return (
-    <section aria-label="Current step" className="flex flex-col gap-6 pb-12">
+    <section aria-label="Current step" className="flex flex-col gap-6">
       <article className="flex flex-col gap-6 rounded-md border border-stone bg-white p-6 lg:p-8">
         <div className="flex flex-wrap items-center gap-3">
           <Hourglass aria-hidden="true" className="size-6 text-champagne" strokeWidth={1.5} />

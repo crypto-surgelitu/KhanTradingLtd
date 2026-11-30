@@ -100,12 +100,12 @@ export default function VehicleDetailPage({ params }: Readonly<{ params: { id: s
 
         <section
           aria-label="Vehicle information"
-          className="mx-auto max-w-7xl px-4 pt-4 pb-16 sm:px-6 lg:px-8 lg:pb-24"
+          className="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pb-24"
         >
           {/* Mobile: gallery, then the purchase card, then the detail sections
               (task rule: sidebar stacks below the gallery). Desktop: 8/4 grid
               with the card sticky across both rows. */}
-          <div className="grid grid-cols-1 gap-y-12 lg:grid-cols-12 lg:gap-x-6">
+          <div className="grid grid-cols-1 gap-y-12 lg:grid-cols-12 lg:gap-x-8">
             <div className="min-w-0 lg:col-span-8 lg:row-start-1">
               <VehicleGallery
                 cover={vehicle.gallery.cover}

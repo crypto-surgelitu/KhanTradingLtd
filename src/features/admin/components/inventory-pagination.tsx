@@ -6,7 +6,7 @@ import { inventoryPageSizeOptions } from "@/features/admin/mocks";
 
 export function InventoryPagination() {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
+    <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
       <div className="flex flex-wrap items-center gap-3">
         <p className="font-body text-small text-slate">
           Showing <span className="font-medium text-ink">1 to 8</span> of{" "}

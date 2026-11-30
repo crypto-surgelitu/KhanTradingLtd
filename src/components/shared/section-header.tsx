@@ -50,7 +50,7 @@ export function SectionHeader({
       {viewAllHref ? (
         <Link
           href={viewAllHref}
-          className="inline-flex items-center gap-2 font-body text-small text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
+          className="inline-flex min-h-11 items-center gap-2 font-body text-small text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
         >
           {viewAllLabel}
           <ArrowRight aria-hidden="true" className="size-5" strokeWidth={1.5} />

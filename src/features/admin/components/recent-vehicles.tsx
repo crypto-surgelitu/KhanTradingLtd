@@ -8,7 +8,7 @@ import { recentVehicles } from "@/features/admin/mocks";
 
 export function RecentVehicles() {
   return (
-    <section aria-label="Recently added vehicles" className="pb-12">
+    <section aria-label="Recently added vehicles">
       <AdminSectionHeader
         title="Recently added vehicles"
         caption="Showroom updates"

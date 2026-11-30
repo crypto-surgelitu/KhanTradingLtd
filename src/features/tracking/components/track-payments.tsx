@@ -7,7 +7,7 @@ import { trackPayments } from "@/features/tracking/mocks";
 
 export function TrackPayments() {
   return (
-    <section aria-label="Payments" className="pb-12">
+    <section aria-label="Payments">
       <div className="rounded-md border border-stone bg-white p-6 lg:p-8">
         <div className="flex flex-col gap-1 pb-6">
           <h2 className="font-heading text-h2 lg:text-h2-lg">Financial Ledger</h2>

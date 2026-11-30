@@ -24,7 +24,7 @@ const steps = [
 
 export default function ReserveVehiclePage() {
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-14 pt-8 sm:px-6 sm:pb-18 lg:px-8 lg:pb-24">
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pb-6 font-body text-small text-slate">
         <Link href="/" className="transition-colors hover:text-ink">
           Home

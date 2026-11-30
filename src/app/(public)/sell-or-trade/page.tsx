@@ -75,7 +75,7 @@ const benefits = [
 export default function SellOrTradePage() {
   return (
     <div className="w-full">
-      <section aria-labelledby="sell-heading" className="pt-8 pb-12">
+      <section aria-labelledby="sell-heading" className="py-12 sm:py-16 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb" className="mb-8 flex flex-wrap items-center gap-2 font-body text-small text-slate">
             <Link href="/" className="flex items-center gap-1.5 transition-colors hover:text-ink">
@@ -106,7 +106,7 @@ export default function SellOrTradePage() {
 
           <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
             {steps.map((step) => (
-              <div key={step.label} className="rounded-md bg-white p-6 shadow-sm transition-shadow hover:shadow-md">
+              <div key={step.label} className="rounded-md border border-stone bg-white p-6 shadow-sm transition-shadow hover:shadow-md">
                 <div className="mb-4 flex size-10 items-center justify-center rounded-sm bg-champagne-tint text-champagne-dark">
                   <step.icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
                 </div>
@@ -121,15 +121,15 @@ export default function SellOrTradePage() {
         </div>
       </section>
 
-      <section aria-label="Valuation request" className="pb-20">
+      <section aria-label="Valuation request" className="pb-14 sm:pb-18 lg:pb-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-            <div className="rounded-md bg-white p-8 shadow-sm lg:col-span-8 lg:p-10">
+            <div className="rounded-md border border-stone bg-white p-6 shadow-sm sm:p-8 lg:col-span-8 lg:p-10">
               <TradeInForm />
             </div>
 
             <aside aria-label="Valuation information" className="space-y-6 lg:col-span-4 lg:sticky lg:top-28">
-              <div className="rounded-md bg-white p-6 shadow-sm">
+              <div className="rounded-md border border-stone bg-white p-6 shadow-sm">
                 <h2 className="mb-5 flex items-center gap-2 font-heading text-h3 text-ink">
                   <Award aria-hidden="true" className="size-5 shrink-0 text-champagne-dark" strokeWidth={1.5} />
                   <span>Why Transact with Khans?</span>
@@ -189,7 +189,7 @@ export default function SellOrTradePage() {
 
       {/* DESIGN.md Screen 9 success state, shipped as the export's preview of
           the valuation-request confirmation (SAMPLE reference data). */}
-      <section aria-labelledby="confirmation-preview-heading" className="bg-stone/30 py-16">
+      <section aria-labelledby="confirmation-preview-heading" className="border-t border-stone bg-stone/30 py-14 sm:py-18 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <div>

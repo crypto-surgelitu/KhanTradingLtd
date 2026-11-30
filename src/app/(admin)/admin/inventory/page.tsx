@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default function AdminInventoryPage() {
   return (
     <AdminShell current="/admin/inventory">
-      <section aria-label="Inventory">
+      <section aria-label="Inventory" className="flex flex-col gap-6 pb-12">
         <InventoryToolbar />
         <InventoryBulkBar />
         <InventoryTable />

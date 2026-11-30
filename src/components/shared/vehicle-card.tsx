@@ -59,17 +59,17 @@ export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
         />
         <StatusBadge
           status={vehicle.status}
-          className="absolute top-3 left-3 shadow-sm"
+          className="absolute top-3 left-3 z-10 shadow-sm"
         />
         <Button
           variant="iconLight"
           size="icon"
           aria-label={`Save ${vehicle.make} ${vehicle.model}`}
-          className="absolute top-3 right-3"
+          className="absolute top-3 right-3 z-10 shadow-sm"
         >
           <Heart aria-hidden="true" className="size-5" strokeWidth={1.5} />
         </Button>
-        <span className="absolute right-3 bottom-3 rounded-full bg-ink/70 px-2 py-0.5 font-body text-caption text-white">
+        <span className="absolute right-3 bottom-3 z-10 rounded-full bg-ink/80 px-2.5 py-0.5 font-body text-caption text-white">
           1/{vehicle.photoCount}
         </span>
       </div>

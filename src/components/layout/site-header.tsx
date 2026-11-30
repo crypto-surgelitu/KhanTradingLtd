@@ -25,9 +25,9 @@ type SiteHeaderProps = {
   variant?: "dark" | "light";
 };
 
-export function SiteHeader({ variant }: SiteHeaderProps = {}) {
+export function SiteHeader({ variant = "dark" }: SiteHeaderProps = {}) {
   const pathname = usePathname();
-  const dark = variant ? variant === "dark" : pathname === "/";
+  const dark = variant === "dark";
 
   return (
     <header

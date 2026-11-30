@@ -57,21 +57,21 @@ export default function AdminEditVehiclePage() {
             <Link
               href="/vehicles"
               target="_blank"
-              className={buttonVariants({ variant: "secondary", className: "h-10 gap-1.5 border-stone bg-white px-3.5 hover:bg-stone/60 hover:text-ink" })}
+              className={buttonVariants({ variant: "secondary", className: "min-h-11 gap-1.5 border-stone bg-white px-3.5 hover:bg-stone/60 hover:text-ink" })}
             >
               <ExternalLink aria-hidden="true" className="size-4 text-mist" strokeWidth={1.5} />
               Preview Live
             </Link>
             <button
               type="button"
-              className="flex h-10 items-center gap-1 rounded-sm border border-stone bg-white px-3 font-body text-button text-ink shadow-sm transition-colors hover:bg-stone/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="flex min-h-11 items-center gap-1 rounded-sm border border-stone bg-white px-3 font-body text-button text-ink shadow-sm transition-colors hover:bg-stone/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               <Copy aria-hidden="true" className="size-4 text-slate" strokeWidth={1.5} />
               Duplicate
             </button>
             <button
               type="button"
-              className="flex h-10 items-center gap-1 rounded-sm bg-stone/60 px-3.5 font-body text-button text-slate transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="flex min-h-11 items-center gap-1 rounded-sm bg-stone/60 px-3.5 font-body text-button text-slate transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               Mark as Sold
             </button>

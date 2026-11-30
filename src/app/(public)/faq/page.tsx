@@ -43,7 +43,7 @@ export default function FaqPage({ searchParams }: FaqPageProps) {
 
   return (
     <div className="w-full">
-      <section aria-label="Breadcrumb" className="pt-8 pb-4">
+      <section aria-label="Breadcrumb" className="pt-12 pb-6">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 font-body text-small text-slate">
             <Link href="/" className="flex items-center gap-1.5 transition-colors hover:text-ink">

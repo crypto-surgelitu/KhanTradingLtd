@@ -24,7 +24,7 @@ export function SimilarVehicles() {
           </div>
           <Link
             href="/vehicles"
-            className="inline-flex shrink-0 items-center gap-1 font-body text-button text-ink transition-colors hover:text-champagne-dark"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 font-body text-button text-ink transition-colors hover:text-champagne-dark"
           >
             {similar.viewAllLabel}
             <ArrowRight aria-hidden="true" className="size-5" strokeWidth={1.5} />

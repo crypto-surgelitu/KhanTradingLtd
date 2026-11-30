@@ -8,7 +8,7 @@ import { requestConfirmation } from "@/features/request/mocks";
 
 export function RequestConfirmation() {
   return (
-    <section aria-label="Request confirmation" className="pb-12">
+    <section aria-label="Request confirmation">
       <article className="flex flex-col gap-6 rounded-md border border-stone bg-white p-6 lg:p-8">
         <div className="flex flex-wrap items-center gap-3">
           <CheckCircle aria-hidden="true" className="size-6 text-success" strokeWidth={1.5} />

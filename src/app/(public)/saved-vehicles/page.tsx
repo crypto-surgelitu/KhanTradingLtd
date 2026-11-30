@@ -28,7 +28,7 @@ export default function SavedVehiclesPage() {
 
   return (
     <div className="w-full">
-      <div className="mx-auto max-w-7xl px-4 pt-8 pb-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 pt-12 pb-6 sm:px-6 lg:px-8">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 font-body text-small text-slate">
           <Link href="/" className="flex items-center gap-1.5 transition-colors hover:text-ink">
             <Home aria-hidden="true" className="size-4" strokeWidth={1.5} />
@@ -39,7 +39,7 @@ export default function SavedVehiclesPage() {
         </nav>
       </div>
 
-      <section aria-labelledby="saved-heading" className="pb-8">
+      <section aria-labelledby="saved-heading" className="pb-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-6 border-b border-stone pb-8 md:flex-row md:items-end md:justify-between">
             <div className="max-w-2xl space-y-3">

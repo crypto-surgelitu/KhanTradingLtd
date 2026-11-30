@@ -14,7 +14,7 @@ const toneStyles: Record<string, string> = {
 
 export function TrackSummaryHeader() {
   return (
-    <section aria-label="Purchase summary" className="pb-12">
+    <section aria-label="Purchase summary">
       <article className="flex flex-col gap-6 rounded-md border border-stone bg-white p-6 lg:p-8">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center rounded-full bg-champagne-tint px-2.5 py-1 font-body text-caption font-medium text-champagne-dark">

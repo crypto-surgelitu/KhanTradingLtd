@@ -131,7 +131,7 @@ export function CostingTable() {
                   {/* TODO(KHANS TRADING Ltd / backend): open the live cost sheet when the costing query lands (docs/TASKS.md). */}
                   <button
                     type="button"
-                    className="rounded-sm bg-ink px-2.5 py-1.5 font-body text-caption font-medium text-white transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    className="inline-flex min-h-11 items-center rounded-sm bg-ink px-3 py-1.5 font-body text-caption font-medium text-white transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:min-h-fit"
                   >
                     {row.action}
                   </button>

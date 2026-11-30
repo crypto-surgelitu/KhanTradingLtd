@@ -234,7 +234,8 @@ export function CookiePolicySections() {
       </PolicySection>
 
       <PolicySection id="section-03" number="03" title="Cookie Categories & Audit">
-        <table className="w-full text-left">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-md text-left">
           <caption className="sr-only">
             Cookie categories with their purpose and duration
           </caption>
@@ -267,6 +268,7 @@ export function CookiePolicySections() {
             ))}
           </tbody>
         </table>
+        </div>
       </PolicySection>
 
       <PolicySection id="section-04" number="04" title="Third-Party Cookies">

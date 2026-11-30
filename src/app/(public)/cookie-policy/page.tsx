@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function CookiePolicyPage() {
   return (
     <div className="w-full">
-      <section aria-labelledby="cookie-policy-heading" className="pt-8 pb-12 sm:pb-14 lg:pb-18">
+      <section aria-labelledby="cookie-policy-heading" className="pt-12 pb-12 sm:pb-14 lg:pb-18">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb" className="mb-8 flex flex-wrap items-center gap-2 font-body text-caption text-slate">
             <Link href="/" className="flex items-center gap-1.5 transition-colors hover:text-ink">
