@@ -37,7 +37,12 @@ export function ConsentGate() {
           .
         </span>
       </label>
-      <Button type="submit" variant="primary" disabled={!agreed}>
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={!agreed}
+        className="w-full transition-colors duration-200 hover:bg-ink/90 disabled:cursor-not-allowed disabled:bg-stone disabled:text-mist disabled:opacity-100 sm:w-auto sm:self-start"
+      >
         Send message
       </Button>
     </div>

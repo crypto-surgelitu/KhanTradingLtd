@@ -7,7 +7,7 @@ import { siteConfig } from "@/config/site";
 
 export function ContactCta() {
   return (
-    <section className="bg-graphite py-14 text-white sm:py-18 lg:py-24">
+    <section className="bg-graphite py-12 text-white sm:py-16">
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:px-8">
         <span className="font-body text-eyebrow uppercase text-champagne">
           Immediate Assistance

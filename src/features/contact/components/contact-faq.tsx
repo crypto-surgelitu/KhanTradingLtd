@@ -28,8 +28,8 @@ const faqs = [
 
 export function ContactFaq() {
   return (
-    <section className="bg-white py-14 sm:py-18 lg:py-24">
-      <div className="mx-auto flex max-w-7xl flex-col gap-12 px-4 sm:px-6 lg:px-8">
+    <section className="bg-white py-12 sm:py-16">
+      <div className="mx-auto flex max-w-7xl flex-col gap-10 px-4 sm:px-6 lg:px-8">
         <div className="flex max-w-3xl flex-col gap-2">
           <span className="font-body text-eyebrow uppercase text-champagne-dark">
             Common Questions

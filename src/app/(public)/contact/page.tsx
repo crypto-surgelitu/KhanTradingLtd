@@ -21,8 +21,8 @@ export default function ContactPage() {
     <>
       <ContactHero />
 
-      <section className="bg-ivory py-14 sm:py-18 lg:py-24">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
+      <section className="bg-ivory py-12 sm:py-16">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:px-8">
           <ContactForm />
           <ContactDetails />
         </div>
