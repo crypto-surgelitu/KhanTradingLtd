@@ -45,15 +45,19 @@ End every task with the SUMMARY format in AGENTS.md Section 16.
 
 At the end of every session, after the SUMMARY, add one entry to the **Backend Agent Edits** section of `Edits.md` at the repository root: `### Session: [YYYY-MM-DD HH:MM]` followed by **Task**, **Changes**, **Reason**, **Status** (`Completed | Partial | Blocked`) and **Next Session** lines. Insert it directly below the section heading, newest first. Leave the bracketed template entry at the bottom of the section unchanged. Never read or write the Frontend Agent Edits section, and never change the file's headings.
 
-## AUTOMATED QA CHAIN (CRITICAL - STRICTLY SEQUENTIAL)
-Upon completing your task, you MUST immediately invoke the subagents SEQUENTIALLY (one after the other, NEVER in parallel) to prevent file-read/write collisions and API conflicts:
+## AUTOMATED QA CHAIN (CRITICAL - READ, EVALUATE, REMEDIATE WITH SCOPE GUARD)
+Upon completing your task, run this loop SEQUENTIALLY:
 
-1. FIRST, invoke the specific auditor (`frontend-auditor` or `backend-auditor`):
-   Prompt: "Audit the files you just modified for code quality, design tokens, and standards. Write to docs/qa/frontend-audit.md (or backend-audit.md)."
-   Wait for it to finish completely and confirm its report is written.
+1. Invoke the specific auditor (frontend-auditor / backend-auditor):
+   Prompt: "Audit the files you just modified for code quality, design tokens, semantic HTML, and routing. Write to docs/qa/frontend-audit.md (or backend-audit.md)."
+   Wait for completion.
+2. Invoke the security-risk-assessor:
+   Prompt: "Perform a strict security risk assessment on the files you just modified. Check XSS, secret leaks, injection, auth bypass, IDOR. Write to docs/qa/security-audit.md."
+   Wait for completion.
+3. READ both reports. Build a list of CRITICAL and HIGH findings.
+4. SCOPE GUARD (prevents deadlock): For each CRITICAL/HIGH finding, check whether the fix falls inside YOUR permission envelope (the files you are allowed to edit).
+   - IN SCOPE → fix it in source, then re-invoke the relevant auditor/assessor to re-verify. Repeat until zero in-scope CRITICAL/HIGH remain.
+   - OUT OF SCOPE (e.g. a dependency advisory, a file you cannot edit, an architecture gap, backend work) → DO NOT retry-loop. Append it to docs/qa/outstanding-findings.md with: date, source report, severity, description, and which agent SHOULD handle it (backend / devops / owner).
+5. END the session ONLY when (a) all in-scope CRITICAL/HIGH are resolved AND verified by a re-read, and (b) every out-of-scope CRITICAL/HIGH has been logged to outstanding-findings.md. Never end while an in-scope CRITICAL/HIGH is unresolved; never spin on an out-of-scope one.
 
-2. SECOND, invoke the `security-risk-assessor`:
-   Prompt: "Perform a strict security risk assessment on the files you just modified and the broader codebase context. Check for XSS, secret leaks, injection flaws, auth bypasses, and IDOR. Write the report to docs/qa/security-audit.md."
-   Wait for it to finish completely.
-
-Only end your session after BOTH reports are successfully generated.
+Report a final summary: in-scope fixed (count), out-of-scope escalated (count + list), loop iterations used.

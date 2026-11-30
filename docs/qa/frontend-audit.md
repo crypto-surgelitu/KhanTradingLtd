@@ -28,6 +28,15 @@ Rules source: `AGENTS.md` and repository-root `DESIGN.md` were read; `docs/desig
 | src/features/cookies/components/cookie-toc.tsx | 33-48 | Next.js Links | Internal in-page table-of-contents links use plain `<a>` elements. | FALSE POSITIVE — Code is correct: same-page `#section` fragment anchors, not internal routes. |
 | src/features/terms/components/terms-toc.tsx | 37-52 | Next.js Links | Internal in-page table-of-contents links use plain `<a>` elements. | FALSE POSITIVE — Code is correct: same-page `#section` fragment anchors, not internal routes. |
 
+### 2026-11-30 audit — latest UI commit (`e9af798`)
+| File | Line | Rule Violated | Description | Status |
+|------|------|---------------|-------------|--------|
+| src/app/(public)/sell-or-trade/page.tsx | 78 | Design Tokens / Spacing | The section uses `py-12 sm:py-16 lg:py-20` (48/64/80px), rather than the DESIGN.md Section 3.3 section padding of 56/72/96px. Similar page wrappers use this spacing at `request-vehicle/page.tsx:23`, `track/[id]/page.tsx:28`, `vehicles/page.tsx:29`, `vehicles/[id]/book/page.tsx:28`, and `vehicles/[id]/reserve/page.tsx:27`. | OPEN |
+| src/components/layout/site-footer.tsx | 47, 55, 69, 72, 94, 105, 123, 126; src/components/shared/status-badge.tsx | Design Tokens / Spacing | Recent changes introduce spacing values outside the DESIGN.md Section 3.3 scale, including `gap-1.5`/`py-1.5` (6px), `px-2.5`/`mb-2.5`/`gap-2.5` (10px), `px-3.5` (14px), and footer `pb-5` (20px). The status badge also uses `gap-1.5` and a `size-1.5` dot. Latest commit adds `gap-10` (40px) to `track/[id]/page.tsx:41` and dashboard layout gaps at `admin/dashboard/page.tsx:24,30`. | OPEN |
+| src/components/layout/site-footer.tsx | 113, 128, 136, 145, 150 | Design Tokens / Icon sizing | The latest footer change reduces social and contact icons to `size-4` (16px), below DESIGN.md Section 3.5's 20–24px icon size. | OPEN |
+
+Semantic HTML review of the latest UI commit: no new semantic HTML violations identified. The mobile admin navigation uses a native `<details>/<summary>` disclosure, and the cookie-policy table is wrapped for horizontal overflow.
+
 ## 1. Completeness Check
 | Route | Expected File Path | Status |
 |-------|--------------------|--------|
