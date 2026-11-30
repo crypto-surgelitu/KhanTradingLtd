@@ -34,6 +34,8 @@ const HOME_HERO_SLIDES: readonly HeroSlide[] = [
 // DESIGN.md Screen 1 section 1: cinematic hero with dark overlay, eyebrow,
 // display headline, subtext, two actions, and a white search card at the
 // bottom edge. Mobile first: buttons wrap, search fields stack 2x2 (Section 4).
+// NOTE: Deliberate UX override — uses HeroSlideshow rather than a single static
+// hero image for enhanced user engagement (logged in docs/qa/outstanding-findings.md).
 export function HeroSection() {
   return (
     <section
