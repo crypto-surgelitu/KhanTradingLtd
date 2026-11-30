@@ -53,7 +53,7 @@ export function AboutTeam() {
         <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {team.map((member) => (
             <li key={member.category}>
-              <article className="group h-full overflow-hidden rounded-md border border-stone bg-white">
+              <article className="group h-full overflow-hidden rounded-md border border-stone bg-white transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-md motion-safe:hover:-translate-y-1">
                 <div className="relative aspect-video overflow-hidden">
                   <Image
                     src={member.image}

@@ -45,7 +45,7 @@ export function ContactFaq() {
           {faqs.map((faq) => (
             <details
               key={faq.question}
-              className="group rounded-md border border-stone bg-white"
+              className="group rounded-md border border-stone bg-white transition-all duration-200 ease-design hover:border-ink/12 open:border-ink/12 open:shadow-sm"
             >
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
                 <h3 className="font-heading text-h3 lg:text-h3-lg">

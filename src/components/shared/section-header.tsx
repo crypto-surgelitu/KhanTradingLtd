@@ -50,10 +50,10 @@ export function SectionHeader({
       {viewAllHref ? (
         <Link
           href={viewAllHref}
-          className="inline-flex min-h-11 items-center gap-2 font-body text-small text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
+          className="group relative inline-flex min-h-11 items-center gap-2 font-body text-small text-ink transition-colors duration-200 ease-design hover:text-champagne-dark after:absolute after:bottom-2 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-50 after:bg-champagne after:transition-transform after:duration-300 after:ease-design hover:after:scale-x-100 motion-reduce:after:transition-none"
         >
           {viewAllLabel}
-          <ArrowRight aria-hidden="true" className="size-5" strokeWidth={1.5} />
+          <ArrowRight aria-hidden="true" className="size-5 transition-transform duration-200 ease-design motion-safe:group-hover:translate-x-0.5" strokeWidth={1.5} />
         </Link>
       ) : null}
     </div>

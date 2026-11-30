@@ -44,14 +44,14 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-caption font-semibold shadow-sm",
+        "inline-flex items-center gap-2 rounded-full px-3 py-1 font-body text-caption font-semibold shadow-sm",
         statusStyles[status],
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className={cn("size-1.5 shrink-0 rounded-full", statusDots[status])}
+        className={cn("size-2 shrink-0 rounded-full", statusDots[status])}
       />
       {statusLabels[status]}
     </span>

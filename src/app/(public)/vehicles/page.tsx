@@ -26,7 +26,7 @@ export default function VehiclesPage({ searchParams }: VehiclesPageProps) {
   const result = searchVehicleList(filters);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+    <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8 lg:py-24">
       <VehicleListToolbar total={result.total} filters={filters} />
 
       <div className="grid gap-8 lg:grid-cols-12">

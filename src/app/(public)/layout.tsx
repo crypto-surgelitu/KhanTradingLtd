@@ -2,6 +2,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { CookieBanner } from "@/components/shared/cookie-banner";
 import { WhatsAppFloat } from "@/components/shared/whatsapp-float";
+import { ScrollRevealObserver } from "@/features/shared/components/scroll-reveal-observer";
 
 // DESIGN.md Section 5: the public header and footer are built once here and
 // shared by every public screen. The dark header variant is the Home hero
@@ -13,7 +14,10 @@ export default function PublicLayout({
   return (
     <>
       <SiteHeader />
-      <main>{children}</main>
+      <main className="motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-design">
+        <ScrollRevealObserver />
+        {children}
+      </main>
       <SiteFooter />
       <WhatsAppFloat />
       <CookieBanner />

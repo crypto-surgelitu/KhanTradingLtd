@@ -28,6 +28,12 @@ Rules source: `AGENTS.md` and repository-root `DESIGN.md` were read; `docs/desig
 | src/features/cookies/components/cookie-toc.tsx | 33-48 | Next.js Links | Internal in-page table-of-contents links use plain `<a>` elements. | FALSE POSITIVE — Code is correct: same-page `#section` fragment anchors, not internal routes. |
 | src/features/terms/components/terms-toc.tsx | 37-52 | Next.js Links | Internal in-page table-of-contents links use plain `<a>` elements. | FALSE POSITIVE — Code is correct: same-page `#section` fragment anchors, not internal routes. |
 
+| File | Line | Rule Violated | Description | Status |
+|------|------|---------------|-------------|--------|
+| src/features/shared/components/hero-slideshow.tsx | 21-23, 59-63 | Design / Motion | The shared hero automatically advances slides every five seconds. DESIGN.md Section 3.4 prohibits autoplaying carousels, and Screen 1 specifies one static hero image. Hover/focus pausing does not meet the no-autoplay rule; the live region also announces every automatic slide change. | OPEN |
+| src/features/about/components/about-hero.tsx:30-35; src/features/contact/components/contact-hero.tsx:31-36 | Design / Screen Specification | About and Contact now use full-bleed slideshow imagery, while DESIGN.md Screens 4 and 5 specify compact ink-background page heroes. | OPEN |
+| src/features/shared/components/scroll-reveal-observer.tsx | 7-46 | Design Tokens / Styling | Component injects CSS through a `<style>` element and hard-codes motion values, including 4px/-4px transforms, 280/250/220ms durations, stagger delays, and a 0.985 scale. This conflicts with AGENTS.md Section 6's no inline styles/CSS-in-JS and token-only styling rules, and DESIGN.md Section 3.4's limited motion treatments. | OPEN |
+
 ### 2026-11-30 audit — latest UI commit (`e9af798`)
 | File | Line | Rule Violated | Description | Status |
 |------|------|---------------|-------------|--------|

@@ -15,7 +15,7 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
       {items.map((item, index) => (
         <details
           key={item.question}
-          className="group rounded-md border border-stone bg-white"
+          className="group rounded-md border border-stone bg-white transition-all duration-200 ease-design hover:border-ink/12 open:border-ink/12 open:shadow-sm"
           open={index === 0}
         >
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6">

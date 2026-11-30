@@ -75,7 +75,7 @@ const benefits = [
 export default function SellOrTradePage() {
   return (
     <div className="w-full">
-      <section aria-labelledby="sell-heading" className="py-12 sm:py-16 lg:py-20">
+      <section aria-labelledby="sell-heading" className="py-14 sm:py-18 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb" className="mb-8 flex flex-wrap items-center gap-2 font-body text-small text-slate">
             <Link href="/" className="flex items-center gap-1.5 transition-colors hover:text-ink">

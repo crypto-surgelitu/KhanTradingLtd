@@ -44,7 +44,10 @@ export function FaqSection() {
         </div>
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
           {faqs.map((faq) => (
-            <details key={faq.question} className="rounded-md border border-stone bg-white">
+            <details
+              key={faq.question}
+              className="rounded-md border border-stone bg-white transition-all duration-200 ease-design hover:border-ink/12 open:border-ink/12 open:shadow-sm"
+            >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 font-heading text-h3">
                 {faq.question}
                 <ChevronDown

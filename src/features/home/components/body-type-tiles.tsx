@@ -23,7 +23,8 @@ export function BodyTypeTiles() {
             <li key={type.slug}>
               <Link
                 href={`/vehicles?body_type=${type.slug}`}
-                className="flex h-full flex-col items-center gap-3 rounded-md border border-stone bg-white p-6 transition-all hover:border-ink/12 hover:shadow-md motion-reduce:transition-none"
+                data-reveal
+                className="flex h-full flex-col items-center gap-3 rounded-md border border-stone bg-white p-6 transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-md motion-safe:hover:-translate-y-1 motion-reduce:transition-none"
               >
                 <type.icon
                   aria-hidden="true"

@@ -31,14 +31,14 @@ export function CollectionPanels() {
           {panels.map((panel) => (
             <article
               key={panel.title}
-              className="relative flex aspect-panel items-end overflow-hidden rounded-md"
+              className="group relative flex aspect-panel items-end overflow-hidden rounded-md transition-all duration-300 ease-design hover:shadow-md motion-safe:hover:-translate-y-1"
             >
               <Image
                 src={panel.image}
                 alt={panel.imageAlt}
                 fill
                 sizes="(min-width: 1024px) 50vw, calc(100vw - 32px)"
-                className="object-cover"
+                className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-design motion-safe:group-hover:scale-103"
               />
               <div aria-hidden="true" className="absolute inset-0 bg-ink/50" />
               <div className="relative z-10 flex flex-col gap-4 p-6 lg:p-8">

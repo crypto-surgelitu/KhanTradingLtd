@@ -1,25 +1,51 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
 import { searchOptions } from "@/features/vehicles/mocks";
+import {
+  HeroSlideshow,
+  type HeroSlide,
+} from "@/features/shared/components/hero-slideshow";
+
+const HOME_HERO_SLIDES: readonly HeroSlide[] = [
+  {
+    src: "/images/home/hero-showroom.webp",
+    alt: "Obsidian black Range Rover Sport luxury SUV parked in front of a dark architectural showroom facade",
+  },
+  {
+    src: "/images/slideshow/home/slide-2-executive-sedan.webp",
+    alt: "Matte graphite Mercedes-AMG GT grand touring coupe profiled in three-quarter view with sculpted bodywork",
+  },
+  {
+    src: "/images/slideshow/home/slide-3-luxury-performance.webp",
+    alt: "Midnight black Porsche Panamera Turbo executive saloon in motion on an open highway at dusk",
+  },
+  {
+    src: "/images/slideshow/home/slide-4-grand-tourer.webp",
+    alt: "Alpine white BMW M5 executive performance sedan with bronze alloy wheels on a tree-lined boulevard",
+  },
+  {
+    src: "/images/slideshow/home/slide-5-bespoke-cockpit.webp",
+    alt: "Crimson metallic Mercedes-AMG GT R coupe parked along a scenic highland road at golden hour",
+  },
+];
 
 // DESIGN.md Screen 1 section 1: cinematic hero with dark overlay, eyebrow,
 // display headline, subtext, two actions, and a white search card at the
 // bottom edge. Mobile first: buttons wrap, search fields stack 2x2 (Section 4).
 export function HeroSection() {
   return (
-    <section aria-labelledby="hero-title" className="relative bg-ink text-white">
-      <Image
-        src="/images/home/hero-showroom.webp"
-        alt="A dark metallic luxury SUV parked in front of a modern minimalist concrete architectural showroom at dusk, warm golden ambient light reflecting off the sculpted bodywork, editorial automotive photography"
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover"
+    <section
+      aria-labelledby="hero-title"
+      className="relative overflow-hidden bg-ink text-white"
+    >
+      <HeroSlideshow
+        slides={HOME_HERO_SLIDES}
+        label="Featured showroom gallery"
+        overlayClassName="bg-ink/50"
+        controlsClassName="top-4 bottom-auto sm:top-6 lg:top-8"
       />
-      <div aria-hidden="true" className="absolute inset-0 bg-ink/50" />
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 pt-20 pb-16 sm:px-6 lg:px-8 lg:pt-24 lg:pb-20">
         <div className="max-w-2xl space-y-6">

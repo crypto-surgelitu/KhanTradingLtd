@@ -6,19 +6,19 @@ import { cn } from "@/lib/utils";
 // padding, Inter 600 15px, radius 6px. Press feedback scales to 0.98 (3.4).
 // Shapes live in `size`, colours in `variant`, so icon buttons compose cleanly.
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap font-body text-button transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-50 motion-safe:active:scale-98",
+  "inline-flex items-center justify-center whitespace-nowrap font-body text-button transition-all duration-200 ease-design outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-50 motion-safe:active:scale-98",
   {
     variants: {
       variant: {
-        primary: "bg-ink text-white hover:bg-graphite",
+        primary: "bg-ink text-white hover:bg-graphite hover:shadow-sm",
         secondary:
           "border border-ink bg-transparent text-ink hover:bg-ink hover:text-white",
         // Accent is for dark sections only (DESIGN.md Section 4).
-        accent: "bg-champagne text-ink hover:bg-champagne-dark",
+        accent: "bg-champagne text-ink hover:bg-champagne-dark hover:shadow-sm",
         ghostWhite:
           "bg-white/10 text-white backdrop-blur-md hover:bg-white/20 focus-visible:outline-white",
         destructive: "bg-danger text-white hover:bg-danger/90",
-        link: "text-ink underline decoration-champagne decoration-1 underline-offset-4 hover:text-champagne-dark",
+        link: "relative text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors duration-200 ease-design hover:text-champagne-dark",
         // Light-surface icon button: white with stone border (Section 4).
         iconLight: "border border-stone bg-white text-ink hover:bg-champagne-tint",
         // Dark-surface adaptation used on the ink header.

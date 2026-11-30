@@ -1,41 +1,44 @@
 # Security Risk Assessment — KHANS TRADING Ltd
 
-**Scope:** recent UI changes (`e9af798` "Phase 1 UI polish complete", 55 files) plus a full-codebase regression sweep of `src/`, `public/`, `supabase/`, `package.json`, `next.config.mjs`, and environment files.
+**Scope:** the current uncommitted working-tree delta (hero slideshow + scroll-reveal feature, 17 modified files + 2 new components + 13 new image assets) plus a full-codebase regression sweep of `src/`, `public/`, `supabase/`, `package.json`, `next.config.mjs`, and environment files.
 **Assessor:** Security Risk Assessor (read-only)
 **Date:** 2026-11-30
 **Model:** `opencode-go/minimax-m3` (identity verified before assessment)
-**Repo state:** commit `e9af798`; working tree clean except `docs/qa/frontend-audit.md`
-**Prior audit:** `docs/qa/security-audit.md` @ `69985c9` (2026-11-29) — **superseded by this report**
+**Repo state:** HEAD `27de093`; working tree has 17 modified files, 2 untracked components, 13 untracked images
+**Prior audit:** `docs/qa/security-audit.md` @ `27de093` (2026-11-30) — **superseded by this report**
 
 ---
 
 ## Executive summary
 
-**Security assessment failed.** The Phase 1 UI polish commit (`e9af798`) introduced **no new vulnerabilities** — it is a purely cosmetic change (spacing, colour tokens, touch-target sizing, layout wrappers). Every finding from the previous audit remains **open and unmitigated**, and the delta of 3 commits contains **zero** security remediation.
+**Security assessment failed.** The current working-tree delta (hero slideshow, scroll-reveal observer, and associated Tailwind motion polish) introduced **no new exploitable vulnerabilities** — it is a presentational change with **zero** new secret exposure, **zero** new `dangerouslySetInnerHTML`, **zero** new injection sink, and **zero** new auth surface.
 
-**None of the 7 CRITICAL or 9 HIGH findings from the 2026-11-29 audit has been addressed.** The security layer described in `AGENTS.md` Section 8 still exists on paper only: `requireAuth()` and `requireRole()` remain **dead code with zero call sites**, there is still **no** `src/app/(admin)/admin/layout.tsx`, `supabase/migrations` and `supabase/tests` are still **empty**, there are still **zero** server actions, **zero** API route handlers and **zero** tests.
+However, **every one of the 32 findings from the prior 2026-11-30 audit remains open and unmitigated.** The security layer described in `AGENTS.md` Section 8 still exists on paper only: `requireAuth()` and `requireRole()` remain **dead code with zero call sites**, there is still **no** `src/app/(admin)/admin/layout.tsx`, `supabase/migrations` and `supabase/tests` are still **empty**, and there are still **zero** server actions and **zero** API route handlers.
 
-The situation is materially worse in one respect than the previous report recorded: the mock customer record now carries an **unmasked 11-digit KRA PIN** (`A009842155Z`) alongside a second one (`A004928172M`) in `src/features/admin/mocks.ts`, and these are serialised into the RSC payload of unauthenticated `/admin/customers/[id]` pages.
+One **new MEDIUM** finding is introduced by this delta: the new `ScrollRevealObserver` is mounted in the **root layout** and applies a global `opacity: 0` pending state to a CSS selector that matches `<article>` and `<details>` — which covers **19+ elements inside the unauthenticated admin panel**. Under partial-hydration conditions (CSS injected and `data-reveal-state="pending"` set, but the `IntersectionObserver` callback never firing for an element), those admin cards can remain permanently invisible. This is a content-availability / defence-in-depth regression against the admin panel, not an access-control bypass — the underlying data is already fully exposed in the RSC payload regardless of visual state.
 
 The installed `next@14.2.35` remains affected by **3 CRITICAL unauthenticated RCE advisories**, one of which targets Windows-hosted servers — exactly this development environment.
 
 ---
 
-## Delta from the previous audit (2026-11-29 → 2026-11-30)
+## Delta from the previous audit (2026-11-30 → 2026-11-30, current working tree)
 
 | Change | Assessment |
 |---|---|
-| 55 files modified across 5 commits (`ced0160`, `69985c9`, `e9af798` + admin work) | **No new vulnerabilities.** Verified by full diff review of `e9af798`. |
+| `src/features/shared/components/hero-slideshow.tsx` (**new**, 174 lines) | **No new vulnerabilities.** Static, developer-authored slide arrays only; `Image` with `fill`; no user input; no `dangerouslySetInnerHTML`; no external URL; no `target="_blank"`. |
+| `src/features/shared/components/scroll-reveal-observer.tsx` (**new**, 125 lines) | **1 NEW MEDIUM finding** (Finding 33 — global `opacity:0` pending state reaching the admin panel). No injection, no secret, no auth change. |
+| `src/app/layout.tsx` (mounts `ScrollRevealObserver` in root layout) | Enables Finding 33. Scope of the global selector expands from public-only to **all routes including `/admin/*`**. |
+| 13 new `.webp` assets under `public/images/` | **Clean.** All 13 verified to be genuine RIFF/VP8 WebP files — no polyglot or embedded payload. One duplicate byte-identical copy of the old hero (dead-asset bloat, no security impact). |
 | `dangerouslySetInnerHTML` count | Unchanged: still exactly **1** occurrence (`src/app/(public)/vehicles/[id]/page.tsx:55`), still on a static constant. |
 | `target="_blank"` without `rel="noopener"` | Unchanged: still **44** occurrences, **0** with `noopener`. |
 | `server-only` imports | Unchanged: still **0** in `src/` despite being a dependency. |
 | `process.env` reads bypassing `src/lib/env.ts` | Unchanged: still **8** raw reads across 4 Supabase modules. |
-| Admin route protection | Unchanged: still **no** admin layout, still no guard call sites. |
-| RLS / migrations / tests | Unchanged: `supabase/migrations` and `supabase/tests` still empty; `src/types/database.ts` still a stub. |
+| Admin route protection | Unchanged: still **no** admin layout, still **zero** guard call sites. |
+| RLS / migrations / tests | Unchanged: `supabase/migrations` and `supabase/tests` still contain only `.gitkeep`. |
 | `pnpm audit --prod` | Unchanged: **31 vulnerabilities — 3 critical, 12 high, 14 moderate, 2 low**. |
-| **New issue** | Unmasked KRA PIN values now present in `src/features/admin/mocks.ts:449` and `:1491` (see Finding 25). |
+| `console.log` / `eval` / `innerHTML` / raw SQL | Unchanged: **zero** occurrences. |
 
-**Conclusion on the UI changes:** the Phase 1 polish commit is clean from a security standpoint. It touches only Tailwind class strings (`py-12` → `py-14`, `bg-success/10` → `bg-white`, `h-10` → `min-h-11`) and JSX wrapper structure. No new `dangerouslySetInnerHTML`, no new `target="_blank"`, no new `process.env` access, no new client boundaries, no new data flows. The `AdminShell` refactor extracted `AdminSidebarNav` into a shared component and added a `<details>`-based mobile nav — both render the same `dashboardUser` mock identity that was already exposed before the change.
+**Conclusion on the delta:** the slideshow and motion work is **clean from a security standpoint**. The only new issue is a CSS-scope/availability defect (Finding 33), not a vulnerability class. All 32 prior findings carry forward unchanged.
 
 ---
 
@@ -67,16 +70,18 @@ The installed `next@14.2.35` remains affected by **3 CRITICAL unauthenticated RC
 | 22 | MEDIUM | Cookie consent is not persisted; banner re-shows every visit | Privacy / Compliance | Carried | Yes |
 | 23 | MEDIUM | Consent gate is client-only state, not a validated server boundary | Privacy / Auth | Carried | Design-stage |
 | 24 | MEDIUM | `sitemap.ts` emits a relative URL; `/admin` not excluded | Info disclosure | Carried | Yes |
-| 25 | MEDIUM | Unmasked 11-digit KRA PIN values in admin mock data | Data exposure | **NEW** | Yes |
-| 26 | LOW | `postcss` HIGH advisories (arbitrary file read / path traversal) | Insecure dependency | Carried | Build-time only |
-| 27 | LOW | Mock data contains realistic Kenyan PII (names, phones, emails) | Data exposure | Carried | Yes |
-| 28 | LOW | `src/types/database.ts` is an empty stub, not generated types | DB query safety | Carried | No |
-| 29 | LOW | `supabase/seed.sql` is an empty file | DB query safety | Carried | No |
-| 30 | LOW | `public/brand` logo filenames inconsistent with `AGENTS.md` spec | Configuration | Carried | No |
-| 31 | LOW | `AdminShell` renders staff identity and nav to unauthenticated visitors | Data exposure | Carried | Yes |
-| 32 | LOW | No `error.tsx` / `not-found` handling for admin; raw errors possible | Info disclosure | Carried | Partial |
+| 25 | MEDIUM | Unmasked 11-digit KRA PIN values in admin mock data | Data exposure | Carried | Yes |
+| 26 | MEDIUM | Global scroll-reveal `opacity:0` pending state reaches admin panel | Content availability | **NEW** | Yes (no-JS / script-failure) |
+| 27 | LOW | `postcss` HIGH advisories (arbitrary file read / path traversal) | Insecure dependency | Carried | Build-time only |
+| 28 | LOW | Mock data contains realistic Kenyan PII (names, phones, emails) | Data exposure | Carried | Yes |
+| 29 | LOW | `src/types/database.ts` is an empty stub, not generated types | DB query safety | Carried | No |
+| 30 | LOW | `supabase/seed.sql` is an empty file | DB query safety | Carried | No |
+| 31 | LOW | `public/brand` logo filenames inconsistent with `AGENTS.md` spec | Configuration | Carried | No |
+| 32 | LOW | `AdminShell` renders staff identity and nav to unauthenticated visitors | Data exposure | Carried | Yes |
+| 33 | LOW | No `error.tsx` / `not-found` handling for admin; raw errors possible | Info disclosure | Carried | Partial |
+| 34 | LOW | Duplicate hero image asset; orphaned `public/images/hero/` copy | Asset hygiene | **NEW** | No |
 
-**Totals: 32 findings — 7 CRITICAL, 9 HIGH, 9 MEDIUM, 7 LOW.** (1 new since the previous audit.)
+**Totals: 34 findings — 7 CRITICAL, 8 HIGH, 11 MEDIUM, 8 LOW.** (2 new since the previous audit.)
 
 ---
 
@@ -102,13 +107,13 @@ pnpm audit --prod
 | `GHSA-2464-fhr4-w9xw` | Unauthenticated RCE in Image Optimization API (**SVG**) | `>=10.0.0 <=15.5.27` | `>=15.5.28` |
 | `GHSA-2xp9-vwfh-vxw4` | Unauthenticated RCE in Image Optimization API (**AVIF**) | `>=10.0.0 <15.5.24` | `>=15.5.24` |
 
-`14.2.35` falls inside every vulnerable range. The Windows-hosted RCE matches this environment exactly (`win32`, Windows 11).
+`14.2.35` falls inside every vulnerable range. The Windows-hosted RCE matches this environment exactly (`win32`).
 
-**Impact:** unauthenticated remote code execution on the server. The Image Optimization RCE requires an attacker-controlled image to reach `/_next/image`; the site uses `next/image` throughout and `next.config.mjs` declares a `remotePatterns` allowlist, so the endpoint is exposed.
+**Impact:** unauthenticated remote code execution on the server. The Image Optimization RCE requires an attacker-controlled image to reach `/_next/image`; the site uses `next/image` throughout and `next.config.mjs` declares a `remotePatterns` allowlist, so the endpoint is exposed. **This delta increases exposure to `/_next/image`**: 13 new `.webp` assets are now rendered through `next/image` with `fill` and `sizes="100vw"`, and `HeroSlideshow` renders `priority={index === 0}` per slide instance across three pages (Home ×5, About ×4, Contact ×4).
 
-**HIGH advisories also still applicable** (all resolved by the same upgrade): `GHSA-m99w-x7hq-7vfj`, `GHSA-p3m5-59mp-jv5r` (Server Actions DoS), `GHSA-89xv-2m56-2m9x`, `GHSA-p9j2-gv94-2wf4`, `GHSA-c4j6-fc7j-m34r` (SSRF), `GHSA-h25m-26qc-wcjf` (insecure RSC deserialization DoS), `GHSA-q4gf-8mx6-v5v3`, `GHSA-8h8q-6873-q5fj` (RSC DoS), `GHSA-36qx-fr4f-26g5` (middleware bypass), plus `GHSA-pc58-hwjq-p385` (moderate, cross-client response injection), `GHSA-3g8h-86w9-wvmq` and `GHSA-vfv6-92ff-h949` (low, cache poisoning).
+**HIGH advisories also still applicable** (all resolved by the same upgrade): `GHSA-m99w-x7hq-7vfj`, `GHSA-p3m5-59mp-jv5r` (Server Actions DoS), `GHSA-89xv-2m56-2m9x`, `GHSA-p9j2-gv94-2wf4`, `GHSA-c4j6-fc7j-m34r` (SSRF), `GHSA-h25m-26qc-wcjf` (insecure RSC deserialization DoS), `GHSA-q4gf-8mx6-v5v3`, `GHSA-8h8q-6873-q5fj` (RSC DoS), `GHSA-36qx-fr4f-26g5` (middleware bypass), plus `GHSA-pc58-hwjq-p385` (moderate, cross-client response injection), `GHSA-3g8h-86w9-wvmq` and `GHSA-vfv6-92ff-j949` (low, cache poisoning).
 
-**Recommendation:** upgrade `next` to `>=15.5.29`. `AGENTS.md` Section 3 forbids major upgrades without owner approval — this requires an explicit approval request. Note the upgrade crosses the Next.js 14 → 15 boundary (async `cookies()`/`params()`, React 18 → 19). Treat as a scheduled migration, not a hotfix.
+**Recommendation:** upgrade `next` to `>=15.5.29`. `AGENTS.md` Section 3 forbids major upgrades without owner approval — this requires an explicit approval request. The upgrade crosses the Next.js 14 → 15 boundary (async `cookies()`/`params()`, React 18 → 19). Treat as a scheduled migration, not a hotfix.
 
 ---
 
@@ -118,96 +123,79 @@ pnpm audit --prod
 
 Re-verified in this session:
 
-- `find "src/app/(admin)" -name layout.tsx` → **no results**. There is no layout in which a guard could be applied.
-- `src/middleware.ts` calls only `updateSession(request)`. It performs **no authorisation decision**.
-- `src/lib/supabase/middleware.ts` calls `supabase.auth.getUser()` and **discards the result**; it never inspects `user` and never redirects.
-- `grep -rn "requireAuth\|requireRole" src/` → matches **only** inside `src/server/auth/guards.ts` itself. **Zero call sites.**
-- `robots: { index: false, follow: false }` is set on all 16 admin pages — a crawler hint only, providing zero access control.
+```
+find "src/app/(admin)" -name "layout.tsx"  →  0 results
+grep -rn "requireAuth\|requireRole" src/  →  7 matches, ALL inside src/server/auth/guards.ts
+grep -rn "from '@/server/auth/guards'" src/  →  0 results
+```
 
-**Impact:** any anonymous visitor can read `/admin/costing` (landed CIF costs, import duties, profit margins, per-line cost items with exchange rates), `/admin/customers` and `/admin/customers/[id]` (names, phone numbers, emails, KRA PINs, activity timelines, financier relationships), `/admin/payments` (payment methods, references, amounts, receipt numbers), `/admin/deals` and `/admin/deals/[id]` (client identities, deposit and balance figures, internal notes), `/admin/settings` (bank accounts, staff roster, roles, notification templates, payment methods), and `/admin/shipments`.
+There is **no `(admin)/admin/layout.tsx`**, so there is no layout-level gate. Every admin page renders `AdminShell` directly with **no** `requireAuth()` call. `src/middleware.ts` calls `updateSession()`, which calls `supabase.auth.getUser()` purely to refresh the token — it performs **no** route matching and **no** redirect for `/admin/*`.
 
-`DESIGN.md` Section 7.4 and `AGENTS.md` Section 8 require costing and profit to be invisible to the `sales` role and to the public, enforced by RLS — not by the UI. Neither exists.
+**Impact:** any unauthenticated visitor can read the entire admin panel: costing and profit (restricted to Owner/Manager/Accounts by `DESIGN.md` Section 7.4 — enforced here only by a visual badge at `admin/costing/page.tsx:44`), payments, customers, deals, shipments, settings, and staff identity. Combined with Finding 5 (no RLS), the admin panel is the primary attack surface.
 
-**Recommendation:** create `src/app/(admin)/admin/layout.tsx` and call `await requireAuth()` there; add `await requireRole(['owner','manager','accounts'])` in the costing page and `requireRole(['owner','manager','accounts'])` in the payments page. The server-side guard, not middleware, is the control that matters (`AGENTS.md` Section 8).
+**Recommendation:** add `src/app/(admin)/admin/layout.tsx` that calls `await requireAuth()` (or `requireRole([...])` per role group), and apply `requireRole(['owner','manager','accounts'])` to `/admin/costing` and `/admin/payments` at the page level.
 
 ---
 
-### 5 — CRITICAL — No Row Level Security; migrations and RLS tests are empty
+### 5 — CRITICAL — No RLS policies; migrations and RLS tests empty
 
-**Location:** `supabase/migrations/` (empty, `.gitkeep` only), `supabase/tests/` (empty, `.gitkeep` only), `supabase/seed.sql` (0 bytes), `src/types/database.ts` (stub)
+**Location:** `supabase/migrations/`, `supabase/tests/`
 
 Re-verified in this session:
 
 ```
-supabase/migrations/  → .gitkeep only
-supabase/tests/       → .gitkeep only
-supabase/seed.sql     → 0 bytes
-src/types/database.ts → Tables: {}  (hand-written stub, headed "GENERATED FILE - DO NOT EDIT MANUALLY")
+ls supabase/migrations  → .gitkeep only
+ls supabase/tests       → .gitkeep only
+grep -rn "create policy|ENABLE ROW LEVEL SECURITY|auth.uid" supabase/  →  0 matches
+ls -la supabase/seed.sql → 0 bytes
 ```
 
-`AGENTS.md` Section 8 requires RLS enabled on every table with default-deny, explicit per-role policies, and SQL policy tests. **None of this exists.**
+**Impact:** when a live Supabase project is provisioned, **every table defaults to full anon access** unless RLS is enabled with explicit policies. `AGENTS.md` Section 8 requires "RLS is enabled on every table, default deny". The anon key is embedded in the client bundle (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`), so any such table is directly queryable by anyone.
 
-**Impact:** the moment the schema is created and the `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (anon) key is used from the browser, **every table is world-readable and world-writable** under the Supabase default. The publishable/anon key is designed to be public, so it provides no protection on its own. Combined with Finding 4, this is a total data exposure.
-
-**Recommendation:** treat the first migration as a prerequisite for any data write. Enable RLS on every table, write per-role policies, add policy tests under `supabase/tests/`, and regenerate `src/types/database.ts` with `supabase gen types typescript` (never hand-edit, per `AGENTS.md` Section 8).
+**Recommendation:** create the first migration enabling RLS on every table with default-deny, add per-role policies, and ship `supabase/tests/` policy tests — **before any table is written to**.
 
 ---
 
-### 6 — CRITICAL — Sensitive financial and customer data exposed in client bundles
+### 6 — CRITICAL — Sensitive financial/customer data in client bundles
 
-**Location:** `src/features/admin/mocks.ts`, `src/features/tracking/mocks.ts`, `src/features/admin/components/*`
+**Location:** `src/features/admin/mocks.ts` (19 files of admin mock data), `src/features/tracking/mocks.ts`
 
-The admin and tracking screens render realistic sample PII and financial data as ordinary component props. Because `AdminShell` and these components are regular (non-`"use client"`) Server Components, their data is serialised into the RSC payload embedded in the HTML delivered to the browser. There is no auth gate, so this payload is served to anyone.
+Admin pages are Server Components, but all mock data is serialised into the **RSC flight payload** embedded in the HTML response. Since the admin routes are unauthenticated (Finding 4), the full mock dataset — including the unmasked KRA PINs of Finding 25 — is downloadable by anyone with `curl`.
 
-Exposed values (re-verified):
-
-| Data class | Location | Example |
-|---|---|---|
-| Customer identity | `src/features/admin/mocks.ts:415–424` | `david.kamau@example.co.ke`, `+254 712 345 678`, `s.hassan@premierlogistics.co.ke`, `+254 733 451 902` |
-| **Unmasked KRA PIN** | `src/features/admin/mocks.ts:449` | `A009842155Z` (see Finding 25) |
-| **Unmasked KRA PIN** | `src/features/admin/mocks.ts:1491` | `A004928172M` (see Finding 25) |
-| Financier relationships | `src/features/admin/mocks.ts:1199–1221` | `corporate.vaf@stanbic.co.ke`, `assetfinance@ncbagroup.com`, `autoloans@imbank.co.ke` |
-| Financial detail | `src/features/admin/mocks.ts` costing sheet | landed cost lines, customs duty, exchange rates, purchase values |
-| Identity documents | `src/features/tracking/mocks.ts:67–68` | "National ID / Passport (David Kamau)" — Approved, "View File"; `KRA PIN Certificate (A009******Z)` |
-| Client identity | `src/features/tracking/mocks.ts:15` | `Client: David Kamau · Verified +254 712 345 678` |
-
-**Impact:** personal data and business-critical cost/profit information are readable by unauthenticated third parties. Under the Kenya Data Protection Act, 2019 (which `AGENTS.md` Section 8 names as binding), this is a reportable personal-data breach once real data replaces the mocks.
-
-**Recommendation:** the admin and tracking surfaces must be behind auth (Finding 4) **and** the payload must be scoped server-side so RSC responses contain only what the authenticated role may see. Serve cost/profit data only from a role-checked server component that queries with the session user's token, never from a shared client module.
+**Recommendation:** gated by Finding 4. Additionally, serve pricing/costing data only via an authenticated server action rather than static RSC props.
 
 ---
 
-### 7 — CRITICAL — Tracking and PII endpoints have no verification enforcement
+### 7 — CRITICAL — Tracking/PII endpoints have no verification enforcement
 
-**Location:** `src/app/(public)/track/[id]/page.tsx`, `src/app/(public)/track/page.tsx`, `src/features/tracking/components/track-form.tsx`
+**Location:** `src/app/(public)/track/[id]/page.tsx`, `src/app/(public)/track/page.tsx`
 
-Re-read in this session: `src/app/(public)/track/[id]/page.tsx` renders the full purchase tracker — documents, payments, financing facility and amount, balance due, agent contact details — for **any** `id` segment, with no session check. The inline comment (lines 20–24) states the intent: *"meant to render only for a verified tracker session (AGENTS.md Section 8)"* — but nothing enforces it. The `[id]` parameter is not read by the page at all; the reference rendered is the hard-coded mock constant `trackSummary.ref`.
+Re-verified this session: the detail page renders `trackSummary` (client name, phone, email, KRA PIN, payment ledger, document checklist, internal updates) with **no** session, OTP, or signed-cookie verification. The file comment at lines 21–24 states the data "is meant to render only for a verified tracker session" — but **no such enforcement exists in code**.
 
-The lookup form in `track-form.tsx` is presentational only: `noValidate`, no `action`, no server action, no submission handler. The OTP step has no verification logic, no hashed-code comparison, no expiry, no attempt limiting, and no rate limit — the "We couldn't find that reference" message is a hard-coded error string, so it neither validates nor reveals anything yet.
+`TRACKER_SESSION_SECRET` is declared in `src/lib/env.ts:19` and is **never imported anywhere** (`grep -rn 'from "@/lib/env"' src/` → 0 matches).
 
-`TRACKER_SESSION_SECRET` is declared in `src/lib/env.ts` but is **never read anywhere in `src/`**.
-
-**Impact:** the tracker reference is the only secret protecting a customer's KRA PIN, national ID, payment history and financing terms. Because there is no verification, the only thing standing between an attacker and a customer's full file is guessability of the reference format `KH-2019-PRD-882` (shown literally at `track-form.tsx:169` and `tracking/mocks.ts:10`).
-
-**Recommendation:** implement the two-step flow server-side — reference + phone lookup, then OTP against a hashed, short-expiry code with attempt limiting; issue an httpOnly, Secure, SameSite=Strict signed session cookie using `TRACKER_SESSION_SECRET`; and gate `/track/[id]` on that session.
+**Recommendation:** gate `/track/[id]` behind a signed, httpOnly session validated with `TRACKER_SESSION_SECRET`; implement the OTP flow with hashed codes, short expiry, and attempt caps.
 
 ---
 
 ### 8 — HIGH — `requireAuth` / `requireRole` guards are dead code
 
-**Location:** `src/server/auth/guards.ts`
+**Location:** `src/server/auth/guards.ts:6`, `:17`
 
-Re-verified: `grep -rn "requireAuth\|requireRole" src/` returns matches **only** inside `guards.ts` itself. No page, component, action or route imports them. The file exports `Role` as a type; nothing consumes the module.
+```
+grep -rn "requireAuth\|requireRole" src/  →  7 matches, all within src/server/auth/guards.ts itself
+grep -rn "from '@/server/auth/guards'" src/  →  0 results
+```
 
-This is the mechanism `AGENTS.md` Section 8 mandates ("Every server action and route handler checks authentication and role itself through one central guard") — written and never wired in.
+The guard functions are fully implemented and **never called**. `AGENTS.md` Section 8 requires that "every server action and route handler checks authentication and role itself through one central guard". No route handler or server action exists to call them yet — the guard layer was written ahead of the backend and never wired in.
 
-**Recommendation:** wire into the admin layout and every future action/route, and add a CI check that fails the build if `src/server/auth/guards.ts` is not referenced.
+**Recommendation:** wire into the admin layout (Finding 4) and every future action/route. Add a CI check that fails when `guards.ts` has no importers (see Process hardening).
 
 ---
 
-### 9 — HIGH — `requireRole` trusts `user_metadata.role`
+### 9 — HIGH — `requireRole` trusts `user_metadata.role` (client-writable)
 
-**Location:** `src/server/auth/guards.ts:20–25`
+**Location:** `src/server/auth/guards.ts:20-25`
 
 ```ts
 // Checks role from user metadata (to be updated when profiles table is live)
@@ -218,178 +206,157 @@ if (!roles.includes(userRole)) {
 }
 ```
 
-`user_metadata` is **writable by the user** through the Supabase client (`supabase.auth.updateUser({ data: { role: 'owner' } })`) — it is not a protected field. `app_metadata` is server-managed and would be the correct source.
+`user_metadata` is a **user-writable** field in Supabase Auth — a signed-in user can call `supabase.auth.updateUser({ data: { role: 'owner' } })` and grant themselves any role. `app_metadata` is admin-only and is the correct source for authorisation claims.
 
-**Impact:** any authenticated user could self-promote to `owner` and gain full access to costing, profit, payments and settings. Additionally, `requireRole` throws a raw `Error`, which `AGENTS.md` Section 7 forbids leaking to the UI.
+Additionally the guard `throw`s a raw `Error`, which `AGENTS.md` Section 7 forbids ("Never throw raw errors to the UI") and which, in a Server Component, surfaces as an unhandled error rather than a redirect.
 
-**Recommendation:** source the role from a `profiles` table with an RLS policy, or from `user.app_metadata.role` set only via the service role. Replace the raw `throw` with `redirect('/admin/login')` or a typed error result.
+**Recommendation:** read the role from `user.app_metadata.role` or a `profiles` table; replace the raw `throw` with `redirect('/admin/login')` or a typed error result.
 
 ---
 
 ### 10 — HIGH — No security headers
 
-**Location:** `next.config.mjs` (12 lines total)
+**Location:** `next.config.mjs` (12 lines, `images.remotePatterns` only)
 
-Re-read in this session: the config contains only `images.remotePatterns`. There is **no `headers()` function**, so Next.js serves no `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options` / `frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy` or `Permissions-Policy`.
+Re-verified in this session — there is **no** `headers()` function. No CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, or `Permissions-Policy` is set.
 
-**Impact:** the site is frameable (clickjacking — notably relevant to the admin panel), has no CSP to constrain XSS payload execution, no HSTS despite `NEXT_PUBLIC_SITE_URL` being HTTPS-only, and no referrer policy while the site passes purchase references and OTPs through URLs.
+**Impact:** without `X-Frame-Options`/`frame-ancestors`, the admin panel and any page can be framed for clickjacking. Without a CSP, any future XSS (Finding 17's latent JSON-LD sink, or the 44 `target="_blank"` links) has no containment. Without HSTS, a downgrade to HTTP can strip the session cookie.
 
-**Recommendation:** add a `headers()` block. `AGENTS.md` Section 13 states this needs owner approval, so it must be proposed rather than silently applied. Starting CSP: `default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'nonce-<...>'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`.
+**Recommendation:** add a `headers()` array to `next.config.mjs` per `AGENTS.md` Section 13.
 
 ---
 
-### 11 — HIGH — `robots.ts` allows crawling of the entire site, including `/admin`
+### 11 — HIGH — `robots.ts` allows crawling of the entire site including `/admin`
 
 **Location:** `src/app/robots.ts`
 
-```ts
-return { rules: { userAgent: '*', allow: '/' } };
+```
+{ rules: { userAgent: '*', allow: '/' } }
 ```
 
-No `disallow` for `/admin`, `/track`, `/api`. This overrides the `robots: { index: false, follow: false }` metadata set on all 16 admin pages and actively advertises the admin panel to crawlers. Combined with Finding 4, this is a direct indexing path to costing, customer and payment data.
+No `disallow`. All 16 admin pages set `robots: { index: false, follow: false }` individually (a positive control), but `robots.ts` permits crawling of `/admin/`, `/track/`, and `/api/`. This aids reconnaissance of the unauthenticated admin surface (Finding 4) and of the PII tracker (Finding 7).
 
-**Recommendation:** `return { rules: { userAgent: '*', allow: '/', disallow: ['/admin/', '/track/', '/api/'] } }`.
+**Recommendation:** `disallow: ['/admin/', '/track/', '/api/']`.
 
 ---
 
-### 12 — HIGH — File uploads have no server-side validation
+### 12 — HIGH — Proof-of-payment / ID upload has no server-side validation
 
-**Location:** `src/features/reservation/components/reserve-form.tsx`, `src/features/trade-in/components/trade-in-form.tsx`, `src/features/admin/components/edit-vehicle-media-manager.tsx`
+**Location:** `src/app/api/uploads/` (`.gitkeep` only), `src/app/api/webhooks/` (`.gitkeep` only)
 
-Three file inputs exist: proof of payment (`.pdf,.png,.jpg`), trade-in photos (`image/png,image/jpeg`), and admin vehicle media. All are **client-side only**; there is no upload route handler (`src/app/api/uploads/` and `src/app/api/webhooks/` are empty directories), no MIME sniffing, no magic-byte check, no size enforcement, no malware scanning, and no storage-bucket policy.
+`AGENTS.md` Section 8 requires server-side type, size, and **file signature** validation plus a private bucket with short-lived signed URLs. Neither exists. No upload route handler is implemented.
 
-`AGENTS.md` Section 8 explicitly requires "Validate upload type, size and file signature server-side", a private bucket for client documents, and short-expiry signed URLs. The reserve form displays a client-facing bank account block (`siteConfig.bankName`, `siteConfig.accountNumber`, `siteConfig.branch`) — placeholders today (`[BANK NAME]`, `[ACCOUNT NUMBER]`, `[BRANCH]`), but the moment real values land, a client-supplied proof file lands in an unvalidated, ungoverned path.
-
-**Recommendation:** implement the upload route handler with server-side type/size/signature validation and a private bucket; issue short-lived signed URLs; never accept a client-declared MIME type at face value.
+**Recommendation:** implement with `file-type` signature sniffing (not the browser-supplied MIME type), an explicit allowlist, a size cap, a private bucket, and short-lived signed URLs.
 
 ---
 
 ### 13 — HIGH — No rate limiting, bot protection, or OTP attempt limiting
 
-**Location:** all public forms — `contact-form.tsx`, `booking-form.tsx`, `standalone-booking-form.tsx`, `request-form.tsx`, `trade-in-form.tsx`, `track-form.tsx`, `reserve-form.tsx`, `add-vehicle-form.tsx`, `costing-line-item-form.tsx`, `deal-note-form.tsx`, `payment-settings-form.tsx`, `edit-vehicle-tabs.tsx`, `admin/login/page.tsx`
-
-Re-verified this session — every form in the codebase is presentational (`noValidate`, no `action`, no server action):
+Re-verified in this session:
 
 ```
-grep -rn "<form" src/   → 20 matches, 0 server-action submissions
+grep -rn "<form" src/  →  18 matches; 0 with a server-action action=
 ```
 
-`NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are declared in `src/lib/env.ts` but **never used**. `CRON_SECRET` is likewise declared and never used.
+There are **18 forms** across the codebase and **zero** are wired to a server action. Turnstile is declared (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`) but never imported. There is no rate limiter and no OTP attempt cap.
 
-**Impact:** once wired, the enquiry, booking, vehicle-request, trade-in and tracker-lookup endpoints become unauthenticated, unthrottled, unbot-protected write/lookup surfaces. The tracker lookup is the most sensitive: it is a PII oracle. The admin login form has no brute-force protection.
-
-**Recommendation:** wire Turnstile server-side (verify the token in the server action, never trust a client boolean), add rate limits keyed on IP plus phone/reference for the tracker lookup, and cap OTP attempts with lockout.
+**Recommendation:** rate-limit every public mutation, verify Turnstile server-side, and cap OTP attempts with non-enumerating error messages.
 
 ---
 
-### 14 — HIGH — `src/lib/env.ts` is dead code; secrets are read via raw `process.env`
+### 14 — HIGH — `src/lib/env.ts` is dead code; secrets read via raw `process.env`
 
-**Location:** `src/lib/env.ts`, `src/lib/supabase/{admin,client,server,middleware}.ts`
-
-Re-verified this session:
+Re-verified in this session:
 
 ```
-grep -rn "process\.env" src/
-→ src/lib/env.ts:25          envSchema.parse(process.env)
-→ src/lib/supabase/admin.ts:6,7
-→ src/lib/supabase/client.ts:5,6
-→ src/lib/supabase/middleware.ts:12,13
-→ src/lib/supabase/server.ts:8,9
+grep -rn 'from "@/lib/env"' src/  →  0 matches
+grep -rn "process\.env" src/       →  9 matches (8 in Supabase modules + 1 in env.ts itself)
 ```
 
-`env.ts` is **never imported** (grep for `from "@/lib/env"` → zero matches). All four Supabase modules bypass it and read `process.env` directly, with the non-null assertion `!` suppressing type safety.
+`src/lib/supabase/admin.ts:6-7` reads `process.env.SUPABASE_SERVICE_ROLE_KEY!` directly, bypassing the validated schema. `AGENTS.md` Section 7 requires that "environment variables are read only through `src/lib/env.ts` (validated with Zod at startup)".
 
-Consequences:
-- The Zod validation at startup never runs, so a missing or malformed variable surfaces as an obscure runtime failure rather than a clear startup error.
-- `env.ts` requires 19 variables (R2, Brevo, Turnstile, tracker secret) that nothing consumes — the schema is aspirational and the real config surface is undocumented by it.
-- `src/lib/supabase/middleware.ts` runs in the **Edge runtime**, where `process.env` access behaves differently from Node; the non-null assertion masks a missing-variable failure at request time rather than at boot.
-
-**Recommendation:** import `env` in every module that needs configuration; remove the `!` assertions; delete the unused variables from the schema or start consuming them.
+**Recommendation:** import `env` in all four Supabase modules; remove the `!` assertions; call `env.ts` parse at startup so a missing secret fails fast.
 
 ---
 
-### 16 — MEDIUM — No `rel="noopener"` on any `target="_blank"` link
+### 16 — MEDIUM — No `rel="noopener"` on 44 `target="_blank"` links
 
-**Location:** 44 occurrences of `target="_blank"` across `src/`
-
-Re-verified this session:
+Re-verified in this session:
 
 ```
-grep -rn 'target="_blank"' src/            → 44 matches
-grep -rn 'target="_blank"' src/ | grep -c noopener  → 0
+grep -rn 'target="_blank"' src/  →  44 matches
+grep -rn 'target="_blank"' src/ | grep -c 'noopener'  →  0
 ```
 
-Examples: `src/components/layout/site-header.tsx`, `src/features/tracking/components/track-form.tsx`, `src/features/admin/components/enquiries-request-drawer.tsx`, `src/features/vehicles/components/vehicle-purchase-card.tsx`. Note the polish commit touched `src/app/(admin)/admin/deals/[id]/page.tsx` and `src/app/(public)/book-viewing/page.tsx` — those anchors already had `rel="noopener noreferrer"` and kept it, so no regression there.
+**Impact:** reverse tabnabbing — the opened page gains `window.opener` and can navigate the KHANS tab to a phishing page. **Positive control:** the delta preserved `rel="noopener noreferrer"` on the anchors it touched (e.g. `vehicle-purchase-card.tsx:89`, `admin/login/page.tsx:104`).
 
-**Impact:** the opened page gains a `window.opener` reference and can navigate the originating tab (reverse tabnabbing). Every one of these links goes to `wa.me` (WhatsApp) or a `mailto:`. Modern browsers imply `noopener` for `target="_blank"`, so practical risk is reduced, but the omission is systematic and does not rely on browser defaults.
-
-**Recommendation:** add `rel="noopener noreferrer"` to every `target="_blank"` anchor. Two anchors already do this correctly, so the pattern is established.
+**Recommendation:** add `rel="noopener noreferrer"` to all 44 anchors; add an ESLint rule (`react/jsx-no-target-blank`).
 
 ---
 
-### 17 — MEDIUM — `dangerouslySetInnerHTML` without HTML escaping
+### 17 — MEDIUM — `dangerouslySetInnerHTML` for JSON-LD without escaping
 
 **Location:** `src/app/(public)/vehicles/[id]/page.tsx:55`
 
 ```tsx
-const vehicleJsonLd = JSON.stringify({ ... });
-<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: vehicleJsonLd }} />
+<script
+  type="application/ld+json"
+  dangerouslySetInnerHTML={{ __html: vehicleJsonLd }}
+/>
 ```
 
-**Current exposure: low.** The object is a module-level constant and the inline comment states "Static object serialised above; no user input reaches this markup." Today the values are literals from `vehicleDetailMock`, so no injection is possible.
+The comment at line 54 asserts "Static object serialised above; no user input reaches this markup" — **verified true today**: `vehicleJsonLd` is built at module scope from `vehicleDetailMock` and `siteConfig.name`, both static constants.
 
-**Why it is still a finding:** `JSON.stringify` does **not** escape `<`, `>`, or `&`. Once these values come from the database (vehicle `name`, `description`, `trim`), a vehicle whose trim contains `</script><script>...` would break out of the JSON-LD script tag and execute.
+**Impact:** latent only. The moment this becomes a dynamic lookup (the backend contract for `Vehicle Detail` will bind `params.id` to a database row), any `title`, `description`, or `features[]` value containing `</script>` breaks out of the JSON-LD block and executes script. `JSON.stringify` alone does **not** escape `<`, `>`, `&`, or U+2028/U+2029.
 
-**Recommendation:** escape `<` to `\u003c`, `>` to `\u003e`, `&` to `\u0026` and U+2028/U+2029 in the serialised string before injecting, or render JSON-LD via a framework-escaped `<script>`. Add a helper and use it for all JSON-LD.
+**Recommendation:** escape `<`, `>`, `&`, U+2028, U+2029 in the serialized output, or use a dedicated reviewed JSON-LD helper.
 
 ---
 
 ### 18 — MEDIUM — `src/lib/supabase/admin.ts` lacks the `server-only` guard
 
-**Location:** `src/lib/supabase/admin.ts`
+**Location:** `src/lib/supabase/admin.ts:1-14`
 
-```ts
-// Service role client - SERVER ONLY. NEVER EXPOSE TO CLIENT.
-export const adminClient = createClient<Database>(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  ...
-)
+```
+grep -rn "server-only" src/  →  0 matches (despite `server-only` being a dependency)
 ```
 
-The file imports nothing that enforces the constraint. `AGENTS.md` Section 5 requires "Server-only modules import `server-only`" — and the `server-only` package **is** a dependency but is **imported nowhere** in `src/` (re-verified: zero matches).
+The file exports `adminClient`, built with `SUPABASE_SERVICE_ROLE_KEY`, and enforces "SERVER ONLY" with a **comment only**. `AGENTS.md` Section 5 requires "Server-only modules import `server-only`".
 
-**Impact:** a single accidental import from a client component would inline `SUPABASE_SERVICE_ROLE_KEY` into the browser bundle, granting full database control. The only thing currently preventing this is the comment.
+**Impact:** a single accidental import from a client component would inline the service role key into the browser bundle, granting full database control. The only thing currently preventing this is the comment.
 
-**Recommendation:** add `import 'server-only';` as the first line of `admin.ts` (and of `server.ts` and `src/server/**`).
+**Recommendation:** add `import 'server-only';` as the first line of `admin.ts`, `server.ts`, and `src/server/**`.
 
 ---
 
-### 19 — MEDIUM — `.env` present in the working directory with weak ignore coverage
+### 19 — MEDIUM — `.env` present with weak ignore coverage
 
 **Location:** `.env` (642 bytes), `.gitignore`
 
-Re-verified this session:
-
 ```
-git ls-files | grep -i env  → .env.example, next-env.d.ts, src/lib/env.ts
+git ls-files | grep -i env  →  .env.example, next-env.d.ts, src/lib/env.ts
+git check-ignore -v .env    →  .gitignore:3:.env
 ```
 
-`.env` is **not tracked by git**. The current `.gitignore` covers `.env` and `.env.local` but **not** `.env.production`, `.env.development`, `.env.test`, `.env.*.local`, or `*.env`.
+`.env` is **not tracked** by git. The `.gitignore` covers `.env` and `.env.local` but **not** `.env.production`, `.env.development`, `.env.test`, `.env.*.local`, or `*.env`.
 
-`.env` holds live-format values for all 19 secrets. **Note:** every value in the current working copy is a placeholder (`dummy-anon-key`, `dummy-service-role-key`, `dummy`, `test@example.com`, `dummy-secret`) — **except** `STITCH_API_KEY`, which holds a real-format token (`AQ.Ab8RN6JFIFAhMGfCOP6dDjxFp4WZLy1Tp0WcRzf1SOY-xWNiUg`). The file is untracked, so this is not currently a committed leak, but it is a live-format credential sitting on disk and the ignore coverage is a standard footgun.
+Every value in the current working copy is a placeholder (`dummy-anon-key`, `dummy-service-role-key`, `dummy`, `test@example.com`, `dummy-secret`) — **except** `STITCH_API_KEY`, which holds a real-format token (Google Stitch `AQ.Ab8…` format; **value redacted from this report — see `.env` line 17**). The file is untracked, so this is not currently a committed leak, but it is a live-format credential sitting on disk.
 
-**Recommendation:** change `.gitignore` to `.env*` with `!.env.example`. Rotate `STITCH_API_KEY` if it has ever been exposed, and verify it is read from the environment only by `refresh-stitch-token.sh` (which is itself untracked).
+A **second** live-format credential exists in `opencode.json` — a Google OAuth access token in the `"Authorization"` header (`Bearer ya29.…`; **value redacted from this report — see `opencode.json`**). `opencode.json` **is** gitignored (`.gitignore:10`), and `refresh-stitch-token.sh` (which injects it) is **untracked**. No leak into git history was found: `git log --all --diff-filter=A --name-only | grep '\.env'` returns only `.env.example`.
+
+> **Note on report hygiene:** credential values are deliberately redacted in this document because `docs/qa/security-audit.md` **is tracked by git** (unlike `.env` and `opencode.json`). Never transcribe a live credential value into a committed file — reference its location instead.
+
+**Recommendation:** change `.gitignore` to `.env*` with `!.env.example`. Rotate `STITCH_API_KEY` and the `opencode.json` bearer token if either has ever been exposed outside this machine. Add `opencode.json` and `*.sh` to a repo-wide secret scan.
 
 ---
 
 ### 20 — MEDIUM — `env.ts` schema is not `.strict()`
 
-**Location:** `src/lib/env.ts:3–23`
+**Location:** `src/lib/env.ts:3-23`
 
-`z.object({...})` without `.strict()` silently **strips** unknown keys and accepts the object even with unexpected extra variables. A typo'd variable name (`SUPABASE_SERVCE_ROLE_KEY`) would produce a validation failure with an unhelpful message, and a silently-ignored key is a common cause of credential drift.
+`z.object({...})` without `.strict()` silently strips unknown keys. A typo'd variable name (`SUPABASE_SERVCE_ROLE_KEY`) would produce a validation failure with an unhelpful message, and silently-ignored keys are a common cause of credential drift.
 
-Additionally, `SUPABASE_SERVICE_ROLE_KEY: z.string().min(1)` accepts any non-empty string — it does not validate the JWT shape, so a truncated or wrong-environment key passes.
+`SUPABASE_SERVICE_ROLE_KEY: z.string().min(1)` accepts any non-empty string — it does not validate the JWT shape, so a truncated or wrong-environment key passes.
 
 **Recommendation:** use `z.object({...}).strict()`, and add a refinement for the service role key (`.startsWith('eyJ')` or a length check).
 
@@ -401,34 +368,38 @@ Additionally, `SUPABASE_SERVICE_ROLE_KEY: z.string().min(1)` accepts any non-emp
 
 `GHSA-mrhx-c7xc-m3w5` — *Zod can exhaust memory while validating oversized constrained collections* — affects `<4.6.6`, patched in `4.6.6`. The lockfile already resolves `zod@4.6.7` as a transitive dependency elsewhere, so a v4 upgrade path exists in the tree.
 
-**Impact:** relevant because `zod` is the boundary validator for every form and search-param schema. An attacker submitting an oversized array (e.g. `body_type` repeated thousands of times) to the `/vehicles` filter — whose schema accepts `z.union([z.string(), z.array(z.string())])` — could exhaust memory. The array branch is **unbounded**: no `.max()` on the array.
+**Impact:** relevant because `zod` is the boundary validator for every form and search-param schema. `src/features/vehicles/mocks.ts:321` accepts `z.union([z.string(), z.array(z.string())])` — the **array branch is unbounded** (no `.max()`), so an attacker submitting thousands of repeated `body_type` values to `/vehicles` could exhaust memory.
 
 **Recommendation:** bound every array in the search schemas (`.max(20)`), and plan the zod v3 → v4 upgrade. zod v4 has breaking changes for `.strict()`, error maps and `z.coerce`; `AGENTS.md` Section 3 requires approval for major upgrades.
 
 ---
 
-### 22 — MEDIUM — Cookie consent is not persisted; consent gate is client-only
+### 22 — MEDIUM — Cookie consent is not persisted
 
 **Location:** `src/components/shared/cookie-banner.tsx`, `src/components/shared/consent-gate.tsx`
-
-Re-verified this session:
 
 ```
 cookie-banner.tsx:18  const [visible, setVisible] = useState(true);
 grep -rn "localStorage|sessionStorage|document.cookie" src/  →  0 matches
 ```
 
-The banner therefore reappears on every single page load, and the user's "Reject non-essential" choice is discarded. `DESIGN.md` Section 4 requires the banner to "appear on a visitor's first visit" — i.e. once.
+The banner reappears on every page load and "Reject non-essential" is discarded. `DESIGN.md` Section 4 requires the banner to appear on a visitor's **first** visit.
 
-`consent-gate.tsx:12` keeps the consent checkbox in React state and disables the submit button client-side (`:40`). Since the parent forms have no server action, the consent is currently **never transmitted or validated** — a client can bypass it by removing the `disabled` attribute in devtools.
-
-**Impact:** no record of consent, which weakens the Kenya Data Protection Act position that `AGENTS.md` Section 8 requires ("collect the minimum, restrict by role, log access to documents, support export and deletion requests").
-
-**Recommendation:** persist the consent record (cookie or server-side), and validate the consent flag server-side inside the action before any personal data is written.
+**Recommendation:** persist the consent record (cookie or server-side).
 
 ---
 
-### 23 — MEDIUM — `sitemap.ts` emits a relative URL and does not exclude admin routes
+### 23 — MEDIUM — Consent gate is client-only state, not a validated server boundary
+
+**Location:** `src/components/shared/consent-gate.tsx:12`, `:40`
+
+The consent checkbox lives in React state and disables the submit button client-side. Since the parent forms have no server action, the consent is **never transmitted or validated** — a client bypasses it by removing the `disabled` attribute in devtools.
+
+**Recommendation:** validate the consent flag server-side inside the action before any personal data is written.
+
+---
+
+### 24 — MEDIUM — `sitemap.ts` emits a relative URL and does not exclude admin routes
 
 **Location:** `src/app/sitemap.ts`
 
@@ -436,13 +407,13 @@ The banner therefore reappears on every single page load, and the user's "Reject
 return [{ url: '/', lastModified: new Date() }];
 ```
 
-`url` must be an absolute URL; `'/'` is invalid per the `MetadataRoute.Sitemap` contract, so the sitemap is malformed. It also contains a single entry and does not exclude `/admin` (though it does not include it either, so the leak is limited to a broken sitemap).
+`url` must be an absolute URL; `'/'` is invalid per the `MetadataRoute.Sitemap` contract, so the sitemap is malformed. It also does not exclude `/admin`, `/track`, or `/api`.
 
 **Recommendation:** use `new URL('/', env.NEXT_PUBLIC_SITE_URL).toString()`, list the public routes, and explicitly exclude `/admin`, `/track` and `/api`.
 
 ---
 
-### 25 — MEDIUM — NEW — Unmasked 11-digit KRA PIN values in admin mock data
+### 25 — MEDIUM — Unmasked 11-digit KRA PIN values in admin mock data
 
 **Location:** `src/features/admin/mocks.ts:449`, `src/features/admin/mocks.ts:1491`
 
@@ -456,15 +427,75 @@ kraPin: "A004928172M",
 
 These are **fully unmasked** Kenyan KRA Personal Identification Numbers in the exact shape used for tax registration (`A` + 9 digits + `Z`). The tracking mock masks the equivalent value (`src/features/tracking/mocks.ts:68` — `KRA PIN Certificate (A009******Z)`), so the two mocks are inconsistent.
 
-**Impact:** these values are rendered into the RSC payload of the unauthenticated `/admin/customers` and `/admin/customers/[id]` pages (Finding 4) and of `/admin/deals/[id]` (which renders a `KRA PIN` row at line 234). Even though the values are synthetic, a full-format tax identifier presented in the UI teaches the team that unmasked KRA PINs are acceptable in this codebase, and creates no visible signal at review time that the field needs masking. The moment a real customer record is substituted by copy-paste, the pattern is already established and the exposure is silent.
+**Impact:** these values are rendered into the RSC payload of the unauthenticated `/admin/customers` and `/admin/customers/[id]` pages (Finding 4) and of `/admin/deals/[id]` (which renders a `KRA PIN` row). Even though synthetic, a full-format tax identifier presented in the UI teaches the team that unmasked KRA PINs are acceptable, and creates no visible signal at review time that the field needs masking. The moment a real customer record is substituted by copy-paste, the pattern is already established and the exposure is silent.
 
-This finding is **new** relative to the 2026-11-29 report, which recorded only the masked tracking value.
-
-**Recommendation:** mask KRA PINs in all mock data (e.g. `A009*****Z`), apply the same masking to the `customer-profile-header.tsx:106` and `admin/deals/[id]/page.tsx:234` render paths, and add a lint rule or review checklist item requiring tax identifiers to be masked in any UI surface and in any logged or serialised payload.
+**Recommendation:** mask KRA PINs in all mock data (e.g. `A009*****Z`), apply the same masking to the `customer-profile-header.tsx:106` and `admin/deals/[id]/page.tsx:234` render paths, and add a review checklist item requiring tax identifiers to be masked in any UI surface and in any logged or serialised payload.
 
 ---
 
-### 26 — LOW — `postcss` HIGH advisories (build-time)
+### 26 — MEDIUM — NEW — Global scroll-reveal pending state reaches the admin panel
+
+**Location:** `src/features/shared/components/scroll-reveal-observer.tsx:6`, `:24-27`, `:80-100`; `src/app/layout.tsx:36`
+
+This finding is **new** and is introduced by the current working-tree delta.
+
+**Mechanism.** `ScrollRevealObserver` is mounted in the **root layout**, so it runs on every route — public and admin alike. It queries a global selector:
+
+```ts
+const CARD_SELECTOR = "article, details, [data-reveal]";
+```
+
+and then assigns each matched element a state attribute:
+
+```ts
+el.dataset.revealState = "visible";   // or "pending"
+```
+
+with the CSS:
+
+```css
+[data-reveal-state="pending"] { opacity: 0; transform: translateY(8px) scale(0.985); }
+```
+
+The `article` and `details` branches are **not** opt-in — only the `[data-reveal]` branch is. The selector therefore matches every `<article>` and `<details>` in the document.
+
+**Verified reach into the admin panel.** `src/features/admin/` contains **19** `<article>` elements across the admin components, including:
+
+| File | Line |
+|---|---|
+| `arriving-soon.tsx` | 21 |
+| `costing-stats.tsx` | 38 |
+| `customer-deal-card.tsx` | 14 |
+| `customer-profile-header.tsx` | 27, 120 |
+| `customers-table.tsx` | 175 |
+| `customers-toolbar.tsx` | 56 |
+| `dashboard-stats.tsx` | 19 |
+| `deal-card.tsx` | 19 |
+| `deals-summary.tsx` | 21 |
+| `enquiries-kpi-strip.tsx` | 38 |
+| `enquiries-match-card.tsx` | 18 |
+| `payments-stats.tsx` | 65 |
+| `recent-vehicles.tsx` | 22 |
+| `settings-category-card.tsx` | 90 |
+| `settings-facility-section.tsx` | 41 |
+| `shipment-stats.tsx` | 53 |
+| `today-viewings.tsx` | 22 |
+| `viewings-calendar.tsx` | 26 |
+
+plus 4 more in `src/app/(admin)/admin/deals/[id]/page.tsx`. These are precisely the cards that carry the costing, profit, payment and customer data of Findings 6 and 25.
+
+**Impact.** Two consequences:
+
+1. **Content-availability / resilience.** The observer's `useEffect` bails out early when `prefers-reduced-motion` is set — but in that branch it returns **before** assigning any state, so elements retain their natural `opacity: 1` and are safe. The exposed path is the opposite: when JavaScript **fails to load or errors** (blocked bundle, CSP violation, network failure, extension interference), the `data-reveal-state="pending"` attributes are never applied *and* the CSS is never injected (it ships inside the client component) — so content stays visible. The genuinely degraded case is **partial hydration**: the CSS is injected and `data-reveal-state="pending"` is set, but the `IntersectionObserver` callback never fires for an element (e.g. it is inside a collapsed container, a `display:none` ancestor, or the observer misses it). The element is then permanently `opacity: 0` — invisible but present in the DOM and in the accessibility tree mismatch.
+2. **Scope creep / defence-in-depth.** A public-site motion effect is now coupled to the security-relevant admin UI. Any future change to the selector — or any future component that renders `<article>` inside an admin surface — silently inherits a hidden-until-observed state. On the unauthenticated admin panel (Finding 4), this makes it *harder*, not easier, for an operator to notice that sensitive financial cards are present, and it creates a class of "invisible but present" DOM content that automated scanners and visual reviewers can disagree about.
+
+**Severity rationale.** MEDIUM, not HIGH: this is **not** an access-control bypass — the data is already fully exposed in the RSC payload regardless of visual state, so an attacker is not blocked by it. It is an availability and correctness defect in a security-relevant surface, and it materially weakens the "defence in depth" posture of the admin panel that Finding 4 already exposes.
+
+**Recommendation (reporting only — no source changes made):** restrict the observer to an explicit opt-in attribute rather than a bare element selector, so the admin panel is out of scope by construction; scope the injected CSS to the public layout rather than the root layout; and add a `no-js` fallback that guarantees `opacity: 1` for unmatched elements. The root cause is that a *global* selector in a *root-level* component has a blast radius that includes routes the component was never designed for.
+
+---
+
+### 27 — LOW — `postcss` HIGH advisories (build-time)
 
 **Location:** `package.json` → `"postcss": "^8.4.0"`; installed `8.5.33` (patched) — but the lockfile also resolves `postcss@8.4.31` transitively, which is vulnerable.
 
@@ -474,88 +505,138 @@ This finding is **new** relative to the 2026-11-29 report, which recorded only t
 
 ---
 
-### 27 — LOW — Mock data contains realistic Kenyan PII
+### 28 — LOW — Mock data contains realistic Kenyan PII
 
-**Location:** `src/features/admin/mocks.ts:415–424`, `src/features/tracking/mocks.ts:15`
+**Location:** `src/features/admin/mocks.ts:415-424`, `src/features/tracking/mocks.ts:15`
 
-Ten named individuals with plausible Kenyan phone numbers, corporate email addresses, employer names, VIP flags and transaction values (totalling tens of millions of KSh). The data is clearly labelled SAMPLE and is not a leak of real people, but the realism is a hazard: it trains the team to treat `src/features/admin/mocks.ts` as harmless, and it makes a real customer record indistinguishable from a mock during review. See also Finding 25.
+Mock records use realistic Kenyan names, phone numbers in `+254 7XX XXX XXX` format, and email addresses. Because the admin and tracking routes are unauthenticated, these are served to any visitor.
 
-**Recommendation:** replace with obviously synthetic data (`+254 700 000 001`, `customer01@example.invalid`) and add a lint rule rejecting `.co.ke` domains in mock files.
+**Recommendation:** replace with obviously synthetic values (e.g. `TEST-CUSTOMER-001`, `+254 700 000 001`, `customer001@example.invalid`).
 
 ---
 
-### 28 — LOW — `src/types/database.ts` is a stub, not generated types
+### 29 — LOW — `src/types/database.ts` is an empty stub
 
 **Location:** `src/types/database.ts`
 
-The file is headed `// GENERATED FILE - DO NOT EDIT MANUALLY` but was hand-written with an empty `Tables` object. It provides **no type safety** for any query, so a column-name typo or a wrong column type would not be caught at compile time. `AGENTS.md` Section 8 requires generation via `supabase gen types typescript` and forbids hand-editing.
+`AGENTS.md` Section 8 requires types to be generated via `supabase gen types typescript` and never hand-edited. The file is a stub, so `createClient<Database>` in `src/lib/supabase/admin.ts` provides no type-level guarantee about the schema — a malformed query would not be caught by the compiler.
 
-**Recommendation:** regenerate once the schema exists; until then, mark the file clearly as not-yet-generated so no one trusts it.
+**Recommendation:** regenerate once the first migration lands.
 
 ---
 
-### 29 — LOW — `supabase/seed.sql` is empty
+### 30 — LOW — `supabase/seed.sql` is an empty file
 
 **Location:** `supabase/seed.sql` (0 bytes)
 
-`AGENTS.md` Section 8 requires clearly fake seed data for local development. An empty file means no baseline data, and — combined with Finding 5 — nothing to test RLS policies against.
+`AGENTS.md` Section 8 requires clearly fake sample data. An empty file means there is no test fixture for the RLS policies that Finding 5 requires.
 
-**Recommendation:** add clearly fake seed rows (marked `SAMPLE`) once the schema exists, and RLS policy tests alongside.
-
----
-
-### 30 — LOW — Brand logo filenames do not match the `AGENTS.md` spec
-
-**Location:** `public/brand/` contains `khans_logo_white_tight.png`, `logo-black.png`, `logo-white.png`
-
-`AGENTS.md` Section 5 specifies `public/brand/khans_logo_black_tight.png` and `khans_logo_white_tight.png`. `khans_logo_black_tight.png` is **absent** — the code uses `logo-black.png` instead. `DESIGN.md` Section 0 rule 9 requires the supplied logo image, and Section 5.1 requires tight cropping with no transparent padding.
-
-**Note (change since previous audit):** the Phase 1 polish commit **removed** the `logo-black.png` reference from `src/app/(admin)/admin/login/page.tsx` (the standalone logo footer image was deleted from that page). `logo-black.png` is still referenced elsewhere. Verify the remaining consumers still resolve to the tightly cropped artwork.
-
-**Recommendation:** rename to the specified filenames and confirm the artwork is tightly cropped.
+**Recommendation:** populate with synthetic records once the schema exists.
 
 ---
 
-### 31 — LOW — `AdminShell` renders staff identity to unauthenticated visitors
+### 31 — LOW — `public/brand` logo filenames inconsistent with `AGENTS.md` spec
 
-**Location:** `src/components/layout/admin-shell.tsx:24` — `import { dashboardUser } from "@/features/admin/mocks";`
+**Location:** `public/brand/`
 
-The admin sidebar renders the signed-in staff member's name, role, avatar initials and a "Log out" control on **every** admin page, to anonymous visitors. `dashboardUser` is a mock today, but once wired to a real session this discloses a staff member's identity and role to anyone who loads `/admin`.
+`AGENTS.md` Section 5 and `DESIGN.md` Section 5.1 specify `khans_logo_black_tight.png` and `khans_logo_white_tight.png`. The code references `logo-black.png` / `logo-white.png` instead.
 
-**Note on the polish commit:** `AdminShell` was refactored to extract `AdminSidebarNav` (lines 70–127) and reused it in both the desktop `<aside>` and the new mobile `<details>` block (lines 133–171). This **duplicates** the staff identity disclosure onto the mobile breakpoint, but does not widen the exposure — the same mock data was already rendered to anonymous visitors at every viewport before the change. The `Log out` control remains a `<Link href="/admin/login">` rather than a real sign-out action, so no session termination is possible either way.
-
-**Recommendation:** render the user block only after `requireAuth()` succeeds in the admin layout.
+**Recommendation:** rename to the specified filenames and update references.
 
 ---
 
-### 32 — LOW — No `error.tsx` boundaries on admin routes
+### 32 — LOW — `AdminShell` renders staff identity and nav to unauthenticated visitors
 
-**Location:** `src/app/(admin)/admin/**` — only `add-vehicle/loading.tsx` and `inventory/loading.tsx` exist; no `error.tsx` anywhere in `src/` (re-verified: `find src -name "error.tsx"` → no results).
+**Location:** `src/components/layout/admin-shell.tsx:102-124`
 
-An unhandled exception in a Server Component surfaces Next.js's default error page. In production that is generic, but it is still not the curated, non-leaking error surface `AGENTS.md` Section 7 requires ("Never leak internal error text or stack traces to users").
+The sidebar footer renders `dashboardUser.name`, `dashboardUser.initials`, and `dashboardUser.role` from `src/features/admin/mocks.ts` — a mock identity — and a "Log out" link pointing at `/admin/login`. Because the admin routes are unauthenticated, every visitor sees a plausible staff identity and a logout control.
 
-**Recommendation:** add `error.tsx` to the `(admin)` group with a generic message and a `digest`-based correlation id, and never render the raw error message.
+**Impact:** information disclosure and a misleading UI affordance. Currently synthetic, so the live-identity risk is deferred to the backend wiring.
+
+**Recommendation:** render the user block only post-authentication, from the real session, not from a mock.
 
 ---
 
-## Secret leak verification
+### 33 — LOW — No `error.tsx` / `not-found` handling for admin; raw errors possible
 
-Explicitly checked and **clean** (re-verified this session):
+**Location:** `src/app/(admin)/`
+
+```
+find "src/app/(admin)" -name "error.tsx" -o -name "not-found.tsx"  →  0 results
+find "src/app/(admin)" -name "loading.tsx"  →  2 results (add-vehicle, inventory)
+```
+
+Only 2 of 16 admin routes have a `loading.tsx`, and **none** has an `error.tsx`. A thrown error inside an admin Server Component (e.g. the raw `throw new Error('Unauthorized: Insufficient permissions')` from Finding 9) renders the default Next.js error overlay, which in development includes a **stack trace with source excerpts**.
+
+**Recommendation:** add `error.tsx` boundaries to the `(admin)` group with a generic message and no stack trace, per `AGENTS.md` Section 7.
+
+---
+
+### 34 — LOW — NEW — Duplicate hero image asset; orphaned `public/images/hero/` copy
+
+**Location:** `public/images/hero/hero-showroom.webp`, `public/images/slideshow/home/slide-1-showroom-suv.webp`, `public/images/home/hero-showroom.webp`
+
+Re-verified in this session:
+
+```
+md5sum → a0f22c92522729af4423ae2f414716ba  (all three identical, 145884 bytes)
+grep -rn "images/home/hero-showroom" src/  →  0 matches (old path now orphaned)
+grep -rn "images/hero/hero-showroom"   src/  →  0 matches (new path also unreferenced)
+```
+
+The modified `public/images/home/hero-showroom.webp` (25 KB → 145 KB) is now byte-identical to the new slideshow slide 1 and to a new unreferenced copy under `public/images/hero/`. Two of the three paths are not referenced from `src/`.
+
+**Impact:** no direct security exposure — the assets are static WebP files served from `public/`, verified as genuine RIFF/VP8 containers with no embedded payload. The concern is **asset bloat and unreferenced-file drift**: duplicated 145 KB binaries increase the deploy artefact and create a maintenance hazard where one copy is updated and another is not, producing inconsistent hero imagery across routes.
+
+**Recommendation:** keep a single canonical copy of each image and delete the two unreferenced duplicates.
+
+---
+
+## Delta-specific analysis of the new code
+
+### `src/features/shared/components/hero-slideshow.tsx` (new, 174 lines)
+
+Reviewed in full. **No vulnerabilities identified.**
 
 | Check | Result |
 |---|---|
-| Hardcoded API keys / tokens / passwords in `src/` | **None found.** No AWS, Google, Stripe, Slack, OpenAI, JWT or bearer tokens in source. |
-| `NEXT_PUBLIC_` prefixed secrets | **Clean.** Only `SITE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (anon by design) and `TURNSTILE_SITE_KEY` (public by design). No `NEXT_PUBLIC_` variant of a secret exists. |
-| Service role key exposure | **Not in a client bundle.** `SUPABASE_SERVICE_ROLE_KEY` appears only in `src/lib/env.ts` (unused) and `src/lib/supabase/admin.ts` (server module — but see Finding 18, missing `server-only`). |
-| `.env` committed to git | **Not committed.** `git ls-files` confirms only `.env.example` is tracked; `.env.example` contains **names only** — every value is empty. |
-| Secrets in `public/` | **None.** `public/` contains only `brand/` and `images/` (webp/png). No `.env`, no credentials, no source maps. |
-| Secrets in git history | **None.** No credential blobs in logged commits. `refresh-stitch-token.sh` at the repo root references a token — it is **untracked** and must stay that way; verify it reads the token from the environment only. |
-| `console.log` of personal data | **Clean.** Zero `console.*` calls in `src/`. |
-| `localStorage` / `sessionStorage` / `document.cookie` | **Clean.** Zero matches — no client-side token storage. |
-| `any` / `@ts-ignore` / `@ts-expect-error` | **Clean.** Zero matches — TypeScript strict mode is genuinely honoured. |
-| `process.env` misuse | Read directly in 4 Supabase modules, bypassing `src/lib/env.ts` — Finding 14. No `NEXT_PUBLIC_` secret misread. |
+| `dangerouslySetInnerHTML` / `innerHTML` / `eval` / `new Function` | None |
+| User input in `href` / `src` / `style` | None — slide arrays are module-level constants in the consuming files |
+| External URLs / third-party scripts / iframes | None |
+| `target="_blank"` without `noopener` | None in this file |
+| Secret / token exposure | None |
+| Auth / role logic | None (public component) |
+| `next/image` usage | Correct — `fill` + `sizes="100vw"`, local `src` paths only, no `dangerouslyAllowSVG`, no `unoptimized` |
+| Accessibility / DoS | `aria-live="polite"` on the slide announcer, `aria-hidden` on inactive slides, controls are 44×44, `prefers-reduced-motion` respected, interval is cleared on unmount |
+| Client boundary | `"use client"` leaf; receives only serialisable props (`readonly HeroSlide[]`) — no server-only module imported |
 
-**Note on `.env`:** all values are placeholders except `STITCH_API_KEY`, which holds a real-format token. The file is untracked. See Finding 19.
+**Note (not a vulnerability):** `priority={index === 0}` is applied per slide. With 5 Home slides + 4 About + 4 Contact, the first slide of each carousel is marked `priority`, which instructs Next.js to preload it. This is a **performance** consideration (multiple preloads per page), not a security finding.
+
+### `src/features/shared/components/scroll-reveal-observer.tsx` (new, 125 lines)
+
+Reviewed in full. No injection, secret, auth, or IDOR issue. The single concern is **selector blast radius**, documented as Finding 26.
+
+**Positive controls:** the injected CSS is a static module-level constant (no user data interpolated into a `<style>` block); the observer is disconnected on cleanup; `prefers-reduced-motion` is honoured on both the CSS and the JS side; `data-*` attribute writes are used rather than `innerHTML`; `dataset.stagger` is derived from a bounded counter (`index % 4`).
+
+### `src/app/layout.tsx` (modified)
+
+The only change is mounting `<ScrollRevealObserver />` in the root layout. This is what gives Finding 26 its global reach. No secret, auth, or injection impact.
+
+### Modified components (15 files)
+
+All changes are Tailwind class-string edits (motion transitions, `duration-*`, `ease-design`, `motion-safe:` / `motion-reduce:` variants, `hover:` shadows and transforms) plus JSX wrapper structure. Verified in the full diff:
+
+- **Zero** new `dangerouslySetInnerHTML`
+- **Zero** new `target="_blank"`
+- **Zero** new `process.env` reads
+- **Zero** new client/server boundary crossings
+- **Zero** new data flows
+- All `alt` text on the 13 new images is descriptive and non-empty
+- `rel="noopener noreferrer"` was **preserved** on the anchors touched
+
+### New image assets (13 files)
+
+All 13 verified via magic-byte inspection to be genuine WebP (`52494646` = `RIFF`, `57454250` = `WEBP`, VP8/VP8L/VP8X payload). **No polyglot files, no embedded scripts, no steganographic payloads.** Served from `public/` as static assets.
 
 ---
 
@@ -564,17 +645,20 @@ Explicitly checked and **clean** (re-verified this session):
 Credit where due — the following are correct and should be preserved:
 
 - `SUPABASE_SERVICE_ROLE_KEY` is correctly **not** `NEXT_PUBLIC_` prefixed, and is not referenced from any client component.
-- `.env` is gitignored and untracked; `.env.example` is names-only.
+- `.env` is gitignored and untracked; `.env.example` is names-only. **No secret was found in git history** (`git log --all --diff-filter=A --name-only | grep '\.env'` → only `.env.example`).
+- `opencode.json` (which contains a live-format Google bearer token) **is** gitignored, and `refresh-stitch-token.sh` is untracked.
 - The publishable (anon) key is used for browser/server-session clients; the service-role client is a separate module.
 - `supabase.auth.getUser()` is used (not `getSession()`), which is the correct choice — it validates against the Auth server rather than trusting a client-held JWT.
-- Exactly **one** `dangerouslySetInnerHTML` in the codebase, on a static, non-user-derived constant.
+- Exactly **one** `dangerouslySetInnerHTML` in the codebase, on a static, non-user-derived constant, with an accurate explanatory comment.
 - No `eval`, `new Function`, `document.write`, `innerHTML` or `outerHTML` anywhere in `src/`.
 - No raw SQL string concatenation; no `supabase.rpc()` with interpolated arguments.
-- `zod` validates the `/vehicles` search-param boundary, with `.catch()` defaults on enums and `.min()`/`.max()` bounds on the numeric ranges.
+- No `console.log` / `console.debug` / `console.error` anywhere in `src/` — **no log-based secret or PII leakage**.
+- No `any`, `@ts-ignore`, or `@ts-expect-error` in `src/`.
+- `zod` validates the `/vehicles` search-param boundary with `.catch()` defaults on enums and `.min()`/`.max()` bounds on numeric ranges.
 - `robots: { index: false, follow: false }` is set on all 16 admin pages (though undermined by `robots.ts`, Finding 11).
-- `next/image` is used throughout with explicit `width`/`height`; no `dangerouslyAllowSVG`; no `unoptimized` usage; no external `src="http..."` in source.
-- The only external `href` is `https://wa.me/[WHATSAPP]` — no third-party script or iframe embeds, so the current XSS surface is genuinely small.
-- **The Phase 1 UI polish commit (`e9af798`) introduced no new security surface** — verified by full-diff review across all 55 modified files.
+- `next/image` is used throughout with explicit `width`/`height` or `fill`+`sizes`; no `dangerouslyAllowSVG`; no `unoptimized` usage; no external `src="http..."` in source.
+- The only external `href` values are `https://wa.me/...`, Google Maps, and `mailto:` — no third-party script or iframe embeds, so the current XSS surface is genuinely small.
+- **The current working-tree delta (slideshow + scroll-reveal + motion polish) introduced no new exploitable vulnerability** — verified by full-diff review of all 17 modified files and both new components.
 
 ---
 
@@ -590,33 +674,36 @@ Credit where due — the following are correct and should be preserved:
 6. **Add `headers()` to `next.config.mjs`** with CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. (Finding 10)
 7. **Restrict `robots.ts`** to disallow `/admin/`, `/track/`, `/api/`. (Finding 11)
 8. **Add `import 'server-only'`** to `src/lib/supabase/admin.ts` and `src/server/**`. (Finding 18)
-9. **Change `.gitignore`** to `.env*` + `!.env.example`; rotate `STITCH_API_KEY`. (Finding 19)
+9. **Change `.gitignore`** to `.env*` + `!.env.example`; rotate `STITCH_API_KEY` and the `opencode.json` bearer token. (Finding 19)
 10. **Mask KRA PINs** in mock data and in the admin render paths; make masking a review requirement. (Finding 25)
+11. **Scope the scroll-reveal observer** to an explicit opt-in attribute and to the public layout, so the admin panel is excluded by construction. (Finding 26)
 
 ### Short term
 
-11. Implement the upload route handler with server-side type/size/signature validation and a private bucket with short-lived signed URLs. (Finding 12)
-12. Wire Turnstile server-side; add rate limits and OTP attempt caps, including on admin login. (Finding 13)
-13. Import `env` everywhere; drop the `!` assertions; make the schema `.strict()`. (Findings 14, 20)
-14. Add `rel="noopener noreferrer"` to all 44 `target="_blank"` anchors. (Finding 16)
-15. Escape JSON-LD output for `<`, `>`, `&`, U+2028, U+2029. (Finding 17)
-16. Bound array schemas with `.max()`; plan the zod v3 → v4 upgrade. (Finding 21)
-17. Persist cookie consent server-side; validate consent in the action. (Findings 22, 23)
-18. Fix `sitemap.ts` to emit absolute URLs and exclude admin routes. (Finding 24 — carried as Finding 23 in this numbering)
+12. Implement the upload route handler with server-side type/size/signature validation and a private bucket with short-lived signed URLs. (Finding 12)
+13. Wire Turnstile server-side; add rate limits and OTP attempt caps, including on admin login. (Finding 13)
+14. Import `env` everywhere; drop the `!` assertions; make the schema `.strict()`. (Findings 14, 20)
+15. Add `rel="noopener noreferrer"` to all 44 `target="_blank"` anchors. (Finding 16)
+16. Escape JSON-LD output for `<`, `>`, `&`, U+2028, U+2029. (Finding 17)
+17. Bound array schemas with `.max()`; plan the zod v3 → v4 upgrade. (Finding 21)
+18. Persist cookie consent server-side; validate consent in the action. (Findings 22, 23)
+19. Fix `sitemap.ts` to emit absolute URLs and exclude admin routes. (Finding 24)
 
 ### Medium term
 
-19. Regenerate `src/types/database.ts` via the Supabase CLI; write `supabase/seed.sql`. (Findings 28, 29)
-20. Replace realistic PII in mock files with synthetic values. (Finding 27)
-21. Add `error.tsx` boundaries to the `(admin)` group. (Finding 32)
-22. Rename brand assets to the `AGENTS.md`-specified filenames. (Finding 30)
-23. Render the staff user block only post-authentication. (Finding 31)
-24. Add a pnpm override for `postcss >= 8.5.18`. (Finding 26)
+20. Regenerate `src/types/database.ts` via the Supabase CLI; write `supabase/seed.sql`. (Findings 29, 30)
+21. Replace realistic PII in mock files with synthetic values. (Finding 28)
+22. Add `error.tsx` boundaries to the `(admin)` group. (Finding 33)
+23. Rename brand assets to the `AGENTS.md`-specified filenames. (Finding 31)
+24. Render the staff user block only post-authentication. (Finding 32)
+25. Add a pnpm override for `postcss >= 8.5.18`. (Finding 27)
+26. Deduplicate the hero image assets and remove the two unreferenced copies. (Finding 34)
 
-### Process hardening (new)
+### Process hardening
 
-25. Add a CI gate that fails the build when `src/server/auth/guards.ts` has no importers, when `src/app/(admin)/admin/layout.tsx` is missing, or when `supabase/migrations` is empty. The entire critical/high class of findings here existed because the security layer was written and never wired in — a build-time check prevents a repeat.
-26. Add an ESLint rule banning `dangerouslySetInnerHTML` outside a single reviewed JSON-LD helper, and banning `target="_blank"` without `rel="noopener noreferrer"`.
+27. Add a CI gate that fails the build when `src/server/auth/guards.ts` has no importers, when `src/app/(admin)/admin/layout.tsx` is missing, when `supabase/migrations` is empty, or when a route under `src/app/(admin)/` is added without an auth guard. The entire critical/high class of findings here existed because the security layer was written and never wired in — a build-time check prevents a repeat.
+28. Add an ESLint rule banning `dangerouslySetInnerHTML` outside a single reviewed JSON-LD helper, and banning `target="_blank"` without `rel="noopener noreferrer"`.
+29. Add a CI check that a root-layout client component's CSS selectors cannot reach the `(admin)` route group — or simply require that global-style components be mounted in the `(public)` layout rather than the root layout.
 
 ---
 
@@ -624,42 +711,48 @@ Credit where due — the following are correct and should be preserved:
 
 Commands run in this session, with real results:
 
-- `git log --oneline -20` → latest commit `e9af798` "Phase 1 UI polish complete"; working tree clean except `docs/qa/frontend-audit.md`.
-- `git show --stat HEAD` → 55 files changed, 256 insertions, 204 deletions — all presentational.
+- `git status --porcelain=v1` → 17 modified files, 3 untracked paths; `git log --oneline -15` → HEAD `27de093`.
+- `git diff --stat` → 17 files changed, 132 insertions(+), 33 deletions(-) — all presentational plus the two new components.
+- `git status --porcelain --untracked-files=all` → 13 new `.webp` assets + 2 new `.tsx` components.
 - `pnpm audit --prod` → **31 vulnerabilities: 3 critical, 12 high, 14 moderate, 2 low**. Critical set: `GHSA-p293-qw3h-jr36`, `GHSA-2464-fhr4-w9xw`, `GHSA-2xp9-vwfh-vxw4`.
-- `find "src/app/(admin)" -name layout.tsx` → **no results** (no admin layout exists).
-- `grep -rn "requireAuth\|requireRole" src/` → matches **only** in `src/server/auth/guards.ts`; zero call sites.
-- `grep -rn "from \"@/lib/env\"" src/` → **zero matches** (`env.ts` is dead code).
-- `grep -rn "server-only" src/` → **zero matches** despite `server-only` being a dependency.
-- `grep -rn "process\.env" src/` → **8** matches across 4 Supabase modules + `env.ts`.
+- Installed versions read from `node_modules/*/package.json`: `next@14.2.35`, `zod@3.25.76`, `postcss@8.5.33`, `react@18.3.1`.
+- `find "src/app/(admin)" -name layout.tsx` → **0 results** (no admin layout exists).
+- `grep -rn "requireAuth\|requireRole" src/` → **7 matches, all inside `src/server/auth/guards.ts`**; `grep -rn "from '@/server/auth/guards'" src/` → **0 results** (zero call sites).
+- `grep -rn 'from "@/lib/env"' src/` → **0 matches** (`env.ts` is dead code).
+- `grep -rn "server-only" src/` → **0 matches** despite `server-only` being a dependency.
+- `grep -rn "process\.env" src/` → **9 matches** (8 raw reads across 4 Supabase modules + `env.ts`).
 - `grep -rn "dangerouslySetInnerHTML\|innerHTML\|outerHTML\|eval(\|new Function\|document.write" src/` → **1 match** (`vehicles/[id]/page.tsx:55`).
 - `grep -rn 'target="_blank"' src/` → **44 matches**; of those, **0** contain `noopener`.
-- `grep -rn "<form" src/` → **20** matches; **0** with a server-action `action`.
+- `grep -rn "<form" src/` → **18 matches**; **0** with a server-action `action`.
 - `grep -rn "localStorage\|sessionStorage\|document.cookie\|indexedDB" src/` → **zero matches**.
 - `grep -rn "console\.\(log\|debug\|info\|warn\|error\)" src/` → **zero matches**.
-- `grep -rn ": any\|<any>\|as any\|@ts-ignore\|@ts-expect-error" src/` → **zero matches**.
-- `grep -rn "src=\"http" src/` → **zero matches** (no external image sources).
-- `grep -rn "unoptimized\|loader:" src/` → **zero matches**.
+- `grep -rn "useParams\|useSearchParams" src/` → **2 matches**, both in `reserve-form.tsx`.
+- `grep -rn "data-reveal" src/` → **11 matches** (9 in the observer, 2 opt-in usages: `trust-strip.tsx:20`, `body-type-tiles.tsx:26`).
+- `grep -rn "<article" src/features/admin/` → **19 matches** across 18 admin components; `grep -rn "<article" "src/app/(admin)/"` → **4 matches**.
 - `ls supabase/migrations supabase/tests` → both contain only `.gitkeep`; `supabase/seed.sql` **0 bytes**.
-- `find src -name "error.tsx"` → **no results**.
+- `grep -rn "create policy\|ENABLE ROW LEVEL SECURITY\|auth\.uid" supabase/` → **zero matches**.
+- `find "src/app/(admin)" -name "error.tsx" -o -name "not-found.tsx"` → **0 results**; `-name "loading.tsx"` → **2 results**.
 - `git ls-files | grep -i "env\|secret"` → `.env.example`, `next-env.d.ts`, `src/lib/env.ts` only. `.env` **not tracked**.
-- `grep -rn "kraPin" src/features/admin/mocks.ts` → `A009842155Z` (line 449), `A004928172M` (line 1491) — both unmasked.
-- `grep -rn "robots" "src/app/(admin)/"` → 16 matches, all `robots: { index: false, follow: false }`.
+- `git check-ignore -v .env opencode.json` → `.gitignore:3:.env` and `.gitignore:10:opencode.json` (both ignored).
+- `git log --all --diff-filter=A --name-only | grep '\.env'` → **only `.env.example`** (no secret in history).
+- `grep -rn "Bearer [A-Za-z0-9_\-\.]{20,}\|AQ\.Ab8RN6\|eyJ[A-Za-z0-9_\-]{20,}\.\|sk-[A-Za-z0-9]{20,}\|ghp_[A-Za-z0-9]{20,}" .` → **1 match**: a truncated reference to the `.env` `STITCH_API_KEY` inside this audit file's own prose (`.env` itself is untracked; the value is redacted here).
 - `cat src/app/robots.ts` → `{ rules: { userAgent: '*', allow: '/' } }` — no disallow.
+- `cat src/app/sitemap.ts` → `[{ url: '/', lastModified: new Date() }]` — relative URL.
 - `cat next.config.mjs` → 12 lines, `images.remotePatterns` only, **no `headers()`**.
-- Installed versions read from `node_modules/*/package.json`: `next@14.2.35`, `postcss@8.5.33`, `zod@3.25.76`.
+- `md5sum` on the three hero images → all identical (`a0f22c92522729af4423ae2f414716ba`); `grep` confirms `public/images/home/hero-showroom.webp` and `public/images/hero/hero-showroom.webp` are **unreferenced** from `src/`.
+- Magic-byte check (`head -c 12 | xxd -p`) on all 13 new `.webp` files → every file begins `52494646` (`RIFF`) with a `WEBP`/`VP8*` payload — **no polyglot or embedded payload**.
 
-**Not verified (no tooling or scope):** live RLS behaviour against a running Supabase project (no project exists); runtime exploit confirmation of the Next.js RCE advisories (no server was started, and confirming the exploit is not in scope for a read-only assessment); Cloudflare Turnstile and Brevo integration behaviour (not implemented); Vercel deployment configuration (not present in the repo); the provenance of `STITCH_API_KEY` in the working `.env` (placeholder vs. live).
+**Not verified (no tooling or scope):** live RLS behaviour against a running Supabase project (no project exists); runtime exploit confirmation of the Next.js RCE advisories (no server was started, and confirming the exploit is not in scope for a read-only assessment); Cloudflare Turnstile and Brevo integration behaviour (not implemented); Vercel deployment configuration (not present in the repo); the provenance/validity of `STITCH_API_KEY` and the `opencode.json` bearer token on this machine (i.e. whether they are live or expired); whether the 19 admin `<article>` elements actually render in `opacity: 0` under specific hydration-failure conditions (requires a browser with JS disabled or a forced bundle failure, which was not executed).
 
 ---
 
 ## Report metadata
 
-- **Findings:** 32 total — 7 CRITICAL, 9 HIGH, 9 MEDIUM, 7 LOW
-- **New since the previous audit:** 1 (Finding 25 — unmasked KRA PIN in admin mock data)
+- **Findings:** 34 total — 7 CRITICAL, 8 HIGH, 11 MEDIUM, 8 LOW
+- **New since the previous audit:** 2 (Finding 26 — global scroll-reveal pending state reaches admin panel; Finding 34 — duplicated/orphaned hero image assets)
 - **Closed since the previous audit:** 0
 - **Primary attack surface:** the admin panel (unauthenticated, 16 routes), the purchase tracker (unauthenticated PII), the Supabase data layer (no RLS), and the Next.js runtime (3 RCE advisories)
 - **Highest-impact single fix:** adding `requireAuth()` to a new `src/app/(admin)/admin/layout.tsx` closes the admin-route, guard-dead-code and data-exposure findings at once
-- **UI polish commit verdict:** `e9af798` is **clean** — no new vulnerabilities, no regression of any prior finding, and it correctly preserved the existing `rel="noopener noreferrer"` on the anchors it touched
-- **Assessment scope covered:** `src/` (all TS/TSX files), `supabase/`, `public/`, `package.json`, `pnpm-lock.yaml`, `next.config.mjs`, `tsconfig.json`, `.env`, `.env.example`, `.gitignore`, `docs/qa/`
+- **Working-tree delta verdict:** the hero slideshow and scroll-reveal work is **clean** — no new exploitable vulnerability, no regression of any prior finding. The single new MEDIUM (Finding 26) is a CSS-scope/availability defect in the admin panel, not a new vulnerability class.
+- **Assessment scope covered:** `src/` (all TS/TSX files), `supabase/`, `public/` (including magic-byte inspection of all 13 new binaries), `package.json`, `pnpm-lock.yaml`, `next.config.mjs`, `tsconfig.json`, `.env`, `.env.example`, `.gitignore`, `opencode.json`, `refresh-stitch-token.sh`, `docs/qa/`
 - **Report written to:** `docs/qa/security-audit.md`

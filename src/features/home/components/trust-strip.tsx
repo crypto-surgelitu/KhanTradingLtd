@@ -17,7 +17,8 @@ export function TrustStrip() {
           {trustItems.map((item) => (
             <li
               key={item.label}
-              className="flex items-center gap-3 rounded-md border border-stone bg-ivory p-4"
+              data-reveal
+              className="flex items-center gap-3 rounded-md border border-stone bg-ivory p-4 transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-sm motion-safe:hover:-translate-y-0.5"
             >
               <item.icon
                 aria-hidden="true"

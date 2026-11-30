@@ -53,7 +53,7 @@ export function AboutValues() {
           {values.map((value) => (
             <article
               key={value.title}
-              className="flex flex-col gap-4 rounded-md border border-stone bg-white p-6 lg:p-8"
+              className="flex flex-col gap-4 rounded-md border border-stone bg-white p-6 transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-md motion-safe:hover:-translate-y-1 lg:p-8"
             >
               <value.icon
                 aria-hidden="true"

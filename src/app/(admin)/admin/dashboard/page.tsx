@@ -21,13 +21,13 @@ export const metadata: Metadata = {
 export default function AdminDashboardPage() {
   return (
     <AdminShell current="/admin/dashboard">
-      <div className="flex flex-col gap-10 pb-12">
+      <div className="flex flex-col gap-8 pb-12">
         <DashboardToolbar />
         <ReservationAlert />
         <DashboardStats />
         <RecentEnquiries />
         <RecentVehicles />
-        <div className="grid grid-cols-1 gap-10 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
           <TodayViewings />
           <ArrivingSoon />
         </div>

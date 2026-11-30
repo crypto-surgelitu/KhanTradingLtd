@@ -47,7 +47,7 @@ const specItems = (vehicle: VehicleCardData) => [
 // button top-right, photo counter bottom-right, spec row, card footer actions.
 export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
   return (
-    <article className="group flex flex-col overflow-hidden rounded-md border border-stone bg-white transition-all hover:border-ink/12 hover:shadow-md motion-reduce:transition-none">
+    <article className="group flex flex-col overflow-hidden rounded-md border border-stone bg-white transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-md motion-safe:hover:-translate-y-1 motion-reduce:transition-none">
       <div className="relative aspect-card overflow-hidden">
         <Image
           src={vehicle.image}
