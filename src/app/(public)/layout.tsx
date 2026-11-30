@@ -1,5 +1,6 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { ActivityNotification } from "@/components/shared/activity-notification";
 import { CookieBanner } from "@/components/shared/cookie-banner";
 import { ScrollToTop } from "@/components/shared/scroll-to-top";
 import { ToastProvider } from "@/components/shared/toast-provider";
@@ -10,17 +11,19 @@ import { ScrollRevealObserver } from "@/features/shared/components/scroll-reveal
 // shared by every public screen. The dark header variant is the Home hero
 // treatment (Section 5.1); revisit the variant mechanism when more public
 // screens land (see docs/TASKS.md). The layout itself is a Server Component;
-// interactive utilities (ToastProvider, ScrollRevealObserver, ScrollToTop,
-// CookieBanner) are isolated in small client leaves.
+// interactive utilities (ToastProvider, ScrollRevealObserver,
+// ActivityNotification, ScrollToTop, CookieBanner) are isolated in small
+// client leaves.
 export default function PublicLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <ToastProvider>
       <SiteHeader />
-      <main className="motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-design">
+      <main className="overflow-x-hidden motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-design">
         <ScrollRevealObserver />
         {children}
+        <ActivityNotification />
         <ScrollToTop />
       </main>
       <SiteFooter />

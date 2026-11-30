@@ -56,7 +56,7 @@ export function HeroSection() {
           </p>
           <h1
             id="hero-title"
-            className="font-heading text-display text-white lg:text-display-lg"
+            className="font-heading text-display text-white sm:text-h1-lg lg:text-display-lg"
           >
             Find the vehicle that fits your life.
           </h1>

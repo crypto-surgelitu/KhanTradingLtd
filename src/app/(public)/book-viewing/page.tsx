@@ -84,7 +84,7 @@ export default function BookViewingStandalonePage() {
             </span>
             <span aria-hidden="true" className="h-px w-8 bg-champagne" />
           </div>
-          <h1 className="mb-5 max-w-3xl font-heading text-display text-white lg:text-display-lg">
+          <h1 className="mb-5 max-w-3xl font-heading text-h1 text-white lg:text-h1-lg">
             Schedule a Private Viewing
           </h1>
           <p className="mb-12 max-w-2xl font-body text-body-l text-stone lg:text-body-l-lg">
