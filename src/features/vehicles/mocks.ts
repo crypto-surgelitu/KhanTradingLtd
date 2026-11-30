@@ -324,6 +324,7 @@ const multi = z
 // schema in features/vehicles/schemas.ts; param names follow the assumed
 // contract recorded in docs/TASKS.md (NEEDS-BACKEND entry).
 export const vehicleListSearchSchema = z.object({
+  q: z.string().optional(),
   make: z.string().optional(),
   model: z.string().optional(),
   body_type: multi,
@@ -363,10 +364,32 @@ export function parseVehicleListSearch(
 // MOCK: remove when backend ready. Same shape as the future
 // features/vehicles/queries.ts list query.
 export function searchVehicleList(filters: VehicleListFilters): VehicleListResult {
+  // TODO(vehicles-search): move keyword + faceted filtering to the backend
+  // Supabase query (src/features/vehicles/queries.ts) once the schema lands.
+  const searchTerms = filters.q
+    ? filters.q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    : [];
+
   const items = vehicleListEntries
     .filter((v) => {
-      if (filters.make && v.make !== filters.make) return false;
-      if (filters.model && v.modelFamily !== filters.model) return false;
+      if (searchTerms.length > 0) {
+        const haystack = [
+          v.make,
+          v.model,
+          v.modelFamily,
+          v.trim,
+          String(v.year),
+          v.fuelType,
+          v.transmission,
+          v.bodyType,
+          v.colourFamily,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!searchTerms.every((term) => haystack.includes(term))) return false;
+      }
+      if (filters.make && v.make.toLowerCase() !== filters.make.toLowerCase()) return false;
+      if (filters.model && v.modelFamily.toLowerCase() !== filters.model.toLowerCase()) return false;
       if (filters.body_type.length > 0 && !filters.body_type.includes(v.bodyType)) return false;
       if (filters.status.length > 0 && !filters.status.includes(v.status)) return false;
       if (filters.transmission.length > 0 && !filters.transmission.includes(v.transmissionCategory)) return false;
@@ -420,6 +443,7 @@ export function buildVehicleListQuery(
   const set = (key: string, value: string | number | undefined) => {
     if (value !== undefined && value !== "" && value !== 0) next[key] = value;
   };
+  set("q", filters.q);
   set("make", filters.make);
   set("model", filters.model);
   if (filters.body_type.length > 0) next.body_type = filters.body_type;

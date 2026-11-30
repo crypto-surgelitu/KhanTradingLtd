@@ -30,6 +30,14 @@ const optionLabel = (
 export function VehicleActiveFilters({ filters }: VehicleActiveFiltersProps) {
   const chips: FilterChip[] = [];
 
+  if (filters.q) {
+    chips.push({
+      key: `q-${filters.q}`,
+      label: `Search: "${filters.q}"`,
+      removeAriaLabel: `Remove ${filters.q} search filter`,
+      remove: { q: undefined, page: undefined },
+    });
+  }
   if (filters.make) {
     chips.push({
       key: `make-${filters.make}`,
@@ -115,7 +123,7 @@ export function VehicleActiveFilters({ filters }: VehicleActiveFiltersProps) {
           key={chip.key}
           href={`/vehicles${buildVehicleListQuery(filters, chip.remove)}`}
           aria-label={chip.removeAriaLabel}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-champagne/30 bg-champagne-tint/60 px-3 py-1 font-body text-small text-ink transition-colors hover:border-champagne sm:min-h-fit"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-champagne/30 bg-champagne-tint/60 px-3 py-1 font-body text-small text-ink transition-colors hover:border-champagne sm:min-h-fit"
         >
           <span>{chip.label}</span>
           <X aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />

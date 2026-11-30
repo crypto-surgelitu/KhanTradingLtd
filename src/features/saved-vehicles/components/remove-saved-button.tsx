@@ -4,21 +4,45 @@ import { useState } from "react";
 import { Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
 
-// TODO(saved-vehicles): the saved flag is local UI state only. Wire it to the
-// real saved-list mutation (features/vehicles actions) when the backend
-// contract lands (docs/TASKS.md, NEEDS-BACKEND: saved vehicles list).
+// TODO(saved-vehicles): persisted to localStorage via useSavedVehicles when
+// vehicleId is present. Wire it to the real saved-list mutation
+// (features/vehicles actions) when the backend contract lands
+// (docs/TASKS.md, NEEDS-BACKEND: saved vehicles list).
 
 type RemoveSavedButtonProps = {
+  vehicleId?: string;
   vehicleTitle: string;
   defaultSaved?: boolean;
 };
 
 export function RemoveSavedButton({
+  vehicleId,
   vehicleTitle,
   defaultSaved = true,
 }: RemoveSavedButtonProps) {
-  const [saved, setSaved] = useState(defaultSaved);
+  const { savedIds, toggleSaved } = useSavedVehicles();
+  const [hasInteracted, setHasInteracted] = useState(false);
+  const [localSaved, setLocalSaved] = useState(defaultSaved);
+  const hasPersistedEntry = vehicleId ? savedIds.includes(vehicleId) : false;
+  const saved = vehicleId
+    ? hasInteracted
+      ? hasPersistedEntry
+      : hasPersistedEntry || defaultSaved
+    : localSaved;
+
+  const handleToggle = () => {
+    setHasInteracted(true);
+    if (vehicleId) {
+      if (!hasInteracted && defaultSaved && !hasPersistedEntry) {
+        setLocalSaved(false);
+        return;
+      }
+      toggleSaved(vehicleId);
+    }
+    setLocalSaved((current) => !current);
+  };
 
   return (
     <Button
@@ -33,7 +57,7 @@ export function RemoveSavedButton({
       }
       title="Remove from shortlist"
       className="absolute top-3 right-3 shadow-sm"
-      onClick={() => setSaved((current) => !current)}
+      onClick={handleToggle}
     >
       <Heart
         aria-hidden="true"

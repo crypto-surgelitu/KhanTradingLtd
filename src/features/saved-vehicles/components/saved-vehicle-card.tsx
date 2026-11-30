@@ -39,7 +39,7 @@ export function SavedVehicleCard({ vehicle }: SavedVehicleCardProps) {
           status={vehicle.isNewArrival ? "new_arrival" : vehicle.status}
           className="absolute top-3 left-3 z-10 shadow-sm"
         />
-        <RemoveSavedButton vehicleTitle={vehicle.title} />
+        <RemoveSavedButton vehicleId={vehicle.slug} vehicleTitle={vehicle.title} />
         <CompareToggle vehicleTitle={vehicle.title} defaultChecked={vehicle.isCompareSelected} />
         <span className="absolute right-3 bottom-3 z-10 rounded-sm bg-ink/80 px-2.5 py-0.5 font-body text-caption text-white">
           Stock #{vehicle.stockNumber}

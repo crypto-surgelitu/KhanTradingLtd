@@ -101,7 +101,7 @@ export function VehiclePurchaseCard({ vehicleId }: VehiclePurchaseCardProps) {
         </a>
       </div>
 
-      <VehicleQuickActions />
+      <VehicleQuickActions vehicleId={vehicleId} />
 
       <ul className="flex flex-col gap-2 rounded-sm bg-ivory p-3.5">
         {vehicle.trustPoints.map((point) => (

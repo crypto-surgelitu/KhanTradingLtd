@@ -3,10 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Heart, MessageCircle, Search } from "lucide-react";
+import { Heart, MessageCircle } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
+import { HeaderSearchModal } from "@/components/layout/header-search-modal";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -28,6 +30,7 @@ type SiteHeaderProps = {
 export function SiteHeader({ variant = "dark" }: SiteHeaderProps = {}) {
   const pathname = usePathname();
   const dark = variant === "dark";
+  const { savedCount } = useSavedVehicles();
 
   return (
     <header
@@ -80,23 +83,12 @@ export function SiteHeader({ variant = "dark" }: SiteHeaderProps = {}) {
           })}
         </nav>
 
-        {/* Actions: search + saved on desktop, saved + menu on mobile (5.1). */}
+        {/* Actions: search + saved + menu (5.1). */}
         <div className="ml-auto flex flex-none items-center gap-3 lg:ml-0">
-          <Link
-            href="/vehicles"
-            aria-label="Search vehicles"
-            className={
-              buttonVariants({
-                variant: dark ? "iconDark" : "iconLight",
-                size: "icon",
-              }) + " hidden lg:inline-flex"
-            }
-          >
-            <Search aria-hidden="true" className="size-5" strokeWidth={1.5} />
-          </Link>
+          <HeaderSearchModal dark={dark} />
           <Link
             href="/saved-vehicles"
-            aria-label="Saved vehicles, 0 saved"
+            aria-label={`Saved vehicles, ${savedCount} saved`}
             className={
               buttonVariants({
                 variant: dark ? "iconDark" : "iconLight",
@@ -104,9 +96,13 @@ export function SiteHeader({ variant = "dark" }: SiteHeaderProps = {}) {
               }) + " relative"
             }
           >
-            <Heart aria-hidden="true" className="size-5" strokeWidth={1.5} />
+            <Heart
+              aria-hidden="true"
+              className={`size-5 ${savedCount > 0 ? "fill-champagne text-champagne" : ""}`}
+              strokeWidth={1.5}
+            />
             <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-champagne px-1 font-body text-caption text-ink">
-              0
+              {savedCount}
             </span>
           </Link>
           {/* Between 1024px and 1180px the WhatsApp action is icon-only (5.1). */}

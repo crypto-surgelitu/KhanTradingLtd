@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Car, Fuel, Gauge, Heart, MessageCircle, Settings2, Wrench } from "lucide-react";
+import { Car, Fuel, Gauge, MessageCircle, Settings2, Wrench } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { FavouriteToggleButton } from "@/components/shared/favourite-toggle-button";
 import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badge";
 
 // Data shape for the card. The backend contract (features/vehicles/types.ts)
@@ -61,14 +62,11 @@ export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
           status={vehicle.status}
           className="absolute top-3 left-3 z-10 shadow-sm"
         />
-        <Button
-          variant="iconLight"
-          size="icon"
-          aria-label={`Save ${vehicle.make} ${vehicle.model}`}
-          className="absolute top-3 right-3 z-10 shadow-sm"
-        >
-          <Heart aria-hidden="true" className="size-5" strokeWidth={1.5} />
-        </Button>
+        <FavouriteToggleButton
+          vehicleId={vehicle.slug}
+          vehicleLabel={`${vehicle.make} ${vehicle.model}`}
+          className="absolute top-3 right-3 z-10"
+        />
         <span className="absolute right-3 bottom-3 z-10 rounded-full bg-ink/80 px-2.5 py-0.5 font-body text-caption text-white">
           1/{vehicle.photoCount}
         </span>

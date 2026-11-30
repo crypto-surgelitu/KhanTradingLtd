@@ -3,12 +3,19 @@
 import { useState } from "react";
 import { Check, Heart, Scale, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
 
-// Sidebar utility bar (save, compare, share). Save and compare are toggles;
-// share copies the page link and confirms in text (never colour alone).
+// Sidebar utility bar (save, compare, share). Save persists per vehicle id to
+// localStorage via useSavedVehicles (TODO(saved-vehicles): replace with backend
+// server action persistence when features/vehicles actions land).
 
-export function VehicleQuickActions() {
-  const [saved, setSaved] = useState(false);
+type VehicleQuickActionsProps = {
+  vehicleId: string;
+};
+
+export function VehicleQuickActions({ vehicleId }: VehicleQuickActionsProps) {
+  const { isSaved, toggleSaved } = useSavedVehicles();
+  const saved = isSaved(vehicleId);
   const [compared, setCompared] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -22,14 +29,15 @@ export function VehicleQuickActions() {
   }
 
   const itemClass =
-    "flex min-h-11 items-center gap-1.5 p-2 font-body text-small text-slate transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+    "flex min-h-11 items-center gap-2 p-2 font-body text-small text-slate transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
   return (
     <div className="flex items-center justify-around border-t border-stone pt-2">
       <button
         type="button"
         aria-pressed={saved}
-        onClick={() => setSaved((value) => !value)}
+        aria-label={saved ? "Remove vehicle from saved vehicles" : "Save vehicle"}
+        onClick={() => toggleSaved(vehicleId)}
         className={cn(itemClass, saved && "text-ink")}
       >
         <Heart
@@ -37,7 +45,7 @@ export function VehicleQuickActions() {
           className={cn("size-5", saved && "fill-current text-champagne")}
           strokeWidth={1.5}
         />
-        Save
+        {saved ? "Saved" : "Save"}
       </button>
       <span aria-hidden="true" className="text-stone">
         |
