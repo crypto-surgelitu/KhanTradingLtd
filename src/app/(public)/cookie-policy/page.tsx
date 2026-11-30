@@ -20,17 +20,17 @@ export default function CookiePolicyPage() {
       <section aria-labelledby="cookie-policy-heading" className="pt-12 pb-12 sm:pb-14 lg:pb-18">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav aria-label="Breadcrumb" className="mb-8 flex flex-wrap items-center gap-2 font-body text-caption text-slate">
-            <Link href="/" className="flex items-center gap-1.5 transition-colors hover:text-ink">
-              <Home aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            <Link href="/" className="flex items-center gap-2 transition-colors hover:text-ink">
+              <Home aria-hidden="true" className="size-5" strokeWidth={1.5} />
               <span>Home</span>
             </Link>
             <span aria-hidden="true" className="text-mist">/</span>
             <span className="font-semibold text-ink">Cookie Policy</span>
           </nav>
 
-          <div className="max-w-4xl">
+          <div className="max-w-3xl">
             <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-champagne-tint px-3 py-1">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-champagne-dark" />
+              <span aria-hidden="true" className="size-2 rounded-full bg-champagne-dark" />
               <span className="font-body text-eyebrow uppercase text-champagne-dark">
                 Legal &amp; Compliance
               </span>
@@ -49,19 +49,19 @@ export default function CookiePolicyPage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <p className="flex items-center gap-2 rounded-sm bg-white px-3.5 py-1.5 shadow-sm">
+              <p className="flex items-center gap-2 rounded-sm bg-white px-3 py-1 shadow-sm">
                 <RefreshCw aria-hidden="true" className="size-5 text-slate" strokeWidth={1.5} />
                 <span className="font-body text-caption text-slate">
                   Last updated: <strong className="font-semibold text-ink">[DATE]</strong>
                 </span>
               </p>
-              <p className="flex items-center gap-2 rounded-sm bg-white px-3.5 py-1.5 shadow-sm">
+              <p className="flex items-center gap-2 rounded-sm bg-white px-3 py-1 shadow-sm">
                 <ShieldCheck aria-hidden="true" className="size-5 text-success" strokeWidth={1.5} />
                 <span className="font-body text-caption font-medium text-ink">
                   ODPC Compliant (Kenya)
                 </span>
               </p>
-              <p className="flex items-center gap-2 rounded-sm bg-white px-3.5 py-1.5 shadow-sm">
+              <p className="flex items-center gap-2 rounded-sm bg-white px-3 py-1 shadow-sm">
                 <Shield aria-hidden="true" className="size-5 text-champagne-dark" strokeWidth={1.5} />
                 <span className="font-body text-caption text-slate">
                   Consent Lifecycle: <strong className="font-semibold text-ink">12 Months</strong>

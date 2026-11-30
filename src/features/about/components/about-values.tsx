@@ -53,15 +53,17 @@ export function AboutValues() {
           {values.map((value) => (
             <article
               key={value.title}
-              className="flex flex-col gap-4 rounded-md border border-stone bg-white p-6 transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-md motion-safe:hover:-translate-y-1 lg:p-8"
+              className="flex flex-col gap-4 rounded-md border border-stone bg-white/95 p-6 shadow-md backdrop-blur transition-all duration-300 ease-design hover:border-champagne/40 lg:p-8"
             >
-              <value.icon
-                aria-hidden="true"
-                className="size-6 text-champagne"
-                strokeWidth={1.5}
-              />
+              <div className="flex size-12 items-center justify-center rounded-sm bg-champagne-tint/60">
+                <value.icon
+                  aria-hidden="true"
+                  className="size-6 text-champagne"
+                  strokeWidth={1.5}
+                />
+              </div>
               <h3 className="font-heading text-h3 lg:text-h3-lg">{value.title}</h3>
-              <p className="font-body text-body text-slate">{value.description}</p>
+              <p className="font-body text-body leading-relaxed text-slate">{value.description}</p>
               <p className="mt-auto pt-2 font-body text-eyebrow uppercase text-champagne-dark">
                 {value.standard}
               </p>

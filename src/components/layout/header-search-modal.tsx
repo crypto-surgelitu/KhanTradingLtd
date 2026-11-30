@@ -222,11 +222,14 @@ export function HeaderSearchModal({ dark = false }: HeaderSearchModalProps) {
               </div>
 
               {filteredVehicles.length === 0 ? (
-                <div className="rounded-md border border-stone bg-ivory p-6 text-center">
-                  <p className="font-body text-body text-slate">
+                <div className="flex flex-col items-center rounded-md border border-stone bg-ivory p-8 text-center shadow-sm">
+                  <div className="mb-4 flex size-12 items-center justify-center rounded-full border border-champagne/30 bg-champagne-tint/60 text-champagne-dark">
+                    <Search aria-hidden="true" className="size-6 text-champagne-dark" strokeWidth={1.5} />
+                  </div>
+                  <p className="font-heading text-h3 text-ink">
                     No vehicles matched your search criteria.
                   </p>
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                     <button
                       type="button"
                       onClick={() => setQuery("")}

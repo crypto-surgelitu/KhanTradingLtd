@@ -11,21 +11,23 @@ const trustItems = [
 // number-free claims.
 export function TrustStrip() {
   return (
-    <section aria-label="Why buy from KHANS TRADING Ltd" className="border-b border-stone bg-white py-10 sm:py-12">
+    <section aria-label="Why buy from KHANS TRADING Ltd" className="border-b border-stone bg-white py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {trustItems.map((item) => (
             <li
               key={item.label}
               data-reveal
-              className="flex items-center gap-3 rounded-md border border-stone bg-ivory p-4 transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-sm motion-safe:hover:-translate-y-0.5"
+              className="flex items-center gap-4 rounded-md border border-stone bg-ivory/90 p-4 shadow-sm backdrop-blur transition-all duration-300 ease-design hover:border-champagne/40 hover:shadow-md"
             >
-              <item.icon
-                aria-hidden="true"
-                className="size-6 shrink-0 text-champagne-dark"
-                strokeWidth={1.5}
-              />
-              <span className="font-body text-body">{item.label}</span>
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-sm bg-champagne-tint/60">
+                <item.icon
+                  aria-hidden="true"
+                  className="size-6 shrink-0 text-champagne"
+                  strokeWidth={1.5}
+                />
+              </div>
+              <span className="font-body text-body font-medium text-ink">{item.label}</span>
             </li>
           ))}
         </ul>

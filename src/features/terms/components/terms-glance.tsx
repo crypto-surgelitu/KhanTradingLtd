@@ -34,7 +34,7 @@ export function TermsGlance() {
       className="rounded-md border border-stone border-l-4 border-l-champagne bg-white p-6 shadow-sm sm:p-8"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <ShieldCheck
             aria-hidden="true"
             className="size-6 text-champagne"
@@ -59,10 +59,10 @@ export function TermsGlance() {
       <ul className="space-y-3 font-body text-small text-slate">
         {glanceItems.map((item) => (
           <li key={item.title} className="flex items-start gap-3">
-            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-champagne-tint">
+            <span className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-champagne-tint">
               <item.icon
                 aria-hidden="true"
-                className="size-3.5 text-champagne-dark"
+                className="size-5 text-champagne-dark"
                 strokeWidth={1.5}
               />
             </span>

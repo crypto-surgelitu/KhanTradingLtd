@@ -35,7 +35,7 @@ type PolicySectionProps = {
 
 function PolicySection({ id, number, title, children }: PolicySectionProps) {
   return (
-    <article id={id} className="scroll-mt-28 space-y-4">
+    <article id={id} className="scroll-mt-28 max-w-3xl space-y-4">
       <p className="flex items-center gap-3">
         <span className="font-body text-eyebrow uppercase text-champagne-dark">
           Section {number}
@@ -161,11 +161,11 @@ const auditRows = [
 
 export function CookiePolicySections() {
   return (
-    <div className="flex flex-col gap-16 lg:col-span-8">
+    <div className="flex max-w-3xl flex-col gap-16 lg:col-span-8">
       <section aria-labelledby="glance-heading" className="relative overflow-hidden rounded-md bg-ivory p-6 shadow-sm sm:p-8">
-        <span aria-hidden="true" className="absolute top-0 left-0 h-full w-1.5 bg-champagne-dark" />
+        <span aria-hidden="true" className="absolute top-0 left-0 h-full w-1 bg-champagne-dark" />
         <div className="mb-6 flex items-center gap-3">
-          <ClipboardCheck aria-hidden="true" className="size-7 text-champagne-dark" strokeWidth={1.5} />
+          <ClipboardCheck aria-hidden="true" className="size-6 text-champagne-dark" strokeWidth={1.5} />
           <div>
             <span className="block font-body text-eyebrow uppercase text-mist">
               Executive Summary
@@ -178,7 +178,7 @@ export function CookiePolicySections() {
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {glanceItems.map((item) => (
             <div key={item.title} className="flex items-start gap-3 rounded-md bg-white p-4 shadow-sm">
-              <item.icon aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${item.iconClassName}`} strokeWidth={1.5} />
+              <item.icon aria-hidden="true" className={`mt-1 size-5 shrink-0 ${item.iconClassName}`} strokeWidth={1.5} />
               <div>
                 <h3 className="mb-1 font-body text-body font-semibold text-ink">{item.title}</h3>
                 <p className="font-body text-small text-slate">{item.body}</p>
@@ -222,7 +222,7 @@ export function CookiePolicySections() {
         </p>
         <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
           {usageItems.map((item) => (
-            <div key={item.title} className="space-y-2 rounded-md bg-ivory p-5">
+            <div key={item.title} className="space-y-2 rounded-md bg-ivory p-6">
               <h3 className="flex items-center gap-2 font-body text-body font-semibold text-ink">
                 <item.icon aria-hidden="true" className="size-5 shrink-0 text-champagne-dark" strokeWidth={1.5} />
                 <span>{item.title}</span>
@@ -280,7 +280,7 @@ export function CookiePolicySections() {
         <div className="flex flex-col gap-3 pt-2">
           {thirdPartyItems.map((item) => (
             <div key={item.title} className="flex items-start gap-4 rounded-md bg-white p-4 shadow-sm">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-stone/30 text-ink">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-sm bg-stone/30 text-ink">
                 <item.icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
               </span>
               <div>
@@ -322,7 +322,7 @@ export function CookiePolicySections() {
         </p>
         <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
           {browserItems.map((item) => (
-            <div key={item.title} className="space-y-2 rounded-md bg-white p-5 shadow-sm">
+            <div key={item.title} className="space-y-2 rounded-md bg-white p-6 shadow-sm">
               <h3 className="flex items-center gap-2 font-body text-body font-semibold text-ink">
                 <item.icon aria-hidden="true" className="size-5 shrink-0 text-champagne-dark" strokeWidth={1.5} />
                 <span>{item.title}</span>

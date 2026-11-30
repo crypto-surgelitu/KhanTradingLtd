@@ -151,10 +151,10 @@ export function TermsSections() {
           retail market entails dynamic stock turnover and continuous physical
           intake.
         </p>
-        <h3 className="flex items-center gap-1.5 font-body text-body font-semibold text-ink">
+        <h3 className="flex items-center gap-2 font-body text-body font-semibold text-ink">
           <Info
             aria-hidden="true"
-            className="size-4 shrink-0 text-warning"
+            className="size-5 shrink-0 text-warning"
             strokeWidth={1.5}
           />
           Listing &amp; Availability Conditions:
@@ -333,7 +333,7 @@ export function TermsSections() {
           climate-managed showroom bays. Dynamic road assessments are
           facilitated under structured safety guidelines to protect all parties:
         </p>
-        <ul className="list-disc space-y-2.5 pl-5 font-body text-small text-slate">
+        <ul className="list-disc space-y-2 pl-5 font-body text-small text-slate">
           {section05Bullets.map((item) => (
             <li key={item.lead}>
               <strong className="font-semibold text-ink">{item.lead}</strong>{" "}
@@ -358,7 +358,7 @@ export function TermsSections() {
             <h3 className="font-heading text-body font-medium text-ink">
               Pre-Delivery Quality Assurance
             </h3>
-            <span className="rounded-sm bg-success/10 px-2 py-0.5 font-body text-caption font-medium text-success">
+            <span className="rounded-sm bg-success/10 px-2 py-1 font-body text-caption font-medium text-success">
               160-Point Certified
             </span>
           </div>
@@ -372,7 +372,7 @@ export function TermsSections() {
             <li className="flex items-center gap-1">
               <Check
                 aria-hidden="true"
-                className="size-4 shrink-0 text-champagne"
+                className="size-5 shrink-0 text-champagne"
                 strokeWidth={1.5}
               />
               JEVIC / QISJ Verified
@@ -380,7 +380,7 @@ export function TermsSections() {
             <li className="flex items-center gap-1">
               <Check
                 aria-hidden="true"
-                className="size-4 shrink-0 text-champagne"
+                className="size-5 shrink-0 text-champagne"
                 strokeWidth={1.5}
               />
               KRA Import Tax Cleared
@@ -388,7 +388,7 @@ export function TermsSections() {
             <li className="flex items-center gap-1">
               <Check
                 aria-hidden="true"
-                className="size-4 shrink-0 text-champagne"
+                className="size-5 shrink-0 text-champagne"
                 strokeWidth={1.5}
               />
               KEBS Standard KS 1515 Compliant

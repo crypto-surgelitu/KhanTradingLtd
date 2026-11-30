@@ -25,14 +25,14 @@ export default function TermsOfServicePage() {
           >
             <Link
               href="/"
-              className="flex items-center gap-1.5 transition-colors hover:text-ink"
+              className="flex items-center gap-2 transition-colors hover:text-ink"
             >
-              <Home aria-hidden="true" className="size-4" strokeWidth={1.5} />
+              <Home aria-hidden="true" className="size-5" strokeWidth={1.5} />
               <span>Home</span>
             </Link>
             <ChevronRight
               aria-hidden="true"
-              className="size-4 text-mist"
+              className="size-5 text-mist"
               strokeWidth={1.5}
             />
             <span className="font-semibold text-ink">Terms of Service</span>
@@ -49,7 +49,7 @@ export default function TermsOfServicePage() {
               >
                 Terms of Service
               </h1>
-              <p className="max-w-2xl font-body text-body-l leading-relaxed text-slate lg:text-body-l-lg">
+              <p className="max-w-3xl font-body text-body-l leading-relaxed text-slate lg:text-body-l-lg">
                 These terms define the formal standards, rights, and regulatory
                 frameworks governing vehicle browsing, digital reservations,
                 independent inspections, and final commercial conveyance
@@ -58,20 +58,20 @@ export default function TermsOfServicePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <p className="flex items-center gap-2 rounded-full bg-white px-3 py-1.5 font-body text-caption text-ink shadow-sm">
+              <p className="flex items-center gap-2 rounded-full bg-white px-3 py-1 font-body text-caption text-ink shadow-sm">
                 <Clock
                   aria-hidden="true"
-                  className="size-4 text-champagne"
+                  className="size-5 text-champagne"
                   strokeWidth={1.5}
                 />
                 <span>
                   Last updated: <strong className="font-semibold">[DATE]</strong>
                 </span>
               </p>
-              <p className="flex items-center gap-2 rounded-full bg-champagne-tint px-3 py-1.5 font-body text-caption text-ink">
+              <p className="flex items-center gap-2 rounded-full bg-champagne-tint px-3 py-1 font-body text-caption text-ink">
                 <Scale
                   aria-hidden="true"
-                  className="size-4 text-champagne-dark"
+                  className="size-5 text-champagne-dark"
                   strokeWidth={1.5}
                 />
                 <span>Governed by Laws of Kenya</span>
