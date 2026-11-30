@@ -9,8 +9,9 @@ import { ScrollRevealObserver } from "@/features/shared/components/scroll-reveal
 // DESIGN.md Section 5: the public header and footer are built once here and
 // shared by every public screen. The dark header variant is the Home hero
 // treatment (Section 5.1); revisit the variant mechanism when more public
-// screens land (see docs/TASKS.md). ToastProvider is the only client boundary
-// here; header, main and footer stay Server Components.
+// screens land (see docs/TASKS.md). The layout itself is a Server Component;
+// interactive utilities (ToastProvider, ScrollRevealObserver, ScrollToTop,
+// CookieBanner) are isolated in small client leaves.
 export default function PublicLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {

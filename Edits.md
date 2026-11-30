@@ -407,7 +407,14 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Backend Agent Edits
 
-### Session: 2026-12-01
+### Session: 2026-12-01 01:58
+- **Task:** Switch the UI/UX Polisher back to the premium model and remove its strict model enforcement (owner task, backend/DevOps only): `ui-ux-polisher` model → `opencode-go/gemini-4-argon`, and replace the prompt's hard `# MODEL ENFORCEMENT PROTOCOL (CRITICAL)` block with a flexible `# MODEL PREFERENCE (FLEXIBLE)` block.
+- **Changes:** `opencode.json`: `ui-ux-polisher.model` `opencode/deepseek-v4.1-flash-free` → `opencode-go/gemini-4-argon` (exact registry ID). `.opencode/prompts/ui-ux-polisher.md`: lines 1–6 replaced with the owner's exact flexible block (preferred model `opencode-go/gemini-4-argon`, explicit instruction to proceed on any current model and never emit a wrong-model error). JSON validation passed (`valid`, run twice). No other agents, prompts, or files touched; no `src/` changes.
+- **Reason:** Owner task — the free tier exhausted its message limit; switching back to premium while making the prompt tolerant of any fallback model so the polisher no longer self-terminates on a model mismatch.
+- **Status:** Completed
+- **Next Session:** None specific. Remaining open owner items unchanged (Next.js patch approval, rel="noopener"/security-headers handoff, backend phase gates).
+
+### Session: 2026-12-01 01:30
 - **Task:** Downgrade the UI/UX Polisher to the free tier (owner task, backend/DevOps only): `ui-ux-polisher` model `opencode-go/gemini-4-argon` → free tier, in both `opencode.json` and the polisher's Model Enforcement Protocol.
 - **Changes:** `opencode.json`: `ui-ux-polisher.model` `opencode-go/gemini-4-argon` → `opencode/deepseek-v4.1-flash-free`. `.opencode/prompts/ui-ux-polisher.md`: MODEL ENFORCEMENT PROTOCOL updated to pin the new model (bound model line, failure message, and switch instruction). JSON validation passed (`valid`, run twice). No other agents, prompts, or files touched; no `src/` changes.
 - **Reason:** Owner task — save premium tokens on polisher runs. Flagged deviation (same as the 2026-11-30 14:43 auditor downgrade): the task text gave the bare name `deepseek-v4.1-flash-free`; the registry (`opencode models`, re-verified this session) lists it only as `opencode/deepseek-v4.1-flash-free`, so the config and enforcement prompt use the full resolvable ID, consistent with every other model in this config and with the enforcement identity check the spawned session will actually report.
