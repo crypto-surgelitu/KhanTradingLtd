@@ -3685,3 +3685,189 @@ Recorded for completeness. Neither is raised as a new finding; both are either p
 ---
 
 **Net position after this verification round.** The five Phase 2 auth fixes are **confirmed effective**. The previously-open CRITICAL **Finding 4** (all `/admin/*` routes unauthenticated) and HIGH **Finding 8** (guards are dead code) are now closed by the per-page guards, and the middleware has become a genuine second layer rather than a session refresher. **The single item that still demands immediate owner action is the live audit-created admin credential** (`admin@khanstrading.co.ke`) — it must be deleted or rotated before the application is exposed to the internet. The **HIGH** rate-limiting/Turnstile gap on the staff login endpoint remains open and is the highest-value remaining backend item.
+
+---
+
+---
+
+# Security Risk Assessment — Phase 3 Vehicles Data-Layer Swap (mock → Prisma/Postgres)
+
+**Scope:** `src/lib/vehicles.ts` (NEW, 442 lines), `src/app/(public)/vehicles/page.tsx` (modified), `src/app/(public)/vehicles/[id]/page.tsx` (modified). Plus a targeted regression sweep of `prisma/schema.prisma`, `src/lib/prisma.ts`, `next.config.mjs`, and the client leaves that consume the new mappers.
+**Assessor:** Security Risk Assessor (read-only)
+**Date:** 2026-12-01
+**Model:** `opencode-go/minimax-m3` (identity verified before assessment)
+**Repo state:** HEAD `d4ee27b` ("Phase 2: Auth foundation, middleware, admin login"); working tree: `src/lib/vehicles.ts` untracked, `vehicles/page.tsx` + `vehicles/[id]/page.tsx` modified, `Edits.md` modified (not in scope)
+**Prior audit:** all prior sections above — **retained, not superseded**
+**Assessment mode:** CRITICAL-only (SQL injection, authentication bypass, PII leaks). HIGH/MEDIUM/LOW findings deliberately excluded per instruction. **No verification round performed** (per instruction).
+
+---
+
+## Verdict
+
+**PASS — no CRITICAL findings.**
+
+The Phase 3 vehicles data-layer swap introduces **no SQL injection, no authentication bypass, and no PII leak**. All three CRITICAL classes were tested directly against the new code path and all three are closed:
+
+| CRITICAL class | Verdict | Primary evidence |
+|---|---|---|
+| **SQL injection** | ✅ **No finding** | Prisma query-builder API only. A repo-wide grep for raw-query sinks returns exactly one `prisma.$` hit: `prisma.$transaction([...])` (array form, `findMany` + `count` — fully parameterised). Zero string concatenation into any query. |
+| **Authentication bypass** | ✅ **No finding** | The delta touches **only** public catalogue routes. No admin route, server action, route handler, guard, middleware or session logic was modified. `getVehicleBySlug` resolves via `prisma.vehicle.findUnique({ where: { slug } })` against a `@unique` column — no enumeration, no sequence, no bypassable predicate. |
+| **PII leak** | ✅ **No finding** | Both mappers construct a **fresh, whitelisted object literal**. `Vehicle.vin` (the schema's sensitive unique identifier), `Vehicle.description`, `Vehicle.createdAt`/`updatedAt` and `Vehicle.featured` are **not copied** into any mapper output and therefore cannot reach the RSC payload or the browser bundle. |
+
+---
+
+## CRITICAL-class analysis
+
+### 1 — SQL injection — no finding
+
+**Files:** `src/lib/vehicles.ts:216-343` (`getVehicles`), `:410-417` (`getVehicleBySlug`), `:419-442` (`getAllMakes`, `getAllBodyTypes`)
+
+Every query is expressed through Prisma's typed query builder. All user-influenced values reach the database as **bound parameters**, never as SQL text:
+
+| User input | Prisma operator | Parameterised |
+|---|---|---|
+| `filters.q` → `searchTerms[]` | `{ make: { contains: term, mode: 'insensitive' } }` (`:228-230`) | ✅ bound |
+| `filters.make` | `{ equals: filters.make, mode: 'insensitive' }` (`:236`) | ✅ bound |
+| `filters.model` | `{ contains: filters.model, mode: 'insensitive' }` (`:238`) | ✅ bound |
+| `filters.body_type[]` | `{ bodyType: { in: enums } }` (`:245`) — values mapped through a fixed `BODY_TYPE_ENUM` allowlist (`:163-170`); unknown keys are dropped by `.filter(Boolean)` (`:244`) | ✅ allowlisted + bound |
+| `filters.status[]` | `{ status: { in: statuses } }` (`:257`) — values mapped by an explicit `if` chain (`:250-255`); unknown keys return `null` and are filtered out (`:256`) | ✅ allowlisted + bound |
+| `filters.transmission[]` | `{ transmission: { in: enums } }` (`:267`) — hardcoded enum literals only (`:261-266`) | ✅ enum-literal + bound |
+| `filters.fuel[]` | `{ fuelType: { in: enums } }` (`:279`) — mapped through a fixed `Record` (`:270-275`) | ✅ enum-literal + bound |
+| `filters.min_price` / `max_price` | `{ price: { gte, lte } }` (`:285-288`) — `z.coerce.number().int().min(0)` (`:25-26`) | ✅ numeric + bound |
+| `filters.year_from` / `year_to` | `{ year: { gte, lte } }` (`:291-294`) — `z.coerce.number().int().min(1990).max(2100)` (`:27-28`) | ✅ numeric + bound |
+| `filters.page` | `skip` / `take` as integers (`:316`, `:322`) — `z.coerce.number().int().min(1).catch(1)` (`:33`) | ✅ integer |
+| `filters.sort` | `orderBy` selected from a `switch` over a fixed `z.enum` with `.catch('newest')` (`:29-31`, `:298-314`) — **the user string never reaches `orderBy`** | ✅ enum-dispatch |
+| `params.id` (detail route) | `findUnique({ where: { slug } })` (`:412`) — preceded by `z.string().regex(/^[a-z0-9-]{1,120}$/)` at the page boundary (`vehicles/[id]/page.tsx:28, 71-72`) | ✅ allowlisted + bound |
+
+**No raw-SQL sink exists anywhere in the delta.** A repo-wide grep for `$queryRaw`, `$executeRaw`, `rawQuery` and `prisma.$` returns exactly **one** match — `src/lib/vehicles.ts:317`, `prisma.$transaction([...])` — which is Prisma's **array/transaction** form, not a raw-query form. It batches two fully-parameterised statements (`findMany` at `:318` and `count` at `:324`) into one transaction.
+
+**Note on the `contains` operator.** `filters.q` is split on whitespace and each term is passed to Prisma's `contains` filter. Prisma generates a `LIKE` comparison with the term bound as a parameter — the term is never interpolated into the SQL string, so wildcard metacharacters (`%`, `_`) in the search term are data, not syntax. There is **no** `$queryRaw` escape hatch anywhere in the file through which a raw pattern could be smuggled.
+
+**Verdict: no CRITICAL.**
+
+---
+
+### 2 — Authentication bypass — no finding
+
+**Files:** `src/app/(public)/vehicles/page.tsx`, `src/app/(public)/vehicles/[id]/page.tsx`, `src/lib/vehicles.ts`
+
+**No authentication surface was added, removed, or modified by this delta.** Verified:
+
+| Check | Result |
+|---|---|
+| Server actions added | **0** — the delta adds no mutation path; no `"use server"` directive in `src/lib/vehicles.ts` |
+| Route handlers (`src/app/api/**`) added | **0** |
+| Middleware modified | **0** — `src/middleware.ts` is not in the delta |
+| `requireAuth()` / `requireRole()` call sites changed | **0** — the guards are untouched by this delta |
+| Admin routes touched | **0** — both modified files are under `src/app/(public)/vehicles/` |
+| Session/cookie handling | **0** — no cookie, header, or token read in any of the three files |
+
+**The routes are intentionally public.** `/vehicles` and `/vehicles/[id]` are the public catalogue screens (`DESIGN.md` Screen 2 and Screen 3); `AGENTS.md` §8 requires anonymous access to read published vehicles only, and `Vehicle` has **no** `published`/`draft`/`archived` column (verified: a grep for those terms across `prisma/` returns **0 matches**). The four `VehicleStatus` values (`AVAILABLE`, `RESERVED`, `SOLD`, `PENDING`) are all **public-facing inventory states** that `DESIGN.md` §7 explicitly renders on the public site (`in_stock` / `reserved` / `sold` / `incoming`). There is therefore **no unpublished-record exposure** — nothing in the schema distinguishes a private vehicle from a public one, so nothing private can be selected by the query.
+
+**No IDOR.** `getVehicleBySlug` (`src/lib/vehicles.ts:410-417`) resolves by `findUnique({ where: { slug } })`. `Vehicle.slug` is `@unique` (`prisma/schema.prisma:36`), so:
+
+- the predicate is a **unique-index equality lookup** — not a sequential scan, not an enumerable sequence;
+- there is **no** user-supplied SQL fragment, no `OR` branch, no secondary predicate, and no way to make the lookup return a record the caller did not name;
+- the caller (the page) performs **no** role check because **no** vehicle row is user-scoped — every `Vehicle` row is public inventory, so there is no ownership concept to bypass. The IDOR risk that `AGENTS.md` §8 addresses applies to `Booking` / `Enquiry` / `SellSubmission` (which carry `customerEmail` / `customerPhone`), **not** to `Vehicle`. Neither of those PII models is reachable from this delta.
+
+**`notFound()` on no-match is correct.** `vehicles/[id]/page.tsx:74-75` calls `getVehicleBySlug(parsedId.data)` and then `notFound()` when the result is `null`. There is no fallback render, no default vehicle, and no "closest match" behaviour — an unresolvable slug produces a 404, not a fabricated record.
+
+**The `try/catch` degradation is a correctness/availability property, not an auth bypass.** All four query functions catch errors and return an **empty** result (`emptyResult` at `:205-214`, `null` at `:415`, `[]` at `:428`/`:440`). On a database failure the page renders the empty state or a 404 — it never renders data from an unintended source, and it never falls back to a mock or to a cached/unauthenticated store. The catch is `catch {}` with no logging, so **no SQL text, connection string, or PII is written to any log** — consistent with `AGENTS.md` §8's "never write personal data to logs".
+
+**Verdict: no CRITICAL.**
+
+---
+
+### 3 — PII leak — no finding
+
+**Files:** `src/lib/vehicles.ts:172-199` (`mapVehicleToList`), `:371-408` (`mapVehicleToDetail`)
+
+**The `Vehicle` Prisma model carries fields that must not reach a public payload.** Verified against `prisma/schema.prisma:34-67`:
+
+| Model field | Sensitive? | In `VehicleListEntry`? | In `VehicleDetailData`? |
+|---|---|---|---|
+| `vin String? @unique` | **Yes** — a chassis/VIN is a sensitive unique vehicle identifier | ❌ **no** | ❌ **no** |
+| `description String?` | Yes — free-text admin-authored content | ❌ **no** | ❌ **no** |
+| `createdAt` | Low — an internal audit timestamp | ✅ `listedAt` (ISO string) | ❌ no |
+| `updatedAt` | Low | ❌ no | ❌ no |
+| `featured Boolean` | Low | ❌ no | ❌ no |
+| `priceCurrency` | No | ❌ no | ❌ no |
+| `id` | Low — **not** exposed either; only a 6-char suffix `KHS-…` is derived for the display reference (`:385`) | ❌ no | ✅ `reference` (derived suffix only) |
+
+**Both mappers construct a brand-new object literal with an explicit field whitelist.** They do **not** spread the Prisma row — no `{...v}`, no `Object.assign`, no whole-record `pick` appears anywhere in the file. Verified by reading both mapper bodies in full (`:172-199`, `:371-408`): every returned key is hand-written, and `vin` and `description` are absent from both.
+
+This is the correct defensive pattern and it is materially stronger than the mock-based code it replaces (where a prior audit recorded the entire mock object being inlined into the browser bundle across a client boundary). The `VehicleListEntry` type (`:50-71`) and `VehicleDetailData` type (`:347-369`) are both declared with only public catalogue fields, so a future `vin` or `description` addition to the schema **cannot** silently reach the payload without a type error.
+
+**Client-boundary crossing check.** The data flows: Server Component → `VehicleCard` / `VehicleGallery` / `VehiclePurchaseCard` / `VehicleMobileConversionBar`. All four receiving components declare their props against the narrow public types (`VehicleCardData` at `src/components/shared/vehicle-card.tsx:12-31`; `VehicleDetailImage` at `src/features/vehicles/detail-mocks.ts:24`). A grep for imports of `@/lib/vehicles` or `@/lib/prisma` across `src/features/vehicles/components/` returns **0 matches**, and a repo-wide grep for `@/lib/prisma` / `@prisma/client` in `src/` returns only `src/lib/vehicles.ts:2-3` and `src/lib/prisma.ts:2`. So the Prisma client and the row types cannot be serialised into the browser bundle.
+
+**`src/lib/prisma.ts:1` carries `import 'server-only';`** — a build-time error is raised if any client component ever imports it. `src/lib/vehicles.ts` does **not** carry that directive, but it is imported only by the two Server Components (`vehicles/page.tsx:8`, `vehicles/[id]/page.tsx:7`), so the Prisma client cannot reach a client bundle through it. A `"use client"` count in `src/lib/vehicles.ts` is **0**.
+
+**Secret exposure.** A grep for `DATABASE_URL` across `src/` returns **0 matches**; `DATABASE_URL` is read only by Prisma's own `env("DATABASE_URL")` in `prisma/schema.prisma:7`, never in application source. A grep for `process.env` / `NEXT_PUBLIC` in `src/lib/vehicles.ts` returns **0 matches** — the delta reads no environment variable at all. `src/lib/prisma.ts:2` imports `PrismaClient` only — no key material.
+
+**Verdict: no CRITICAL.**
+
+---
+
+## Carried-forward CRITICAL findings — status in this delta
+
+| Prior finding | Status | Note |
+|---|---|---|
+| **45** — Prisma `Role` enum conflict; no row-level authorization on PII | **Still open** (owner-escalated) | **Not touched by this delta.** The `Vehicle` query path is unaffected: `Vehicle` carries no PII columns and no `role`-scoped predicate. The PII models (`Booking`, `Enquiry`, `SellSubmission`) are not reachable from `/vehicles`. |
+| **48** — `DATABASE_URL` superuser / RLS bypass | **Still open** (owner-escalated) | **Not touched by this delta** — the connection string is unchanged. Worth noting: because the Prisma connection authenticates as the Postgres superuser, RLS does **not** constrain these queries. That is a schema/credentials concern, not a defect in this query code — but it means the public-visibility rule for `Vehicle` is enforced **only** by the absence of a private-status column, not by any policy. |
+| **4** — all `/admin/*` routes unauthenticated | **Still open** | **Not touched by this delta.** The prior finding that `params.id` was an unvalidated traversal launch point into the admin surface (MEDIUM **Finding 36**) is now closed: the slug regex at `vehicles/[id]/page.tsx:28` rejects every dot-segment, slash, uppercase and encoded payload **before** the id reaches any href, and `notFound()` fires first. |
+
+**New CRITICAL findings introduced by this delta: 0.**
+
+---
+
+## Positive controls observed
+
+- **Whitelisted mapper pattern.** Both `mapVehicleToList` and `mapVehicleToDetail` build a fresh object literal rather than spreading or picking from the Prisma row. `vin` and `description` are structurally excluded from every public payload. This is the strongest data-minimisation pattern in the codebase so far and should be preserved for every future mapper.
+- **Type-level data minimisation.** `VehicleListEntry` (`:50-71`) and `VehicleDetailData` (`:347-369`) encode only public catalogue fields, so a future schema addition cannot leak without a compile error.
+- **`sort` is enum-dispatched, not string-passed.** `filters.sort` is consumed by a `switch` over a `z.enum` (`:298-314`); the raw string never reaches `orderBy`. This removes the classic ORM sort-injection vector by construction.
+- **`body_type` / `status` / `transmission` / `fuel` are allowlist-mapped** before reaching an `in:` clause, with unknown values silently dropped rather than passed through. A Prisma enum filter cannot be parameterised as a string, so an unmapped value would have thrown rather than injected — the allowlist is defence in depth on top of that.
+- **Route-boundary validation precedes the query.** `vehicles/[id]/page.tsx:28` defines `z.string().regex(/^[a-z0-9-]{1,120}$/)`; `:71-72` parses and calls `notFound()` on failure; `:74` queries with the **parsed** value, never the raw `params.id`. Only `parsedId.data` is threaded down (`:142, :151, :164`).
+- **JSON-LD breakout remains closed with dynamic data.** `buildVehicleJsonLd` (`:32-65`) escapes every `<` as `\u003c` at `:63`. Verified by executing the exact source expression against a hostile title:
+  ```
+  has literal "<" : false
+  has </script>   : false   (no literal '<' survives, so the <script> element cannot be closed early)
+  valid JSON      : true    (JSON.parse succeeds; the JSON-LD consumer still receives the original title)
+  ```
+  This is the correct hardening for a `dangerouslySetInnerHTML` sink whose payload is now **database-derived** — the prior MEDIUM **Finding 37** latent-breakout risk does not materialise with this swap.
+- **`server-only` on the Prisma client.** `src/lib/prisma.ts:1` raises a build-time error on any client import of the Prisma client.
+- **No log-based leakage.** A grep for `console.log` / `console.debug` / `console.info` / `console.warn` / `console.error` in `src/lib/vehicles.ts` returns **0 matches**. The `catch {}` blocks are silent by design, so no SQL fragment, connection string, row data or PII reaches any log sink.
+- **No raw SQL, no `supabase.rpc()`, no `eval` / `new Function` / `innerHTML` / `document.write`** introduced by the delta.
+- **No `any`, no `@ts-ignore`, no `@ts-expect-error`** in `src/lib/vehicles.ts`.
+- **No `NEXT_PUBLIC_*` or `process.env` read** anywhere in the delta — the environment boundary is untouched.
+- **Query errors degrade to empty, never to mock data.** The `catch` blocks return `emptyResult` / `null` / `[]` — they never fall back to a static catalogue, so a database outage cannot silently serve stale or fabricated inventory.
+
+---
+
+## Verification notes
+
+Static analysis only — **no verification round was performed** (per instruction) and **no lint / typecheck / test / build command was run**. The following reads and greps were executed against the working tree in this session:
+
+- `git status --short` → `Edits.md` (modified), `src/app/(public)/vehicles/[id]/page.tsx` (modified), `src/app/(public)/vehicles/page.tsx` (modified), `src/lib/vehicles.ts` (untracked).
+- `git log --oneline -15` → HEAD `d4ee27b` ("Phase 2: Auth foundation, middleware, admin login").
+- Full read of `src/lib/vehicles.ts` (442 lines), `src/app/(public)/vehicles/page.tsx` (73 lines), `src/app/(public)/vehicles/[id]/page.tsx` (171 lines), `prisma/schema.prisma` (208 lines), `src/lib/prisma.ts` (10 lines), `next.config.mjs` (12 lines).
+- Repo-wide grep for `$queryRaw` / `$executeRaw` / `rawQuery` / `prisma.$` in `src/` → **1 match**: `src/lib/vehicles.ts:317` (`prisma.$transaction([...])` — array/transaction form, parameterised).
+- Grep for `use client` / `dangerouslySetInnerHTML` / `console.log` in `src/features/vehicles/` → **5 matches**, all `"use client"` directives in existing client leaves; **0** `dangerouslySetInnerHTML`, **0** `console.log`.
+- Repo-wide grep for `@/lib/prisma` / `@prisma/client` in `src/` → **3 matches**: `src/lib/vehicles.ts:2-3`, `src/lib/prisma.ts:2`.
+- Grep for `DATABASE_URL` in `src/` → **0 matches**.
+- Grep for `published` / `draft` / `archived` in `prisma/` → **0 matches** (no private vehicle state exists in the schema).
+- Grep for `published` / `draft` / `isPublished` / `archived` in `src/` → **6 matches**, all unrelated (legal copy in `faq-mocks.ts` / `terms-sections.tsx`, admin UI strings in `add-vehicle-form.tsx` / `edit-vehicle-save-bar.tsx`).
+- Grep for imports of `@/lib/vehicles` or `@/lib/prisma` in `src/features/vehicles/components/` → **0 matches** (no client leaf imports the data layer).
+- `"use client"` count in `src/lib/vehicles.ts` → **0**.
+- `head -3` on both page files → no `"use client"` directive; both are Server Components.
+- Grep for `description|vin|featured|status` in `src/app/(public)/vehicles/[id]/page.tsx` → **4 matches**, all `status`/metadata reads; **0** `vin`, **0** `description`.
+- Node execution of the exact `buildVehicleJsonLd` escape expression against the hostile title `Land Rover </script><script>alert(document.cookie)</script>` → `has literal "<": false`; `has </script>: false`; `JSON.parse` succeeds.
+- Grep for `@/lib/vehicles` and `@/features/vehicles/mocks` imports in `src/` → **9 matches**: the two modified pages import `@/lib/vehicles`; the remaining seven still import `@/features/vehicles/mocks` (`hero-section.tsx`, `header-search-modal.tsx`, `app/(public)/page.tsx`, and four `vehicles/components/*` filter/toolbar files) — mock data remains in those paths and is **out of this delta's scope**; it contains no PII and no secrets.
+
+**Not verified in this round.**
+- Runtime behaviour against a live Postgres instance (no database was queried).
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` — **not run** (per instruction; this round made no source change).
+- `pnpm audit --prod` — **not re-run** (no dependency change in this delta).
+
+---
+
+**Net position for the Phase 3 vehicles data-layer swap.** **PASS — 0 CRITICAL findings.** The swap converts the public vehicle catalogue from static mock data to live Postgres reads without introducing any SQL injection, authentication bypass, or PII exposure. The three CRITICAL classes were tested directly against the new code path and are closed. The data-minimisation design in `src/lib/vehicles.ts` — whitelisted mapper object literals that structurally exclude `vin` and `description` — is the pattern this codebase should standardise on for every future backend-bound mapper. The carried-forward CRITICAL findings (45, 48, 4) are **untouched by this delta** and remain open on their existing owner-escalated tracks.

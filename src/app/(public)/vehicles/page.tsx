@@ -5,7 +5,7 @@ import { VehicleFilterSidebar } from "@/features/vehicles/components/vehicle-fil
 import { VehicleListEmpty } from "@/features/vehicles/components/vehicle-list-empty";
 import { VehicleListPagination } from "@/features/vehicles/components/vehicle-list-pagination";
 import { VehicleListToolbar } from "@/features/vehicles/components/vehicle-list-toolbar";
-import { parseVehicleListSearch, searchVehicleList } from "@/features/vehicles/mocks";
+import { parseVehicleListSearch, getVehicles } from "@/lib/vehicles";
 
 export const metadata: Metadata = {
   title: "Vehicles",
@@ -14,16 +14,16 @@ export const metadata: Metadata = {
 };
 
 // DESIGN.md Screen 2 — Vehicles. Server Component: filters and sorting run
-// through the Zod-validated search-param boundary and the typed mock query
-// (features/vehicles/mocks.ts) until the backend query contract lands.
+// through the Zod-validated search-param boundary (src/lib/vehicles.ts) and
+// the Prisma-backed list query (Phase 3 mock-to-DB swap).
 
 type VehiclesPageProps = {
   searchParams?: Record<string, string | string[] | undefined>;
 };
 
-export default function VehiclesPage({ searchParams }: VehiclesPageProps) {
+export default async function VehiclesPage({ searchParams }: VehiclesPageProps) {
   const filters = parseVehicleListSearch(searchParams ?? {});
-  const result = searchVehicleList(filters);
+  const result = await getVehicles(filters);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8 lg:py-24">
