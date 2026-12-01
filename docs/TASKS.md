@@ -4,6 +4,185 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 3d auth hardening — hidden login route, server PIN gate, rate limits
+Functions: `POST /api/staff-gate` `{ pin }` → verifies `STAFF_GATE_PIN` with a constant-time comparison (SHA-256 digest + timingSafeEqual), sets `staff_gate_verified=true` cookie (HttpOnly, Secure in prod, SameSite=Lax, Path=<STAFF_LOGIN_PATH>, Max-Age 600s); responses 200 / 400 VALIDATION / 401 INVALID_PIN (generic) / 429 RATE_LIMITED + Retry-After (5 attempts / 10 min / IP, sliding window) / 503 NOT_CONFIGURED (fail closed when the PIN env is unset). `checkRateLimit(key, {limit, windowMs})` + `getClientIp(request)` in `src/server/security/rate-limit.ts`; `constantTimeEqual` in `src/server/security/constant-time.ts`; unit tests in `src/server/security/security.test.ts`
+Schemas changed: `src/lib/env.ts` + `STAFF_LOGIN_PATH` (single segment, default `/staff-access`), + `STAFF_GATE_PIN` (optional 4–64 chars; empty = unset)
+Migrations: none
+Docs updated: docs/API.md (new — staff gate, login action, middleware rules, env vars, rate-limit implementation)
+Breaking changes: YES — `/admin/login` now returns **404** from the middleware (never redirects), and unauthenticated `/admin/*` now redirects to `STAFF_LOGIN_PATH`. The old login page files still sit in `src/app/(admin)/admin/login/` but are unreachable (middleware short-circuits them); until the NEEDS-FRONTEND item below lands, the staff path 404s and admin login is intentionally unreachable. **Do not deploy Phase 3d before the frontend handoff lands.**
+Owner escalations (backend-auditor HIGHs + security-assessor CRITICALs, 2026-12-01, all in-scope fixes applied and live-verified): (1) **Shared rate-limit store**: the in-memory limiter is per process/isolate — on Vercel the real ceiling is `limit × live instances` per 10 min with resets on cold start. Needs a decision (Upstash/Redis/Vercel WAF) before launch. (2) **Rotate the PIN**: `.env.local` holds a 6-digit numeric placeholder PIN as `STAFF_GATE_PIN`; the backend audit report (`docs/qa/backend-audit.md`, Phase 3d section) records its literal value. Replace it with a long, non-guessable passphrase before launch (min 6 enforced server-side; the placeholder passes that bar, so rotation is on the owner). (3) **Self-hosted deployments**: `request.ip` is not populated by Next 14.2.35, and forwarding headers are only spoof-proof where the proxy overwrites them — the residual spoofing window is bounded by the global backstops (60/10min gate, 30/10min login), but a trusted proxy is still required for the full per-IP guarantee.
+
+NEEDS-FRONTEND: Staff login page + PIN gate UI at STAFF_LOGIN_PATH (Phase 3d)
+Screen / component: NEW `src/app/(staff)/[...staffPath]/page.tsx` + `pin-form.tsx`; MOVE `src/app/(admin)/admin/login/{login-form.tsx,state.ts,actions.ts}` → `src/app/(staff)/staff-login/` unchanged (imports stay relative), then DELETE the old `(admin)/admin/login/` folder; EDIT `src/app/(admin)/admin/_auth.ts` `redirect('/admin/login')` → `redirect(process.env.STAFF_LOGIN_PATH ?? '/staff-access')`; EDIT `src/components/layout/admin-shell.tsx` logout `href="/admin/login"` → the staff path (better: a real signOut action — pre-existing finding)
+Data needed: the page is an async Server Component that reads the client IP stamped by the middleware (`headers().get('x-staff-client-ip') ?? 'unknown'`) and awaits `verifyGateToken(cookies().get('staff_gate_verified')?.value, ip)` (both exported from `@/server/security/staff-gate`); renders `<PinForm />` until verified, `<LoginForm />` after. The cookie value is an HMAC-signed, IP-bound token — DO NOT compare it to a constant. Any path other than `staffLoginPath()` → `notFound()` (this is what makes the old `/admin/login` a 404 for GET too). NOTE: `.env.local` sets `STAFF_LOGIN_PATH=/staff/login` (not the default) — the page reads the env, so it follows automatically
+Actions needed: `PinForm` (client) POSTs `{ pin }` to `/api/staff-gate`; on 2xx `router.refresh()` (the cookie is set on that response; the re-render swaps to the login form); on 401/429/503 show `body.error.message` and clear the input. PIN never appears in the bundle — the client only forwards user input
+Permissions: none (the page is the gate itself)
+Until ready: middleware returns 404 for `/admin/login`, redirects `/admin/*` to the staff path, and enforces gate-cookie (403) + rate limit (429) on login POSTs; `/staff/login` 404s (no page yet) — **Phase 3d must not be deployed before this lands**. Drop-in code below. `.env.example` also needs the two new names (owner-edited file): `STAFF_LOGIN_PATH="/staff-access"` and `STAFF_GATE_PIN=your-6-to-64-character-pin`
+
+```tsx
+// src/app/(staff)/[...staffPath]/page.tsx
+import type { Metadata } from 'next';
+import Image from 'next/image';
+import { cookies, headers } from 'next/headers';
+import { notFound } from 'next/navigation';
+import { siteConfig } from '@/config/site';
+import {
+  GATE_COOKIE,
+  staffLoginPath,
+  verifyGateToken,
+} from '@/server/security/staff-gate';
+import { LoginForm } from '../staff-login/login-form';
+import { PinForm } from './pin-form';
+
+export const metadata: Metadata = {
+  title: 'Staff Access',
+  description: 'Internal staff portal for KHANS TRADING Ltd dealership operations.',
+  robots: { index: false, follow: false },
+};
+
+export default async function StaffAccessPage({
+  params,
+}: {
+  params: { staffPath: string[] };
+}) {
+  if (`/${params.staffPath.join('/')}` !== staffLoginPath()) {
+    notFound();
+  }
+
+  // The middleware stamps the client IP it used (never trust a
+  // client-supplied value for this header).
+  const ip = headers().get('x-staff-client-ip') ?? 'unknown';
+  const gateVerified = await verifyGateToken(cookies().get(GATE_COOKIE)?.value, ip);
+
+  return (
+    <main className="flex min-h-screen flex-col bg-ivory">
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
+        <Image
+          src="/brand/logo-black.png"
+          alt="KHANS TRADING Ltd."
+          width={1600}
+          height={537}
+          className="h-10 w-auto object-contain sm:h-12"
+          priority
+        />
+        <div className="mt-8 w-full max-w-md rounded-md border border-stone bg-white p-6 shadow-md lg:p-8">
+          <span className="font-body text-eyebrow uppercase text-champagne-dark">Internal Portal</span>
+          <h1 className="pt-2 font-heading text-h2 lg:text-h2-lg">
+            {gateVerified ? 'Sign in to your dashboard' : 'Staff access'}
+          </h1>
+          <p className="pt-2 font-body text-body text-slate">
+            {gateVerified
+              ? 'Access inventory, sales pipeline, and dealership operations.'
+              : 'Enter the staff access PIN to continue.'}
+          </p>
+          {gateVerified ? <LoginForm /> : <PinForm />}
+        </div>
+      </div>
+      <footer className="px-4 pb-8 sm:px-6">
+        <p className="pt-4 text-center font-body text-small text-slate">
+          KHANS TRADING <span aria-hidden="true">•</span> Dealership Management
+          System <span aria-hidden="true">•</span> Support: {siteConfig.supportEmail}
+        </p>
+        <p className="pt-2 text-center font-body text-caption text-mist">
+          © 2025 KHANS TRADING Ltd. All rights reserved. Authorized staff only.
+        </p>
+      </footer>
+    </main>
+  );
+}
+```
+
+```tsx
+// src/app/(staff)/[...staffPath]/pin-form.tsx
+'use client';
+
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, ArrowRight, Loader2, LockKeyhole } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+const inputClasses =
+  'h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+
+const labelClasses = 'font-body text-small font-medium text-ink';
+
+export function PinForm() {
+  const router = useRouter();
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/staff-gate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin }),
+      });
+      const body = (await response.json()) as { ok?: boolean; error?: { message?: string } };
+      if (response.ok) {
+        router.refresh();
+      } else {
+        setError(body.error?.message ?? 'Could not verify the PIN. Please try again.');
+        setPin('');
+      }
+    } catch {
+      setError('Could not reach the server. Please try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6 pt-6">
+      {error ? (
+        <div role="alert" className="flex items-start gap-2 rounded-sm bg-danger/10 p-3">
+          <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-danger" strokeWidth={1.5} />
+          <p className="font-body text-small text-danger">{error}</p>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-2">
+        <label htmlFor="staff-gate-pin" className={labelClasses}>
+          Staff access PIN
+        </label>
+        <div className="relative">
+          <input
+            id="staff-gate-pin"
+            name="pin"
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            required
+            value={pin}
+            onChange={(event) => setPin(event.target.value)}
+            className={`${inputClasses} pr-12`}
+          />
+          <LockKeyhole
+            aria-hidden="true"
+            className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-mist"
+            strokeWidth={1.5}
+          />
+        </div>
+      </div>
+      <Button type="submit" variant="primary" className="w-full" disabled={pending}>
+        {pending ? (
+          <Loader2 aria-hidden="true" className="mr-2 size-5 animate-spin" strokeWidth={1.5} />
+        ) : (
+          <ArrowRight aria-hidden="true" className="ml-2 size-5" strokeWidth={1.5} />
+        )}
+        {pending ? 'Checking…' : 'Continue'}
+      </Button>
+    </form>
+  );
+}
+```
+
+
 NEEDS-BACKEND: Payments setup settings (bank accounts, methods, policy, partners)
 Screen / component: `src/app/(admin)/admin/settings/payments/page.tsx` + `src/features/admin/components/payment-settings-form.tsx` (DESIGN.md Section 8 Admin Screen F)
 Data needed: the payments setup configuration — bank accounts shown to clients (incl. default flag), enabled payment methods (M-Pesa off by default), reservation hold period, commitment deposit, refund processing window, supervisor-extension rule, and financing partners (LTV, turnaround, integration status). SAMPLE values live in `src/features/admin/mocks.ts` (`paymentSettingsBanks`, `paymentSettingsMethods`, `paymentSettingsPartners`, `paymentSettingsRefundWindows`)
