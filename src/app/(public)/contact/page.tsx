@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ContactCta } from "@/features/contact/components/contact-cta";
 import { ContactDetails } from "@/features/contact/components/contact-details";
 import { ContactFaq } from "@/features/contact/components/contact-faq";
 import { ContactForm } from "@/features/contact/components/contact-form";
@@ -13,8 +12,7 @@ export const metadata: Metadata = {
 
 // DESIGN.md Screen 5 — Contact Us. Server Component (the only interactive leaf
 // is the shared ConsentGate); the <main> landmark comes from the (public)
-// layout. Sections follow the approved Stitch export: hero, form + contact
-// cards and map block, quick FAQs, immediate-assistance CTA.
+// layout. Sections: hero, form + contact cards and map block, quick FAQs.
 
 export default function ContactPage() {
   return (
@@ -29,7 +27,6 @@ export default function ContactPage() {
       </section>
 
       <ContactFaq />
-      <ContactCta />
     </>
   );
 }
