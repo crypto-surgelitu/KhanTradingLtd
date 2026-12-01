@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { cookies, headers } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { siteConfig } from '@/config/site';
+import { isStaffAuthenticated } from '@/components/shared/login-actions';
 import {
   GATE_COOKIE,
   staffLoginPath,
@@ -24,6 +25,13 @@ export default async function StaffAccessPage({
 }) {
   if (`/${params.staffPath.join('/')}` !== staffLoginPath()) {
     notFound();
+  }
+
+  // An already-authenticated staff member goes straight to the dashboard
+  // instead of being asked to sign in again (QA finding S3d-3); the admin
+  // guard re-checks the role there.
+  if (await isStaffAuthenticated()) {
+    redirect('/admin/dashboard');
   }
 
   // The middleware stamps the client IP it used (never trust a

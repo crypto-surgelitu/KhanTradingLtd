@@ -301,3 +301,315 @@ Per instruction, the following were **observed but not raised as findings**, bec
 - Next.js internals consulted: `next/dist/server/app-render/action-handler.js`, `next/dist/server/lib/server-action-request-meta.js`, `next/dist/server/web/spec-extension/request.js`, `next/dist/server/web/spec-extension/adapters/next-request.js`, `next/dist/server/web/adapter.js`, `next/dist/server/base-server.js` (Next 14.2.35 installed).
 - Live probes: repo dev server on port 3988 (stopped, port confirmed closed); scratch Next 14.2.35 app on ports 3987/3989 under the temp directory (stopped, ports confirmed closed, directory deleted).
 - Temporary probe test files were created in `src/server/security/` and in the temp tree, and **removed** after use. `git status` and `git diff --stat` confirm the repository working tree is unchanged from its pre-audit state.
+
+---
+
+# Phase 3d staff login UI — Security Assessment
+
+**Date:** 2026-12-01
+**Auditor:** Security Risk Assessor (read-only)
+**Target:** commit `55e7069` "Phase 3d: Build staff login UI from backend handoff"
+**Files under assessment:** `src/app/(staff)/[...staffPath]/page.tsx`, `src/components/shared/pin-form.tsx`, `src/components/shared/login-form.tsx`, `src/components/shared/login-actions.ts`, `src/components/shared/login-state.ts`, `src/components/layout/admin-shell.tsx`
+**Read-only review (backend-owned):** `src/server/security/staff-gate.ts`, `src/server/security/rate-limit.ts`, `src/app/api/staff-gate/route.ts`, `src/lib/supabase/middleware.ts`, `src/app/(admin)/admin/_auth.ts`, `src/lib/env.ts`
+
+**Method:** static review of every in-scope file, plus live HTTP probing against a production build (`next build` + `next start`) of the real routes. **No source file was modified.** Temporary probe files were created and removed; `git status` and `git diff --stat` confirm the working tree is byte-identical to its pre-audit state. Verification run: `npx tsc --noEmit` (clean), `pnpm build` (clean, 31 routes).
+
+**Prior content above this line is the earlier Phase 3d CRITICAL-scope audit and is preserved verbatim.** This section supersedes nothing in it; the four CRITICALs (C-1..C-4) recorded there were fixed in commit `d6c7c67` and are re-verified below as closed.
+
+---
+
+## Summary
+
+| ID | Severity | Category | Finding | Status |
+|---|---|---|---|---|
+| **S3d-1** | **HIGH** | Auth / session management | The admin "Log out" control is a **plain GET navigation** to the staff login page, not a sign-out. The Supabase session cookie is never cleared, so the user stays authenticated. | **OPEN** |
+| **S3d-2** | **HIGH** | Availability / auth flow | `src/app/(admin)/admin/_auth.ts:35` still `redirect('/admin/login')`, a path the middleware now 404s. Any session-expiry on an admin page lands the user on a dead 404 instead of the login page. | **OPEN** |
+| **S3d-3** | **HIGH** | Defense in depth | The new login page performs **no authorization check**. An already-authenticated staff user (or any Supabase user with a valid session) is served the full credentials form. | **OPEN** |
+| **S3d-4** | **MEDIUM** | Configuration | Two **divergent validators** for `STAFF_LOGIN_PATH` (`src/lib/env.ts:30-40` vs `src/server/security/staff-gate.ts:46-60`). The live `.env.local` value (`/staff/login`, two segments) **violates** the env schema. | **OPEN** |
+| **S3d-5** | **MEDIUM** | Config / deployment | The configured path (`/staff/login`), the code default (`/staff-access`), `docs/API.md` and the handoff page all disagree. Only one value works; the rest 404. | **OPEN** |
+| **S3d-6** | **MEDIUM** | Missing hardening | No security response headers (CSP, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS) in `next.config.ts`. AGENTS.md Section 13 requires them "after approval"; never added. | **OPEN** |
+| **S3d-7** | **MEDIUM** | Missing hardening | `src/server/security/staff-gate.ts` does **not** `import 'server-only'`, unlike the other server modules (`src/lib/prisma.ts:1`, `src/lib/supabase/admin.ts:1`). A future `"use client"` import would silently pull the PIN-reading module into a client boundary. | **OPEN** |
+| **S3d-8** | **LOW** | Robustness | The PIN form uses an uncontrolled `fetch` + `router.refresh()` rather than a server action; the gate cookie is set by the route handler, so a client that blocks the response cookie still sees a success response. | **OPEN** |
+| **S3d-9** | **LOW** | Robustness | `src/components/shared/login-state.ts:8` models the initial state as `{ ok: true }`, so "never submitted" is indistinguishable from "succeeded". | **OPEN** |
+| **S3d-10** | **LOW** | Route surface | The catch-all `src/app/(staff)/[...staffPath]/page.tsx` is a **top-level** catch-all (`/[...staffPath]`). It does not shadow any current route, but it will swallow any future top-level route that is not explicitly registered. | **OPEN** |
+| **S3d-11** | **LOW** | Input handling | `POST /api/staff-gate` performs no Origin/CSRF check. A cross-site POST can exhaust the victim's per-IP budget, or the shared global backstop, locking out all staff. | **OPEN** |
+
+### Verified as sound (no finding)
+
+The following were probed live and **passed**. They are recorded so the absence of a finding is evidenced rather than assumed.
+
+| Control | Result |
+|---|---|
+| **PIN secrecy — client bundle** | **PASS.** `grep -rl "STAFF_GATE_PIN" .next/static/` → **0 matches**. `grep -rlo "process\.env\.STAFF[A-Z_]*" .next/static/` → **0 matches**. The PIN is read only in `staff-gate.ts:71` and `route.ts:67`, both server-only. |
+| **PIN secrecy — HTML** | **PASS.** `grep -c "994455"` on the rendered `/staff/login` HTML → **0 matches** (in both the PIN-form and Login-form states). |
+| **PIN secrecy — `admin-shell.tsx` import** | **PASS.** `admin-shell.tsx` has **no** `"use client"` directive, so importing `@/server/security/staff-gate` stays inside the server boundary. No client chunk contains `STAFF_LOGIN_PATH` or `staff-access`. `AdminShell` is imported only by Server Components under `src/app/(admin)/`. |
+| **Forged-cookie bypass** | **PASS.** `Cookie: staff_gate_verified=true` on `GET /staff/login` → renders the **PIN form**, not the Login form. On `POST /staff/login` → **403 `GATE_REQUIRED`**. |
+| **Token forgery / tampering** | **PASS.** `security.test.ts:178-191` covers expiry tampering, signature tampering and cross-secret tokens; the live probe confirmed the Login form is unreachable with a forged constant. |
+| **IP binding of the gate token** | **PASS.** A token minted for IP A is rejected at IP B. The middleware **overwrites** any client-supplied `x-staff-client-ip` header (`middleware.ts:53`), so a spoofed value cannot widen the binding — probed with `x-staff-client-ip: 1.2.3.4`, `not-an-ip` and `x-forwarded-for`. |
+| **Gate token HMAC + expiry** | **PASS.** HMAC-SHA256 over `staff-gate|<expiry>|<ip>`, keyed by the PIN; `Number.isInteger` rejects `NaN`/`Infinity`/fractional/`"1e3"`/`"0x10"`; 30 s skew allowance. |
+| **Server action reachability** | **PASS.** The relocated `signInAction` still resolves from the new route: `$ACTION_REF_1` / `$ACTION_1:0` (id `eabd5477…`) render, and a no-JS multipart POST executes the action and returns **HTTP 200** with the generic `AUTH_FAILED` state — not the `Failed to find Server Action` 500 of the earlier regression. |
+| **User enumeration** | **PASS.** `login-actions.ts:38-49` returns one constant message/code (`AUTH_FAILED`) for wrong email, wrong password and unconfirmed email. The live action response body was `{"ok":false,"error":{"code":"AUTH_FAILED","message":"Invalid email or password. Please try again."}}` — no Supabase error code leaks. |
+| **XSS — new UI** | **PASS.** No `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function`, `document.write`, `postMessage` or `window.location` sink in any new or relocated file. Error strings from `/api/staff-gate` are rendered through React text interpolation (`pin-form.tsx:35,50`), which escapes. The only `dangerouslySetInnerHTML` in the repo is the pre-existing, `<`-escaped JSON-LD block at `src/app/(public)/vehicles/[id]/page.tsx:86` (out of scope). |
+| **XSS — API input** | **PASS.** `Content-Type: text/html` body → **400 VALIDATION**; `{"pin":"<img src=x onerror=alert(1)>"}` → **401 INVALID_PIN** (generic); `{"pin":{"__proto__":{...}}}` → rejected by Zod; extra fields (`role`, `isAdmin`) are stripped by the Zod object schema and cannot influence the comparison. |
+| **Injection — server action** | **PASS.** `login-actions.ts:17-20` validates `email` and `password` with Zod before use. No raw SQL anywhere in the flow. |
+| **Rate limiting — gate** | **PASS.** `POST /api/staff-gate`: 401, 401, then **429** (5 attempts / 10 min per IP) plus an unspoofable global backstop (60 / 10 min). |
+| **Rate limiting — login** | **PASS.** `POST /staff/login` with a valid gate cookie: **200 x 5, then 429** (5 / 10 min per IP) plus a global backstop (30 / 10 min). |
+| **Path matching / 404 discipline** | **PASS.** `/staff/LOGIN`, `/STAFF/login`, `/staff/login/x`, `/staff/login%2F`, `/staff-access` → **404**. `/staff/./login` and `/staff/login/../login` → 200 because Next normalises them *before* the page's strict equality check, and both genuinely denote the staff path. |
+| **Old route decommissioned** | **PASS.** `GET /admin/login` → **404**; the middleware short-circuits before any action dispatch, so the old `signInAction` is unreachable. |
+| **Route shadowing** | **PASS.** `/`, `/vehicles`, `/about`, `/faq`, `/track`, `/sitemap.xml`, `/robots.txt`, `/api/staff-gate` all still resolve normally; the catch-all does not shadow them. |
+| **Cache headers on the login page** | **PASS.** `Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate` — the credentials form is not cached. |
+| **Indexing** | **PASS.** `<meta name="robots" content="noindex, nofollow">` on the staff page; the path does not appear in `sitemap.xml`. |
+
+### Prior CRITICALs re-verified as closed
+
+| Prior ID | Status now | Evidence |
+|---|---|---|
+| **C-1** rate-limit bypass via spoofable headers | **CLOSED** | Strict IP format validation (`validIp`) plus unspoofable **global** backstops on both limiters. Live: 5 attempts then 429 on both the gate and the login POST. |
+| **C-2** `request.ip` never populated | **CLOSED (with residual)** | Confirmed `request.ip` is `null` in Next 14.2.35; the code no longer relies on it alone. **Residual**: the fallback headers are still attacker-controlled unless the proxy overwrites them — already escalated in `docs/TASKS.md:20` (escalation 3). |
+| **C-3** verifier/issuer PIN-minimum asymmetry | **CLOSED** | `gateKey()` (`staff-gate.ts:70-80`) now enforces the same `MIN_PIN_LENGTH` as the issuer; both fail closed. Covered by `security.test.ts:206-215`. |
+| **C-4** unbound bearer token | **CLOSED** | The token is now HMAC-signed over `expiry + client-IP` and verified against the request's own IP by both the page and the middleware. |
+
+---
+
+## S3d-1 — HIGH — "Log out" is a navigation, not a sign-out
+
+**File:** `src/components/layout/admin-shell.tsx:123-129`
+
+```tsx
+<Link
+  href={staffLoginPath()}
+  aria-label="Log out"
+  className="flex size-11 items-center justify-center rounded-sm text-mist transition-colors hover:text-white"
+>
+  <LogOut aria-hidden="true" className="size-5" strokeWidth={1.5} />
+</Link>
+```
+
+**Root cause.** The control renders a plain `<Link>`, i.e. a **GET navigation**. It performs no Supabase `signOut()`, and `grep -rn "signOut" src/` returns **no matches anywhere in the repository** — there is no logout implementation at all. Changing the `href` from `/admin/login` to `staffLoginPath()` (the only edit this commit made to the file) fixed a 404 but left the semantics wrong.
+
+**Impact.** Clicking "Log out" moves the browser to the staff login page while the **Supabase session cookie remains in the browser**. The middleware still treats that session as valid, so any subsequent navigation to `/admin/*` succeeds. On a shared or public workstation the next person has a working, authenticated admin session. The icon and `aria-label` promise the opposite of what happens.
+
+**Required remediation.** Replace the link with a `<form action={signOutAction}>` posting to a server action that calls `supabase.auth.signOut()`, then `redirect(staffLoginPath())`. The redirect target must be read through `staffLoginPath()`, never raw `process.env`. (This was already flagged as "better: a real signOut action" in the `docs/TASKS.md:23` handoff and was not actioned.)
+
+**Owner:** frontend (`src/components/layout/admin-shell.tsx`) + backend for the `signOut` action, or frontend-only if the action is placed under `src/features/*/actions.ts`.
+
+---
+
+## S3d-2 — HIGH — `_auth.ts` still redirects to the decommissioned `/admin/login`
+
+**File:** `src/app/(admin)/admin/_auth.ts:35`
+
+```ts
+if (!user || typeof role !== 'string' || !allowed.includes(role)) {
+  redirect('/admin/login');
+}
+```
+
+**Root cause.** Commit `55e7069` moved the login UI to `STAFF_LOGIN_PATH` and the middleware now returns **404** for `/admin/login` (`middleware.ts:46-48`). `_auth.ts` was **not** updated. `src/server/auth/guards.ts:14` **was** updated to `redirect(staffLoginPath())`, so the two server-side guards now disagree.
+
+**Impact.** The page-level role guard is the AGENTS.md Section 8 "middleware alone is never enough" backstop. When it fires — an expired session, a role revoked mid-shift, a staff record deleted — the user is thrown to `/admin/login`, which the middleware 404s. The user sees a dead end with no route back to the real login page. This is the most likely day-to-day symptom of the whole Phase 3d change.
+
+The handoff explicitly listed this edit (`docs/TASKS.md:8-12`, `NEEDS-BACKEND`) and it was **not** applied in this commit.
+
+**Required remediation.** Replace with `redirect(staffLoginPath())`, importing `staffLoginPath` from `@/server/security/staff-gate` — **not** raw `process.env.STAFF_LOGIN_PATH` (AGENTS.md Section 7 requires all env reads to go through the validated accessor; `staff-gate.ts` is the validated one).
+
+**Owner:** backend (`src/app/(admin)/admin/_auth.ts` is under `src/app/**`).
+
+---
+
+## S3d-3 — HIGH — The login page performs no authorization check
+
+**File:** `src/app/(staff)/[...staffPath]/page.tsx:20-33`
+
+```ts
+const ip = headers().get('x-staff-client-ip') ?? 'unknown';
+const gateVerified = await verifyGateToken(cookies().get(GATE_COOKIE)?.value, ip);
+
+return ( ... {gateVerified ? <LoginForm /> : <PinForm />} ... );
+```
+
+**Root cause.** The page decides what to render from the **gate token alone**. It never calls `supabase.auth.getUser()` and never checks `app_metadata.role`.
+
+**Impact.**
+
+1. **An already-authenticated staff member is shown the sign-in form again** rather than being sent to `/admin/dashboard`. The page behaves as if the user were anonymous. Live probe with a valid gate cookie confirmed the Login form renders regardless of session state.
+2. **Any authenticated Supabase user who has passed the PIN gate** reaches the credentials form. That form is a *credential* form, so this is not by itself an authorization hole — the middleware and `requireStaff` still gate `/admin/*` — but it removes the "already signed in" branch and means a stale session is never reconciled on this page.
+3. The check that *should* exist (redirect a valid session to the dashboard) is the same one the backend audit already raised as a LOW for the old route (`docs/qa/backend-audit.md:92`), and it has now been carried forward into new code.
+
+**Required remediation.** In the page, call `getUser()`; if a user with a staff role is already signed in, `redirect('/admin/dashboard')`. Keep the PIN gate check for the anonymous path.
+
+**Owner:** frontend (`src/app/(staff)/[...staffPath]/page.tsx`) for the redirect; backend for the role vocabulary, which is already pending an owner ruling (`docs/DECISIONS.md` 2026-12-01).
+
+---
+
+## S3d-4 — MEDIUM — Two divergent validators for `STAFF_LOGIN_PATH`
+
+**Files:** `src/lib/env.ts:30-40` vs `src/server/security/staff-gate.ts:46-60`
+
+```ts
+// src/lib/env.ts:30-40  — requires ONE lowercase segment
+STAFF_LOGIN_PATH: z
+  .string()
+  .regex(/^\/[a-z0-9-_]+(?:\/[a-z0-9-_]+)*$/, '...')
+  .refine((value) => value !== '/admin' && !value.startsWith('/admin/'), '...')
+  .default('/staff-access'),
+```
+
+```ts
+// src/server/security/staff-gate.ts:46-60  — accepts MULTI-segment paths
+const STAFF_PATH_PATTERN = /^\/[a-z0-9-_]+(?:\/[a-z0-9-_]+)*$/;
+```
+
+**Root cause.** Two independent validators for one variable, with different rules. `src/lib/env.ts` is still imported nowhere in the codebase, so its stricter schema never executes; only the permissive `staffLoginPath()` runs, on every request.
+
+**Impact.** The **live** `.env.local` value is `/staff/login` — **two segments**. It passes `staffLoginPath()` but is outside the documented shape. The value is then used verbatim as the **cookie `Path` attribute** (`route.ts:139`), the **redirect target** (`middleware.ts:175`, `guards.ts:14`) and the **cookie-scope boundary** the middleware enforces. Any divergence between the two validators silently produces a path that one layer believes and the other rejects.
+
+**Required remediation.** Keep exactly one validator. `staff-gate.ts` is the correct home (the Edge middleware cannot import `src/lib/env.ts`, because importing it would pull the entire required env set — R2, Brevo, Turnstile — into the middleware bundle). Move the schema in `src/lib/env.ts` to a re-export or a comment marker, and note in `src/lib/env.ts` that the runtime rules live in `staff-gate.ts`.
+
+**Owner:** backend (`src/lib/**` and `src/server/**`).
+
+---
+
+## S3d-5 — MEDIUM — Path value divergence across config, code and docs
+
+**Files:** `.env.local:11` (`/staff/login`), `src/server/security/staff-gate.ts:59` (default `/staff-access`), `docs/API.md:96` (`/staff-access`), `docs/TASKS.md:23-27` (`/staff-access`)
+
+**Root cause.** The configured value, the fallback default, the API documentation and the handoff page all name different paths. The new page reads the env, so it follows whatever is configured — but only one value can be correct at a time, and every other reference 404s.
+
+**Impact.** Not an auth bypass (the page and the middleware both call the same `staffLoginPath()`, so they always agree at runtime — verified live). It is a **deployment-sequencing and documentation** defect: a deploy that changes `STAFF_LOGIN_PATH` silently invalidates the previous path (404) and breaks any bookmark, runbook, Cloudflare rule or monitoring check that names the old one. `.env.example` has **no** `STAFF_*` entries at all, so a fresh environment gets the code default while the running environment uses `/staff/login`.
+
+**Required remediation.** Pick one value, apply it to `.env.local`, `.env.example`, `docs/API.md` and the code default, and record the change in `docs/DECISIONS.md`.
+
+**Owner:** owner (env files) + backend (`docs/API.md`, code default).
+
+---
+
+## S3d-6 — MEDIUM — No security response headers
+
+**File:** `next.config.ts` (whole file)
+
+```ts
+const nextConfig = {
+  images: { remotePatterns: [ /* ... */ ] },
+};
+```
+
+**Root cause.** No `headers()` function, so Next.js emits no CSP, `X-Frame-Options` / `frame-ancestors`, `Referrer-Policy`, `Permissions-Policy` or HSTS. AGENTS.md Section 13 requires them "after approval"; they were never added.
+
+**Impact.** On the **staff login page** specifically: without `frame-ancestors` the credentials form can be **clickjacked** (an attacker frames the page and overlays a transparent form to harvest the PIN and password). Without `Referrer-Policy` the page's own URL — which **is** the secret staff path — can leak in a `Referer` header to any third-party resource the page loads (the login page loads no third-party resources today, so the live exposure is limited, but the margin is zero). Without HSTS a downgrade can strip TLS on a path that carries the PIN.
+
+**Required remediation.** Add a `headers()` rule in `next.config.ts` applying at minimum `X-Frame-Options: DENY` (or CSP `frame-ancestors 'none'`), `Referrer-Policy: no-referrer` (or `strict-origin-when-cross-origin`), `X-Content-Type-Options: nosniff`, `Permissions-Policy` and HSTS on production. AGENTS.md Section 13 requires owner approval for `next.config.*`, so this needs a handoff.
+
+**Owner:** shared/owner (`next.config.*`) — AGENTS.md Section 4 lists it as a shared file requiring a handoff note.
+
+---
+
+## S3d-7 — MEDIUM — `staff-gate.ts` does not declare `server-only`
+
+**File:** `src/server/security/staff-gate.ts:1-10`
+
+**Root cause.** The module reads `process.env.STAFF_GATE_PIN` (`line 71`) and exports helpers, but it does **not** `import 'server-only'`. The repository's other server modules do: `src/lib/prisma.ts:1`, `src/lib/supabase/admin.ts:1`. AGENTS.md Section 5 states "Server-only modules import `server-only`".
+
+**Impact.** **No leak today** — verified: the PIN does not appear in any client chunk, and Next.js does not inline non-`NEXT_PUBLIC_` env vars into client bundles. But the module carries no compile-time guard. A single future `"use client"` import — for example moving `staffLoginPath()` into a client component to render a link — would pull a PIN-reading module across the boundary with **no error and no visible leak** (the env read would simply become `undefined` in the browser, silently degrading `gateKey()` to `null` and making every gate token unverifiable). The failure mode is a silent, hard-to-diagnose outage rather than a secret disclosure, which is why this is MEDIUM rather than HIGH.
+
+**Required remediation.** Add `import 'server-only';` at the top of `src/server/security/staff-gate.ts`. **Note:** this module is imported by `src/lib/supabase/middleware.ts`, which runs on the **Edge** runtime — `server-only` is a compile-time-only package and is Edge-safe, but the change must be verified by rebuilding and re-running the middleware path.
+
+**Owner:** backend (`src/server/**`).
+
+---
+
+## S3d-8 — LOW — The PIN form uses `fetch` rather than a server action
+
+**File:** `src/components/shared/pin-form.tsx:20-43`
+
+```ts
+const response = await fetch('/api/staff-gate', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ pin }),
+});
+```
+
+**Root cause.** The PIN is posted to a route handler that sets the cookie on its response, and the client then calls `router.refresh()`. The success branch depends on the browser accepting the `Set-Cookie`.
+
+**Impact.** If the cookie is blocked (third-party-cookie policy on some browsers, a proxy that strips `Set-Cookie`, a hardened profile), the client sees `response.ok === true` and refreshes, but the gate token never arrives — the page re-renders the PIN form with **no error message**, which reads as "my PIN was rejected" and can cause a legitimate staff member to believe the PIN is wrong. There is no distinct "cookie could not be set" message.
+
+**Required remediation.** Preferred: convert to a server action (consistent with `login-actions.ts`, and it removes the client-side JSON round-trip entirely). If the route handler is kept, distinguish "verified but the session cookie was not stored" from "invalid PIN" and surface it.
+
+**Owner:** frontend (`src/components/shared/pin-form.tsx`); the route handler is backend-owned.
+
+---
+
+## S3d-9 — LOW — Initial login state models "never submitted" as success
+
+**File:** `src/components/shared/login-state.ts:8`
+
+```ts
+export const initialLoginState: LoginState = { ok: true };
+```
+
+**Root cause.** `LoginState` has `{ ok: true }` as its initial value, so before any submission the state claims success. The `ok: true` branch is also unreachable in practice, because a successful `signInAction` always throws `redirect()` (`login-actions.ts:51`).
+
+**Impact.** No direct security effect — the UI only renders the error branch on `ok === false`. But the type does not describe reality, and the `ok: true` variant invites a future consumer to treat "no error yet" as "signed in".
+
+**Required remediation.** Model the initial state as `{ ok: false, error: null }`, or use an explicit `status: 'idle' | 'error'` discriminator.
+
+**Owner:** frontend (`src/components/shared/login-state.ts`).
+
+---
+
+## S3d-10 — LOW — Top-level catch-all route surface
+
+**File:** `src/app/(staff)/[...staffPath]/page.tsx`
+
+**Root cause.** Because route groups do not create URL segments, `src/app/(staff)/[...staffPath]/page.tsx` is registered as the **top-level** route `/[...staffPath]` (confirmed in the build output: `ƒ /[...staffPath]`).
+
+**Impact.** **No current conflict** — every existing route was probed and still resolves (`/`, `/vehicles`, `/about`, `/faq`, `/track`, `/sitemap.xml`, `/robots.txt`, `/api/staff-gate`), and any non-matching path correctly 404s. The risk is forward-looking: **any future top-level page or route handler that is not explicitly registered will be captured by this catch-all** and will serve the staff login shell or a 404, instead of its own handler. A catch-all is also a broad surface for route-conflict regressions during later phases (Phase 4+ adds pages).
+
+**Required remediation.** Prefer a fixed route segment under the group — e.g. `src/app/(staff)/staff-login/page.tsx` with the path supplied by `STAFF_LOGIN_PATH` via a rewrite in `next.config.ts` — so the catch-all does not own the entire top-level namespace. If the catch-all is retained, add a route-conflict check to CI.
+
+**Owner:** frontend (`src/app/(staff)/**`) + shared/owner (`next.config.*` for the rewrite).
+
+---
+
+## S3d-11 — LOW — No Origin/CSRF check on the gate endpoint
+
+**File:** `src/app/api/staff-gate/route.ts:72-144`
+
+**Root cause.** `POST /api/staff-gate` performs no Origin/Referer allow-list check. It is a same-origin POST from the browser (the client `fetch` in `pin-form.tsx` is same-origin), but the route accepts a cross-site POST from any origin.
+
+**Impact.** The response sets an `HttpOnly` cookie scoped to the staff path and the attacker cannot read the response cross-origin, so the PIN is not exfiltrated. But a malicious page can **exhaust the victim's per-IP rate-limit budget** (a denial-of-service against that victim's own login), or fill the **shared global backstop** (60 / 10 min) and lock out **all** staff, since the global bucket is common to every client.
+
+**Required remediation.** Add an Origin/Referer allow-list check to `POST /api/staff-gate`, or set `SameSite=Strict` on the gate cookie, and consider scoping the global backstop so one client cannot exhaust it for everyone.
+
+**Owner:** backend (`src/app/api/staff-gate/route.ts`).
+
+---
+
+## Out of scope for the frontend agent — escalate, do not retry
+
+The following are **backend-owned** under AGENTS.md Section 4 and must be handed off, not fixed by the frontend agent. Each is listed with the exact file so the escalation is actionable.
+
+| # | Item | File | Owner |
+|---|---|---|---|
+| 1 | `redirect('/admin/login')` -> `redirect(staffLoginPath())` — the stale 404 redirect (S3d-2) | `src/app/(admin)/admin/_auth.ts:35` | backend |
+| 2 | Single validator for `STAFF_LOGIN_PATH` (S3d-4) | `src/lib/env.ts:30-40`, `src/server/security/staff-gate.ts:46-60` | backend |
+| 3 | Reconcile the path value across `.env.local`, `.env.example`, code default, `docs/API.md` (S3d-5) | `.env*`, `docs/API.md` | owner + backend |
+| 4 | Add `import 'server-only'` to the PIN-reading module (S3d-7) — **rebuild and re-verify the Edge middleware afterwards** | `src/server/security/staff-gate.ts:1` | backend |
+| 5 | Origin/CSRF allow-list on the gate endpoint + global-backstop scoping (S3d-11) | `src/app/api/staff-gate/route.ts` | backend |
+| 6 | Security headers via `next.config.ts` (S3d-6) — AGENTS.md Section 13 requires owner approval for `next.config.*` | `next.config.ts` | shared/owner |
+| 7 | Shared rate-limit store (per-instance state) | `src/server/security/rate-limit.ts` | backend — **already escalated**, `docs/TASKS.md:20` (escalation 1) |
+| 8 | Rotate the 6-digit placeholder PIN | `.env.local` | owner — **already escalated**, `docs/TASKS.md:20` (escalation 2) |
+| 9 | Trusted reverse proxy so forwarding headers cannot be spoofed | infrastructure | owner — **already escalated**, `docs/TASKS.md:20` (escalation 3) |
+| 10 | The gate token is still a **bearer** token (no nonce, no single-use, no revocation) | `src/server/security/staff-gate.ts:103-119` | backend — partially mitigated by the IP binding; see the earlier section's "Required remediation" for the remaining items |
+
+---
+
+## Notes and limitations
+
+- **The commit itself introduces no auth bypass.** Every control in the PIN-gate chain was probed live against a production build and passed: forged cookies rejected, IP binding enforced, the client-supplied `x-staff-client-ip` header overwritten by the middleware, rate limits enforced on both the gate and the login POST, the server action reachable from the new route, and no user enumeration. The PIN does not appear in the client bundle or the HTML.
+- **The most serious issues in this commit are operational, not cryptographic**: "Log out" does not log out (S3d-1), the role guard points at a 404 (S3d-2), and the login page ignores an existing session (S3d-3). All three make the Phase 3d flow harder to use than the flow it replaced, and S3d-1 is a genuine session-hygiene defect on shared devices.
+- **Catch-all routing was verified not to shadow any current route.** The concern is prospective (S3d-10), not an active outage.
+- **The `dangerouslySetInnerHTML` at `src/app/(public)/vehicles/[id]/page.tsx:86` is pre-existing and out of scope** for this commit. It is properly mitigated (the `<` escape at line 63 prevents premature `</script>` termination) and was reviewed only to confirm the new UI introduces no comparable sink.
+- **Verification commands run in this session:** `npx tsc --noEmit` -> clean; `pnpm build` -> clean, 31 routes (`ƒ /[...staffPath]` registered as a top-level catch-all); `npx next start` probes on ports 3210/3211/3212/3213/3214/3220 (all stopped, ports closed).
+- **Working tree state:** `git status --short` and `git diff --stat` are **empty** — the repository is byte-identical to its pre-audit state. A temporary probe route (`src/app/api/probeip`) and a temporary response-header patch to `src/lib/supabase/middleware.ts` were both created for the root-cause analysis and **fully reverted**.

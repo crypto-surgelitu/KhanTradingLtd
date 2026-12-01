@@ -4,6 +4,14 @@ Shared file (AGENTS.md Section 14). Each entry records a decision, its reason, t
 
 ---
 
+## 2026-12-01 — PROPOSAL (Section 19): File placement for auth UI leaves forced by the edit allowlist (Phase 3d staff login)
+
+**Problem:** The backend's NEEDS-FRONTEND handoff (docs/TASKS.md, Phase 3d) specified colocated UI files at `src/app/(staff)/[...staffPath]/pin-form.tsx` and `src/app/(staff)/staff-login/{login-form.tsx,state.ts,actions.ts}`. The frontend agent's edit permissions enforce the AGENTS.md Section 4 ownership envelope at file level: under `src/app/**` only router files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`) are writable — writes to `pin-form.tsx` and `gate-form.tsx` there were rejected in-session (`permission.rejected`), as was the handoff-assigned edit to `src/app/(admin)/admin/_auth.ts`. The login trio therefore landed in `src/components/shared/` (`login-form.tsx`, `login-state.ts`, `login-actions.ts`) beside the existing `password-input.tsx` precedent, and the frontend audit flagged the placement as MEDIUM (a domain-specific sign-in server action in the shared folder, no ADR).
+
+**Proposal:** Pick one: (1) accept `src/components/shared/` as the home for cross-route auth UI leaves and record it here; (2) create a `src/features/auth/` domain (`components/` owned by frontend, `actions.ts` by backend) and move the trio there; or (3) extend the frontend edit allowlist so colocated non-router files under `src/app/**` match the handoff's assumption. Until ruled, the code compiles (`pnpm build` 31/31) and the rendered design is unchanged.
+
+**Impact:** No runtime impact. Related follow-up: the `STAFF_ROLES` vocabulary now exists in three places (`src/app/(admin)/admin/_auth.ts`, `src/lib/supabase/middleware.ts`, `src/components/shared/login-actions.ts`) and wants consolidation when the role-vocabulary ruling lands. The decision also fixes where future auth UI leaves go.
+
 ## 2026-12-01 — PROPOSAL (Section 19): Prisma Phase 1 — four owner decisions needed before Phase 2
 
 **Problem:** Phase 1 added a Prisma layer (`prisma/schema.prisma`, `src/lib/prisma.ts`, `DATABASE_URL`) on top of the Supabase stack that AGENTS.md §3 fixes. The Phase 1 backend audit (docs/qa/backend-audit.md) found four design decisions the schema forces that only the owner can rule on. All four are logged in docs/qa/outstanding-findings.md (2026-12-01).

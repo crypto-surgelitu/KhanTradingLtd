@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { staffLoginPath } from '@/server/security/staff-gate';
 
 // Server-side defence in depth behind the middleware gate (AGENTS.md Section 8:
 // middleware alone is never enough). Role vocabulary is pending an owner
@@ -32,7 +33,7 @@ async function requireRole(allowed: readonly string[]) {
   const role = user?.app_metadata?.role;
 
   if (!user || typeof role !== 'string' || !allowed.includes(role)) {
-    redirect('/admin/login');
+    redirect(staffLoginPath());
   }
 
   return user;
