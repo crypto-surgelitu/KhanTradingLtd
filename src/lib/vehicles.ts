@@ -215,6 +215,7 @@ function emptyResult(filters: VehicleListFilters): VehicleListResult {
 
 export async function getVehicles(
   filters: VehicleListFilters,
+  options?: { featured?: boolean; limit?: number },
 ): Promise<VehicleListResult> {
   try {
     const where: Prisma.VehicleWhereInput = {};
@@ -313,19 +314,23 @@ export async function getVehicles(
         orderBy.push({ createdAt: 'desc' });
     }
 
-    const skip = (filters.page - 1) * VEHICLE_LIST_PAGE_SIZE;
+    if (options?.featured) {
+      where.featured = true;
+    }
+    const take = options?.limit ?? VEHICLE_LIST_PAGE_SIZE;
+    const skip = options?.limit ? 0 : (filters.page - 1) * VEHICLE_LIST_PAGE_SIZE;
     const [rows, total] = await prisma.$transaction([
       prisma.vehicle.findMany({
         where,
         orderBy,
         skip,
-        take: VEHICLE_LIST_PAGE_SIZE,
+        take,
       }),
       prisma.vehicle.count({ where }),
     ]);
 
     const items = rows.map(mapVehicleToList);
-    const pageCount = Math.max(1, Math.ceil(total / VEHICLE_LIST_PAGE_SIZE));
+    const pageCount = Math.max(1, Math.ceil(total / take));
     const page = Math.min(filters.page, pageCount);
     return {
       items,

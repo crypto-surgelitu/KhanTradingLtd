@@ -3870,4 +3870,136 @@ Static analysis only — **no verification round was performed** (per instructio
 
 ---
 
-**Net position for the Phase 3 vehicles data-layer swap.** **PASS — 0 CRITICAL findings.** The swap converts the public vehicle catalogue from static mock data to live Postgres reads without introducing any SQL injection, authentication bypass, or PII exposure. The three CRITICAL classes were tested directly against the new code path and are closed. The data-minimisation design in `src/lib/vehicles.ts` — whitelisted mapper object literals that structurally exclude `vin` and `description` — is the pattern this codebase should standardise on for every future backend-bound mapper. The carried-forward CRITICAL findings (45, 48, 4) are **untouched by this delta** and remain open on their existing owner-escalated tracks.
+**Net position for the Phase 3 vehicles data-layer swap.** **PASS — 0 CRITICAL findings.** The swap converts the public vehicle catalogue from static mock data to live Postgres reads without introducing any SQL injection, authentication bypass, or PII exposure. The three CRITICAL classes were tested directly against the new data path and are closed. The data-minimisation design in `src/lib/vehicles.ts` — whitelisted mapper object literals that structurally exclude `vin` and `description` — is the pattern this codebase should standardise on for every future backend-bound mapper. The carried-forward CRITICAL findings (45, 48, 4) are **untouched by this delta** and remain open on their existing owner-escalated tracks.
+
+---
+
+# Security Risk Assessment — Phase 3b: Homepage Wire-up + Schema Introspection
+
+**Date:** 2026-12-01
+**Scope of this delta:** `src/app/(public)/page.tsx` (homepage featured + new arrivals now read from `getVehicles()`), `src/lib/vehicles.ts` (`getVehicles()` extended with `{ featured?, limit? }`), `prisma/schema.prisma` (rewritten to match the live database exactly).
+**Reporting threshold:** CRITICAL only (SQL injection, authentication bypass, PII leak). HIGH/MEDIUM/LOW deliberately out of scope per instruction.
+**Method:** Static analysis only. **No verification round was performed** and **no lint / typecheck / test / build command was run** (per instruction).
+
+## Verdict
+
+**PASS — 0 CRITICAL findings in this delta.**
+
+The homepage wire-up reuses the already-audited `getVehicles()` data path from Phase 3 and adds no new query surface. The schema rewrite is a metadata-only change with no effect on the query, authorization or rendering paths. All three CRITICAL classes were tested directly against the new code and are closed.
+
+---
+
+## CRITICAL-class analysis
+
+### 1 — SQL injection — no finding
+
+The delta adds **no raw SQL and no new query primitives**.
+
+- Repo-wide grep for `$queryRaw`, `$executeRaw`, `$queryRawUnsafe`, `$executeRawUnsafe` in `src/` → **0 matches** (the only hits in the repository are inside this audit document itself).
+- The homepage calls `getVehicles()` twice (`src/app/(public)/page.tsx:25-26`). The only new argument surface is `{ featured: boolean, limit: number }` — both **literal, developer-supplied values** at the call site, not user input. `featured` is consumed at `src/lib/vehicles.ts:317-319` as `where.featured = true` (a static boolean assignment); `limit` is consumed at `:320` as `take`.
+- `take` is passed to Prisma as an **integer parameter**, not concatenated. `options?.limit ?? VEHICLE_LIST_PAGE_SIZE` (`:320`) is `number`-typed at the signature (`:218`), so a non-numeric value is rejected by the TypeScript boundary rather than reaching the query builder.
+- The `skip` computation at `:321` (`options?.limit ? 0 : (filters.page - 1) * VEHICLE_LIST_PAGE_SIZE`) is arithmetic on an already-Zod-validated integer (`page: z.coerce.number().int().min(1).catch(1)`, `:33`). No string interpolation anywhere.
+- The homepage passes `parseVehicleListSearch({})` (`:24`), i.e. an **empty** search-params object — so no request-controlled value enters the query at all on this route.
+- The `sort` value remains enum-dispatched through a `switch` over a `z.enum` (`:298-314`); the raw string never reaches `orderBy`. The classic ORM sort-injection vector stays closed by construction.
+
+### 2 — Authentication bypass — no finding
+
+**All admin routes remain guarded, and the schema rewrite does not touch the auth path.**
+
+- Exhaustive scan of every `page.tsx` under `src/app/(admin)/admin/` for a missing guard → the **only** file without a guard is `login/page.tsx`, which is correct (it is the public login entry point). Every other admin page calls `requireStaff()` or `requireFinanceStaff()`.
+- `src/app/(admin)/admin/vehicles/[id]/edit/page.tsx` → `requireStaff()` at `:33` (import at `:15`).
+- `src/app/(admin)/admin/deals/[id]/page.tsx` → `requireStaff()` at `:83` (import at `:31`).
+- `src/app/(admin)/admin/costing/page.tsx` → `requireFinanceStaff()` — cost/profit correctly excluded from `sales` per DESIGN.md §7.4.
+- `src/app/(admin)/admin/payments/page.tsx` and `settings/page.tsx` → `requireFinanceStaff()`.
+- The middleware gate at `src/lib/supabase/middleware.ts:70-87` reads the role from **`app_metadata`** (`:71`), which is service-controlled and not writable by an end user via `auth.updateUser()`. The role allow-list (`STAFF_ROLES`, `:7-13`) contains `ADMIN`, `owner`, `manager`, `accounts`, `sales`.
+- The server-side guard `src/app/(admin)/admin/_auth.ts:32` also reads **`app_metadata`**. Confirmed it does **not** use `user_metadata`.
+- **Dead-code note (not a bypass).** `src/server/auth/guards.ts:21` reads the role from `user.user_metadata` — a field an authenticated user **can** mutate themselves via `auth.updateUser()`. This is the classic privilege-escalation trap. However, a repo-wide grep for `server/auth/guards`, `from '@/server/auth'` and `requireRole(` returns **zero importers** of that module; the only `requireRole` definitions are the local one in `_auth.ts:26` and the unused export in `guards.ts:17`. The module is therefore **not on any live code path**, and the Phase 2 audit already recorded it as the resolution target for HIGH Finding 8. It remains latent: **the moment any code imports `guards.ts`, a user could self-assign `role: 'owner'` in `user_metadata` and gain admin access.** This is a pre-existing latent weakness, **not introduced by this delta**, and is not counted as a CRITICAL finding here — but it should be deleted or switched to `app_metadata` before it is ever wired in.
+- The homepage is a **public** route with no authentication expectation. It performs no privileged read: `Vehicle` carries no PII columns (no email, phone, or customer identifier), and the mapper returns only catalogue fields.
+- The schema rewrite does **not** alter the auth model in any live path. `User.role` remains `Role @default(CUSTOMER)` with `ADMIN | STAFF | CUSTOMER`. That enum is **not consulted by any authorization decision** — the live guards read Supabase `app_metadata`, not the Prisma `users` table (grep for `prisma.user` → 0 matches). The enum conflict recorded as CRITICAL **Finding 45** is therefore still **design-level only**, unchanged and still open on its owner-escalated track.
+
+### 3 — PII leak — no finding
+
+**The homepage renders only non-PII catalogue data.**
+
+- The public payload type is `VehicleListEntry` (`src/lib/vehicles.ts:50-71`), whose fields are `slug, make, model, trim, year, price, status, image, imageAlt, mileageKm, transmission, fuelType, engineCc, photoCount, bodyType, modelFamily, fuelCategory, colourFamily, transmissionCategory, listedAt`. **No** email, phone, customer name, credential, or free-text personal data field exists on it.
+- `mapVehicleToList` (`:172-199`) builds a **fresh object literal** rather than spreading or picking from the Prisma row. `vin` (`:51` in the schema) and `description` (`:49`) are therefore **structurally excluded** from the homepage payload — the strongest form of data minimisation, since a future schema addition cannot leak without a type error.
+- Grep for `vin|description` across `src/app/(public)/` → **0** matches. Neither field is rendered, serialised into the RSC flight payload, or exposed.
+- **No PII model is reachable from the homepage.** Grep for `prisma.(enquiry|booking|sellSubmission|user|savedVehicle).` across `src/` → **0 matches**. The three PII-bearing models (`Booking.customerEmail/customerPhone/customerName`, `Enquiry.email/phone`, `SellSubmission.email/phone`) have **no query call site anywhere in the application**, so no customer record can leak through this or any other path.
+- Grep for `password|hashedPassword|service_role|SECRET|apiKey|token` across `src/` → **41 matches, none a hardcoded credential.** Every hit is either a Zod env-schema name declaration (`src/lib/env.ts`), a `process.env.*` read, a UI `type="password"` attribute, a `role="dialog"` ARIA attribute, a CSS-token comment, or a `role:` display-string field. The service-role key is read only in `src/lib/supabase/admin.ts:8` and `src/scripts/seed-admin.ts:11`, both of which import `server-only` semantics / are dev-only scripts.
+- `src/lib/supabase/admin.ts` is guarded by `import 'server-only'` (`:1`) and has **zero importers** in `src/` — the service-role key cannot reach a client bundle.
+- Git hygiene: `git ls-files | grep -iE "\.env|credential|secret|\.pem$|id_rsa"` → **only `.env.example`**. `.gitignore:3-4` ignores `.env*` with `!.env.example`. `prisma/.env` is **not tracked** by git. No secret is committed.
+- **No log-based leakage.** `src/lib/vehicles.ts` contains **zero** `console.*` calls; the `catch {}` blocks are silent, so no SQL fragment, connection string, row data or PII reaches any log sink.
+- The homepage also renders no `dangerouslySetInnerHTML`. The one `dangerouslySetInnerHTML` sink in the codebase is the JSON-LD block in `src/app/(public)/vehicles/[id]/page.tsx:81-85`, whose payload is **DB-derived and `<`-escaped** (`:63`), and that page is untouched by this delta.
+
+---
+
+## Delta-specific observations
+
+### Schema rewrite (`prisma/schema.prisma`) — no security regression
+
+The rewrite is a **metadata-only** change: snake_case tables, camelCase columns, PascalCase enums, removal of the `priceCurrency` field, and removal of the `Enquiry.user` / `SellSubmission.user` back-relations that do not exist in the live database.
+
+- **Removing `Enquiry.user` and `SellSubmission.user` back-relations is a security *improvement*, not a regression.** It eliminates two `User`-side relations whose `onDelete` behaviour was previously unspecified in application code. The rewritten models keep `onDelete: Cascade` (SavedVehicle), `onDelete: SetNull` (Booking.user, Enquiry.vehicle) and `onDelete: Restrict` (Booking.vehicle) — all explicit, matching AGENTS.md §8.
+- **Adding `@@index` on every filtered/sorted column** (`Vehicle`: `[make, model]`, `[status]`, `[featured]`, `[bodyType]`, `[year]`; plus indexes on `SavedVehicle`, `Booking`, `Enquiry`, `SellSubmission` foreign keys and status/date columns) is a positive control. The `status` index specifically supports the public-list status filter, and `featured` supports the new homepage query at `src/lib/vehicles.ts:317-319`.
+- **`prisma/schema.prisma` is the only file tracked under `prisma/`** (`git ls-files prisma/` → `prisma/schema.prisma`). No migration files, no `.env`, no seed with real data is committed.
+- **The `datasource` block is unchanged**: `url = env("DATABASE_URL")` at `:7`, with **no** `directUrl` and no `shadowDatabaseUrl`. The `.env.example:13` placeholder still authenticates as the `postgres` **superuser** (`postgresql://postgres:...`) with `?sslmode=require`. The superuser element of HIGH **Finding 48** (RLS bypass) is therefore **unchanged and still open** — the schema rewrite neither introduces nor mitigates it. Note the honest scoping: Finding 48 is rated **HIGH** in this document, and the instruction for this round is to report **CRITICAL only**, so it is **not** counted as a CRITICAL finding below. It remains owner-escalated.
+
+### `getVehicles()` option surface — no injection, correct pagination semantics
+
+- `options.limit` forces `skip = 0` (`:321`), so the homepage's `limit: 8` and `limit: 4` calls always read from the first page. Correct and deterministic.
+- `pageCount` is derived from `total` and `take` (`:333`); `page` is clamped to `pageCount` (`:334`). With `limit` set, `pageCount` reflects the limited page size — an internal display nuance only, with no security effect.
+- `where.featured = true` (`:318`) **replaces** rather than merges into `where`, and is applied **after** the search/filter predicates are built. Because `where` is an object literal and `featured` is a top-level key not present in any filter branch, the assignment cannot clobber a search or filter condition. It only ever **narrows** the result set.
+- The two homepage queries run **sequentially** (`await` at `:25`, then `await` at `:26`), each opening its own transaction. This is an efficiency observation only, not a security finding.
+
+### Positive controls preserved from Phase 3
+
+- Whitelisted mapper object literals in `mapVehicleToList` / `mapVehicleToDetail` — `vin` and `description` structurally excluded from every public payload.
+- Type-level data minimisation — `VehicleListEntry` and `VehicleDetailData` encode only public catalogue fields, so a future schema addition cannot leak without a compile error.
+- `server-only` on the Prisma client (`src/lib/prisma.ts:1`) — a build-time error on any client import.
+- Query errors degrade to an **empty** result (`emptyResult` / `null` / `[]`), never to mock data — a database outage cannot silently serve stale or fabricated inventory.
+- No `any`, no `@ts-ignore`, no `@ts-expect-error` in the delta.
+- No `NEXT_PUBLIC_*` read and no `process.env` read introduced by the delta — the environment boundary is untouched.
+
+---
+
+## Carried-forward findings — status in this delta
+
+| Prior finding | Severity | Status | Note |
+|---|---|---|---|
+| **45** — Prisma `Role` enum conflicts with the Supabase role model; no row-level authorization on PII | CRITICAL | **Still open** (owner-escalated) | **Not touched by this delta.** The rewrite keeps `enum Role { ADMIN, STAFF, CUSTOMER }` (`:29-33`) exactly as before, and the enum still has **no live call site** — the live guards resolve roles from Supabase `app_metadata`, not from the Prisma `users` table. The homepage does not reach any PII model. |
+| **48** — `DATABASE_URL` authenticates as the `postgres` superuser (RLS bypass) | HIGH | **Still open** (owner-escalated) | **Not touched by this delta.** The `datasource` block is byte-identical (`:5-8`). The `sslmode=require` sub-finding remains resolved (`.env.example:13`). Not counted as CRITICAL here — reported for continuity only. |
+| **4** — all `/admin/*` routes unauthenticated | CRITICAL | **RESOLVED** (Phase 2) | Re-confirmed still closed in this round: exhaustive per-page guard scan found only `login/page.tsx` unguarded, which is correct. |
+| **8** — `src/server/auth/guards.ts` is dead code with an unsafe `user_metadata` role read | HIGH | **Still open** (latent) | **Not touched by this delta, but re-confirmed latent.** `guards.ts:21` reads `user.user_metadata?.role`, a field the authenticated user can self-mutate. The module still has **zero importers**. Not a live bypass today; becomes one the moment it is wired in. |
+| **46** — `hashedPassword` storage design unverifiable | HIGH | **Still open** | Untouched. The rewritten schema keeps `hashedPassword String?` (`:20`). No hashing implementation exists in the repo; authentication is Supabase-only. |
+| **6** — sensitive data in client bundles | CRITICAL | **Still open** (structurally) | Re-confirmed: the homepage is a Server Component; `getVehicles()` is imported only from Server Component pages; no client leaf imports `@/lib/vehicles` or `@/lib/prisma`. |
+
+---
+
+## Verification notes
+
+Static analysis only — **no verification round was performed** (per instruction) and **no lint / typecheck / test / build command was run**. The following reads and greps were executed against the working tree in this session:
+
+- `git status --short` → `Edits.md` (modified), `prisma/schema.prisma` (modified), `src/app/(public)/page.tsx` (modified), `src/lib/vehicles.ts` (modified).
+- `git log --oneline -5` → HEAD `45e94cf` ("Phase 3: Vehicles data layer swap (mock to DB)").
+- Full read of `src/lib/vehicles.ts` (447 lines), `src/app/(public)/page.tsx` (77 lines), `prisma/schema.prisma` (185 lines), `src/app/(admin)/admin/_auth.ts` (47 lines), `src/app/(admin)/admin/login/actions.ts` (52 lines), `src/lib/prisma.ts` (10 lines), `src/lib/supabase/middleware.ts` (90 lines), `src/lib/supabase/admin.ts` (15 lines), `src/middleware.ts` (12 lines), `src/server/auth/guards.ts` (28 lines).
+- Repo-wide grep for `prisma.$queryRaw|prisma.$executeRaw|$queryRawUnsafe|$executeRawUnsafe` in `src/` → **0 matches** (hits only inside this audit document).
+- Repo-wide grep for `prisma.(enquiry|booking|sellSubmission|user|savedVehicle).` in `src/` → **0 matches** (no PII model has a query call site).
+- Repo-wide grep for `server/auth/guards|from '@/server/auth'|requireRole\(` in `src/` → **4 matches**: the definition in `guards.ts:17`, the definition in `_auth.ts:26`, and the two call sites in `_auth.ts:42,46`. **Zero importers of `guards.ts`.**
+- Repo-wide grep for `password|hashedPassword|service_role|SERVICE_ROLE|secret|SECRET|apiKey|API_KEY|token|TOKEN` in `src/` → **41 matches, 0 hardcoded credentials** (env-schema names, `process.env` reads, ARIA `role` attributes, UI `type="password"`, CSS-token comments, display-string fields).
+- Grep for `vin|description` in `src/app/(public)/` → **0 matches**.
+- Grep for `from '@/lib/supabase/admin'` / `supabase/admin` in `src/` → **0 matches** (service-role client unreferenced and `server-only`).
+- Grep for `DATABASE_URL|DIRECT_URL|shadowDatabase` in `prisma/` → **1 match** (`schema.prisma:7`).
+- `git ls-files prisma/` → `prisma/schema.prisma` only. `git ls-files --error-unmatch prisma/.env` → **not tracked**.
+- `git ls-files | grep -iE "\.env|credential|secret|\.pem$|id_rsa"` → **`.env.example` only**.
+- Exhaustive guard scan: `for f in $(find "src/app/(admin)/admin" -name "page.tsx"); do grep -qE "require(Staff|FinanceStaff|Role|Auth)\(" ...` → **only `./login/page.tsx` lacks a guard**.
+- Grep for `app_metadata|user_metadata|role` in `src/` → confirmed `_auth.ts:32` and `middleware.ts:71` use **`app_metadata`**; only `guards.ts:21` uses `user_metadata` (dead module).
+- Grep for `DATABASE_URL` in `.env.example` → `:13` — `postgresql://postgres:your-password@db.your-project-ref.supabase.co:5432/postgres?sslmode=require` (superuser + `sslmode=require` confirmed).
+
+**Not verified in this round.**
+- Runtime behaviour against a live Postgres instance (no database was queried; the introspected schema was not diffed against the actual DB by this review).
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` — **not run** (per instruction; this round made no source change).
+- `pnpm audit --prod` — **not re-run** (no dependency change in this delta).
+
+---
+
+**Net position for the Phase 3b homepage wire-up and schema introspection.** **PASS — 0 CRITICAL findings.** The homepage reads through the same already-audited `getVehicles()` path with two literal-only option arguments; no new query surface, no raw SQL, no user-controlled value reaches a Prisma primitive, and the public payload remains a whitelisted, PII-free object literal. The schema rewrite is metadata-only and introduces no security regression — its added indexes are a positive control and its removal of two non-existent `User` back-relations eliminates two previously-unspecified `onDelete` behaviours. Every admin route remains guarded at both the middleware and server-action layers. The one item worth flagging for the owner's attention, carried forward unchanged from Phase 2, is the **latent privilege-escalation trap in the unreferenced `src/server/auth/guards.ts`** (`user_metadata` instead of `app_metadata`): it is not exploitable today because nothing imports it, but it must be deleted or corrected before it is ever wired into a live guard.

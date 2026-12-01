@@ -11,16 +11,19 @@ import { SellTradeBand } from "@/features/home/components/sell-trade-band";
 import { TrustStrip } from "@/features/home/components/trust-strip";
 import { VisitUsSection } from "@/features/home/components/visit-us-section";
 import { WhyChooseUs } from "@/features/home/components/why-choose-us";
-import { featuredVehicles, newArrivals } from "@/features/vehicles/mocks";
+import { getVehicles, parseVehicleListSearch } from "@/lib/vehicles";
 
 export const metadata: Metadata = {
   description: "Premium vehicles. Honest dealing. Curated for Kenyan roads.",
 };
 
 // DESIGN.md Screen 1 — Home. Sections in the specified order, server-rendered
-// (ARCHITECTURE.md Section 4). Sample vehicle data comes from the labelled
-// mock (features/vehicles/mocks.ts) until the backend query contract exists.
-export default function HomePage() {
+// (ARCHITECTURE.md Section 4). Vehicle data comes from the Prisma-backed
+// queries in src/lib/vehicles.ts (Phase 3 mock-to-DB swap).
+export default async function HomePage() {
+  const homeFilters = parseVehicleListSearch({});
+  const featured = await getVehicles(homeFilters, { featured: true, limit: 8 });
+  const recent = await getVehicles(homeFilters, { limit: 4 });
   return (
     <>
       <HeroSection />
@@ -35,7 +38,7 @@ export default function HomePage() {
             viewAllHref="/vehicles"
           />
           <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {featuredVehicles.map((vehicle) => (
+            {featured.items.map((vehicle) => (
               <li key={vehicle.slug}>
                 <VehicleCard vehicle={vehicle} />
               </li>
@@ -57,7 +60,7 @@ export default function HomePage() {
             viewAllHref="/vehicles"
           />
           <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {newArrivals.map((vehicle) => (
+            {recent.items.map((vehicle) => (
               <li key={vehicle.slug}>
                 <VehicleCard vehicle={vehicle} />
               </li>
