@@ -4,6 +4,20 @@ Shared file (AGENTS.md Section 14). Each entry records a decision, its reason, t
 
 ---
 
+## 2026-12-01 — PROPOSAL (Section 19): Prisma Phase 1 — four owner decisions needed before Phase 2
+
+**Problem:** Phase 1 added a Prisma layer (`prisma/schema.prisma`, `src/lib/prisma.ts`, `DATABASE_URL`) on top of the Supabase stack that AGENTS.md §3 fixes. The Phase 1 backend audit (docs/qa/backend-audit.md) found four design decisions the schema forces that only the owner can rule on. All four are logged in docs/qa/outstanding-findings.md (2026-12-01).
+
+**Proposals:**
+1. **Prisma and RLS.** The `DATABASE_URL` placeholder is the Supabase `postgres` superuser string, so Prisma queries bypass Row Level Security — the project's entire authorization model (AGENTS.md §8, §15). Options: (a) Prisma as an admin-only path, every call behind `requireRole()` with RLS covering the Supabase client path; (b) an RLS-aware transaction wrapper (`SET LOCAL role` + `request.jwt.claims` per request); (c) Prisma for migrations/DDL only, runtime reads/writes through the Supabase client that carries the JWT. Today nothing imports the Prisma client, so nothing is exploitable yet; the decision must land before the first real query.
+2. **One migration system.** AGENTS.md §8 requires DDL as timestamped SQL in `supabase/migrations/`. `prisma migrate` would own DDL in `prisma/migrations/` instead. Decision: keep Supabase SQL migrations authoritative and treat the Prisma schema as an ORM model of that DDL, or accept `prisma migrate` and rewrite §8.
+3. **Identity model.** `User.id` is cuid with `hashedPassword`, but Supabase Auth issues uuid ids in `auth.users`. Decision: map `User.id` to the auth uid and drop `hashedPassword` (profile table pattern), or keep the custom identity and accept a shadow-account system.
+4. **Role vocabulary.** `enum Role { ADMIN STAFF CUSTOMER }` cannot express the DESIGN.md §7.4 matrix (owner, manager, accounts, sales), and `STAFF` merges the sales/accounts split that keeps costing invisible to sales. Decision: extend the enum to the four roles (plus CUSTOMER), or keep and document a mapping.
+
+**Impact:** Without rulings, Phase 2 (first queries, auth wiring, migrations) would silently ship an RLS bypass, two migration tracks, an unjoinable identity system and an unusable role enum. The four decisions above are the complete set of owner rulings the schema currently forces; all other audit findings were fixed in-scope or are Phase 2 gates recorded in docs/qa/backend-audit.md.
+
+---
+
 ## 2026-11-28 — PROPOSAL (Section 19): Vehicles-screen design conflicts awaiting owner ruling
 
 **Problem:** The approved Stitch Vehicles export (Screen `497bcdc6d84847eda291440767199d3e`) conflicts with `DESIGN.md` in three small places: (1) its colour-filter swatches use two paint hexes outside the token set (`#1A2E44` Navy Blue, `#5C1D24` Wine Red); (2) its vehicle card shows the drive train as the 4th spec chip while `DESIGN.md` Section 4 specifies engine size there (and folds engine into the fuel label, e.g. "Diesel (2.8L)"); (3) it omits the Mileage and Drive filters that `DESIGN.md` Screen 2 lists. The owner's task said to replicate the Stitch export exactly while using tokens only.

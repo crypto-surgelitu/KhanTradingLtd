@@ -1,2 +1,8 @@
 allowBuilds:
   esbuild: true
+  prisma: true
+  "@prisma/client": true
+  "@prisma/engines": true
+overrides:
+  effect: 3.22.1
+  deepmerge-ts: 8.0.0

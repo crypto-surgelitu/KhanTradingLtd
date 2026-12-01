@@ -1386,3 +1386,904 @@ Three properties confirmed: (a) the replacement literal's runtime value is the 6
 | **43** - money typed as a JS float | LOW | **Still open.** `detail-mocks.ts:42`; `page.tsx:48`. | **Out of scope (backend)** - the type must match the `numeric(14,2)` contract the backend defines. |
 | **44** - route param used as a "vehicle id" | LOW | **Effectively resolved.** `useSavedVehicles` already enforced `SLUG_PATTERN` on the write path (`use-saved-vehicles.ts:12, 73`); the page-level schema now applies the same rule upstream, so the id reaching `vehicle-quick-actions.tsx:17` is a validated slug. The stale TODO comment at `vehicle-quick-actions.tsx:8-10` remains. | **In scope (frontend)** for the comment only. |
 | **4** - all `/admin/*` routes unauthenticated | CRITICAL | **Still open** (carried forward). | **Out of scope (backend)** - requires `src/app/(admin)/admin/layout.tsx` with `await requireAuth()` and an enforcing `src/middleware.ts`. |
+
+---
+---
+
+# Security Risk Assessment — Phase 1 Prisma / Backend Layer
+
+**Scope:** Working-tree delta — `prisma/schema.prisma` (NEW), `prisma/.env` (NEW), `src/lib/prisma.ts` (NEW), `.env.local` (NEW), `.env.example` (MODIFIED), `pnpm-workspace.yaml` (MODIFIED), `package.json` (MODIFIED), `pnpm-lock.yaml` (MODIFIED). Plus a targeted regression sweep of `src/`, `supabase/`, and the existing auth/secret surface.
+**Assessor:** Security Risk Assessor (read-only)
+**Date:** 2026-12-01
+**Model:** `opencode-go/minimax-m3` (identity verified before assessment)
+**Repo state:** HEAD `1cb1d46`; working tree: 4 modified tracked files + 3 untracked paths (`prisma/`, `src/lib/prisma.ts`, `.env.local`)
+**Prior audit:** Phase 2 + Phase 3 sections above — **retained, not superseded**
+
+---
+
+## Executive summary
+
+**Original verdict (2026-12-01, first pass): FAILED for this delta — 1 CRITICAL, 3 HIGH.**
+
+**Verification-round verdict (2026-12-01, second pass): the dependency-supply-chain failure is now CLOSED; the authorization-design failure remains and is owner-gated.**
+
+| Item | First pass | After verification round |
+|---|---|---|
+| CRITICAL | 1 (F45) | **1** — F45 unchanged, escalated to owner |
+| HIGH | 3 (F46, F47, F48) | **2** — F47 **RESOLVED**; F46 unchanged (escalated); F48 **partially resolved** (superuser part escalated) |
+| HIGH dependency advisories in `pnpm audit` | 16 | **14** — `effect` and `deepmerge-ts` both cleared |
+| Total `pnpm audit` advisories | 49 | **47** |
+
+The Prisma layer introduces **no** new secret leaks, **no** new XSS or injection sinks, **no** new client-bundle exposure, and **no** new IDOR surface in code. It is, on its own, a **clean, inert addition**: the `PrismaClient` is correctly sealed behind `server-only`, no client component imports it, and the schema uses Prisma's parameterised query builder exclusively (zero raw-SQL sinks).
+
+The remaining failure is in the **schema's authorization design**, which requires an owner ruling and is already logged as escalated.
+
+**Verified RESOLVED in this round:** F47 (`effect` ReDoS), F50 (Prisma CLI in runtime `dependencies`), F55 (missing `postinstall` hook), F53's money element (`Vehicle.price` → `Decimal(14,2)` + `priceCurrency`), and F48's `sslmode=require` element. **NEW advisory found and cleared during the fix:** `deepmerge-ts` <8.0.0 (GHSA-ggr8-5vv4-36mx, HIGH) via `@prisma/config` — overridden to the patched `8.0.0`.
+
+**Still open, owner-gated:** F45 (role enum), F46 (`hashedPassword`/identity), F48's superuser/RLS-bypass element, F51 (`DATABASE_URL` env validation), F52 (lockout/verification fields), F54 (slot model / `INCOMING`), F49 (PII soft-delete/audit).
+
+| # | Severity | Finding |
+|---|---|---|
+| **45** | **CRITICAL** | `prisma/schema.prisma` — `Role` enum (`ADMIN`/`STAFF`/`CUSTOMER`) **does not match** the existing Supabase role model (`owner`/`manager`/`accounts`/`sales`). A role-mapping defect at the Prisma boundary therefore grants the **wrong** privilege tier. Compounded by `User.role` having no write-path restriction and there being **no** row-level authorization on `Booking` / `Enquiry` / `SellSubmission` PII. **🔺 ESCALATED to owner — STILL OPEN** (logged `docs/qa/outstanding-findings.md` 2026-12-01; owner ruling pending). |
+| **46** | **HIGH** | `prisma/schema.prisma:15` — `hashedPassword String?` is **nullable** and there is **no** `passwordVersion`, no algorithm/parameters field, and no per-user salt column. Password storage is unverifiable from the schema and cannot support credential rotation or algorithm migration. No hashing library is installed at all. **🔺 ESCALATED to owner — STILL OPEN** (logged `docs/qa/outstanding-findings.md` 2026-12-01; owner ruling pending). |
+| **47** | **HIGH** | `pnpm-lock.yaml:1506` — transitive `effect@3.21.0` (via `prisma` → `@prisma/config@6.19.3`) is **inside** the vulnerable range `<=3.22.0` for **GHSA-7589-6fvf-x4pw** (ReDoS). Prisma 6.19.3's own release notes state the release "updates the `effect` dependency to resolve a security vulnerability", yet `@prisma/config@6.19.3` **pins `effect` to exactly `3.21.0`** while the patched `3.22.1` exists on npm. The shipped patch does not carry the fix. **✅ RESOLVED 2026-12-01** — `pnpm.overrides` forces `effect: 3.22.1` (patched); resolved version verified `3.22.1`; advisory cleared from `pnpm audit`. |
+| **48** | **HIGH** | `prisma/schema.prisma` / `.env.example:23` / `prisma/.env:3` — the `DATABASE_URL` placeholder uses the `postgres` superuser and omits `sslmode=require`. Combined with the schema's lack of row-level authorization, a single leaked connection string yields **full read/write of all PII** and bypasses Supabase RLS entirely. **⚠️ PARTIALLY RESOLVED 2026-12-01** — the `sslmode=require` part is **RESOLVED** in all three placeholders; the **superuser / RLS-bypass part remains OPEN** and is **ESCALATED to owner** (`docs/qa/outstanding-findings.md` 2026-12-01). |
+| **49** | **MEDIUM** | `prisma/schema.prisma` — PII columns (`customerEmail`, `customerPhone`, `customerName`, `email`, `phone`) are **unencrypted, unindexed, non-redacted**, and there is no `deletedAt` soft-delete or audit-log table, contradicting `AGENTS.md` §8 (Kenya Data Protection Act 2019) and §7.4. |
+| **50** | **MEDIUM** | `pnpm-workspace.yaml:3-5` — `allowBuilds` grants **postinstall script execution** to `prisma`, `@prisma/client`, and `@prisma/engines`. `prisma` (the CLI) is a **runtime `dependencies`** entry, not a devDependency, widening the install-script trust boundary. **✅ RESOLVED 2026-12-01** — the CLI is now in `devDependencies`; `allowBuilds` entries retained as required by the Prisma install scripts. |
+| **51** | **MEDIUM** | `src/lib/prisma.ts` — `process.env.NODE_ENV` is read outside `src/lib/env.ts`, violating `AGENTS.md` §7 ("Environment variables are read **only** through `src/lib/env.ts`"). `DATABASE_URL` is **not** in the Zod `envSchema` at all, so a missing/invalid value fails late, at first query, with an opaque error. **⏳ STILL OPEN** — `src/lib/prisma.ts:10` still reads `process.env.NODE_ENV`; `DATABASE_URL` still absent from `src/lib/env.ts`. |
+| **52** | **MEDIUM** | `prisma/schema.prisma:14` — `User.role` has `@default(CUSTOMER)` and `User.email` is the **sole** identity key, but there is **no** `emailVerified`, **no** account-lockout, **no** `failedLoginAttempts`, and **no** `lastLoginAt`. The schema therefore cannot express email-verification or brute-force lockout policy. **⏳ STILL OPEN** — no `emailVerified` / `failedLoginAttempts` / `lastLoginAt` columns. |
+| **53** | **LOW** | `prisma/schema.prisma:45` — `Vehicle.images String[]` is a Postgres `text[]` with **no** validation of count, order, or URL scheme; a `String[]` cannot enforce a cover-image invariant. `Vehicle.price Int` is a **32-bit integer**, diverging from the `numeric(14,2)` money contract in `AGENTS.md` §8 (and cannot represent its full range). **✅ RESOLVED 2026-12-01 (money part)** — `Vehicle.price` is now `Decimal? @db.Decimal(14, 2)` with `priceCurrency String @default("KES")`; the `images String[]` cover-invariant part remains open. |
+| **54** | **LOW** | `prisma/schema.prisma` — `Booking.date` is an unconstrained single `DateTime`; there is no `endsAt`/duration, no double-booking exclusion, and no slot model. `VehicleStatus` has **no** `INCOMING` state (the `DESIGN.md` §7 status set is `in_stock`/`reserved`/`sold`/`incoming`). **⏳ STILL OPEN** — no `endsAt`, no `INCOMING`, no `NO_SHOW`. |
+| **55** | **LOW** | `pnpm-lock.yaml` — the generated Prisma client lives **inside** the pnpm store (`node_modules/.pnpm/@prisma+client@6.19.3_.../node_modules/.prisma/client`), not at `node_modules/.prisma/client`. There is **no** `postinstall`/`prisma generate` script in `package.json`, so a clean CI install can silently produce a **stale or absent** client. **✅ RESOLVED 2026-12-01** — `postinstall: "prisma generate"` added to `package.json` and verified working. |
+| **56** | **INFO** | Placeholder credentials in `prisma/.env` and `.env.local` are **not** a secret leak (verified — see "Secret-leak verification" below). `prisma/.env` **is** correctly gitignored by the existing `.env` pattern. No action required for the placeholders themselves. |
+| **57** | **INFO** | `prisma/.env` and `.env.local` create a **two-file secret-duplication hazard**: the Prisma CLI does not read `.env.local`, so `DATABASE_URL` must be maintained in two places. The `.env.example` comment at `:21-22` documents this, but a copy-paste divergence would produce a CLI/runtime credential mismatch. |
+| **58** | **INFO** | `docs/DATABASE.md`, `docs/API.md`, `docs/ARCHITECTURE.md` absent; no `docs/DECISIONS.md` entry for the Prisma introduction. |
+
+---
+
+## Detailed findings
+
+### 45 — CRITICAL — Prisma `Role` enum conflicts with the existing Supabase role model; no row-level authorization on PII
+
+**Files:** `prisma/schema.prisma:14`, `:24-28`, `:101-116`, `:125-139`, `:148-163`; `src/server/auth/guards.ts:4`
+
+**Evidence.** The Prisma schema introduces a three-value role enum:
+
+```prisma
+// prisma/schema.prisma:24-28
+enum Role {
+  ADMIN
+  STAFF
+  CUSTOMER
+}
+```
+
+The codebase's **existing, authoritative** role model is a different five-value set:
+
+```ts
+// src/server/auth/guards.ts:4
+export type Role = 'owner' | 'manager' | 'accounts' | 'sales'
+```
+
+These are **not** isomorphic and have **no** mapping table anywhere in the repository (verified: `grep -rn "prisma" src/` returns only `src/lib/prisma.ts`; `docs/API.md` does not exist). The collision is material:
+
+- `owner` and `manager` are **distinct** privilege tiers in `DESIGN.md` §7.4. A single `ADMIN` value collapses them.
+- `accounts` (read-only on customers, full on payments/costing) and `sales` (no costing/profit) are **different** roles with **different** PII visibility. Collapsing both into `STAFF` makes a "sales" account indistinguishable from an "accounts" account.
+- `DESIGN.md` §7.4 states: *"Costing and profit data is invisible to `sales` and to the public, **enforced by RLS, not by the UI**."* The Prisma layer introduces a **second, parallel** authorization mechanism (an application-level `role` column) that bypasses Supabase RLS entirely, because a raw Postgres connection through `DATABASE_URL` is not subject to Supabase RLS at all.
+
+**Compounding factors.**
+
+1. **The Prisma connection bypasses Supabase RLS.** `prisma/schema.prisma:5-8` points at the same Postgres database via `env("DATABASE_URL")`. Supabase Row Level Security is a Postgres feature, so RLS *does* apply to Prisma queries **only if** the Prisma role is a non-superuser subject to those policies. The placeholder URL authenticates as `postgres` — the **superuser**, which **bypasses RLS entirely** (superuser/BYPASSRLS exemption). Every RLS policy described in `AGENTS.md` §8 becomes **unenforceable** the moment queries flow through this connection string. See Finding 48.
+
+2. **No row-level authorization on PII models.** `Booking` (`:101-116`), `Enquiry` (`:125-139`) and `SellSubmission` (`:148-163`) each carry `customerEmail` / `customerPhone` / `customerName`. There is **no** `ownerId`-scoped visibility constraint, no tenant scoping, and no policy table. Any code path that can reach `prisma.booking.findMany()` returns **all** customers' phone numbers and emails.
+
+3. **No enforcement point exists yet.** `requireAuth()` and `requireRole()` in `src/server/auth/guards.ts` have **zero call sites** (verified: `grep -rn "requireRole\|requireAuth" src/ | grep -v guards.ts` → no matches). There is still **no** `src/app/(admin)/admin/layout.tsx` (verified: `find "src/app/(admin)" -name "layout.tsx"` → no results). So there is currently **no** server-side authorization gate anywhere in the application, and the new Prisma schema provides no substitute.
+
+**Impact.** A role-mapping defect at the Prisma boundary silently grants the wrong privilege tier — e.g. mapping Supabase `sales` → Prisma `STAFF` → treated as `ADMIN` would expose costing/profit to sales staff, exactly the control `DESIGN.md` §7.4 mandates. Because there is no mapping table and no automated test, such a defect is undetectable by tooling.
+
+**Required control.** Define and enforce a single authoritative mapping between the Supabase `Role` (`owner|manager|accounts|sales`) and the Prisma representation; keep `owner`/`manager`/`accounts`/`sales` distinguishable (or document the exact collapse and prove the compensating control). Every read path must pass through one central guard that resolves the caller's role **before** the query, and the Prisma connection must run as a **non-superuser** role subject to RLS.
+
+---
+
+### 46 — HIGH — `hashedPassword` storage design is unverifiable and rotation-incapable
+
+**File:** `prisma/schema.prisma:15`
+
+**Evidence.**
+
+```prisma
+// prisma/schema.prisma:10-17
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String?
+  role            Role      @default(CUSTOMER)
+  hashedPassword  String?    // <-- nullable, no algorithm/params/salt metadata
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+```
+
+**No hashing library is installed.** Verified: `package.json` dependencies contain no `bcrypt`, `argon2`, `scrypt`, or `@node-rs/argon2`; `pnpm-lock.yaml` has no such entry; and `grep -rn "hashedPassword|bcrypt|argon2|scrypt|password" src/` returns only the `PasswordInput` UI component (`src/components/shared/password-input.tsx`), the admin login page's **placeholder** copy (`src/app/(admin)/admin/login/page.tsx:59, 65` — the page explicitly says the auth server action is *not yet implemented*), and a comment. **There is no password verification implementation anywhere in the codebase.**
+
+**Specific weaknesses in the column design:**
+
+| Weakness | Consequence |
+|---|---|
+| `hashedPassword String?` is **nullable** | A `User` row can exist with no credential at all. Distinguishing "passwordless/OAuth-only account" from "account whose password was wiped" requires an out-of-band convention that the schema does not encode. |
+| No `passwordVersion` / `algorithm` / `parameters` column | A future algorithm migration (e.g. Argon2id → bcrypt, or a cost-parameter bump) has **no way to record which algorithm a given hash used**, forcing a forced-reset for every user on migration. |
+| No per-user `salt` column | Argon2id and bcrypt embed the salt in the hash string, so this is acceptable for those — but it makes the schema **algorithm-dependent**, and there is no field to hold a pepper or a separate salt for a `scrypt`/`PBKDF2` design. |
+| No `passwordChangedAt` | Cannot implement "password older than N days must be reset", and cannot distinguish "hash leaked at time T" from "hash never changed since account creation" during incident response. |
+| No `failedLoginAttempts` / `lockedUntil` | See Finding 52 — brute-force lockout cannot be expressed. |
+| No `emailVerified` / `emailVerifiedAt` | See Finding 52 — account creation cannot distinguish a verified identity from an unverified one. |
+
+**Impact.** The schema, as written, cannot demonstrate that passwords are stored correctly, cannot support algorithm migration or rotation, and cannot support credential-stuffing or brute-force defences. Any implementation that follows this schema will likely store a bare hash string in a single untyped `String?` column, with no schema-level way to validate that the value is a hash rather than a plaintext password.
+
+**Required control.** Constrain the design to a single audited KDF (Argon2id preferred), store the encoded hash with its algorithm and cost parameters in the same column, add `passwordChangedAt`, `failedLoginAttempts`, `lockedUntil`, and `emailVerifiedAt`, and make `hashedPassword` non-nullable for credential-bearing accounts. Because `role` and `hashedPassword` live in the same table as public customer PII, a future `findMany()` over `User` risks returning credential material to a caller that does not need it — the credential column should be excluded from any default read path.
+
+---
+
+### 47 — HIGH — Transitive `effect@3.21.0` remains inside the vulnerable range; Prisma's shipped "fix" does not carry the patch
+
+**Files:** `pnpm-lock.yaml:1506`, `:3804`, `:4657`; `package.json:25`
+
+**Evidence.** Prisma 6.19.3 was selected specifically because it is a **security patch release**. The upstream release notes for 6.19.3 state:
+
+> *"Today, we are issuing a 6.19.3 patch release in the Prisma 6 release line. It updates the `effect` dependency to resolve a security vulnerability."*
+> — https://github.com/prisma/orm/releases/tag/6.19.3
+
+However, the resolved dependency tree is:
+
+```
+pnpm why effect
+effect@3.21.0
+└─┬ @prisma/config@6.19.3
+  └─┬ prisma@6.19.3
+    ├─┬ @prisma/client@6.19.3
+    │ └── khan-trading-ltd@0.1.0 (dependencies)
+    └── khan-trading-ltd@0.1.0 (dependencies)
+```
+
+Verified directly against the installed package:
+
+```
+@prisma/config@6.19.3 → dependencies.effect = "3.21.0"   (exact pin)
+npm view @prisma/config@6.19.3 dependencies.effect  →  3.21.0
+npm view effect@3.22.1 version                      →  3.22.1   (patched version exists)
+```
+
+The advisory **GHSA-7589-6fvf-x4pw** ("Effect: ReDoS in Schema.TemplateLiteral compiled regex") declares:
+
+- vulnerable versions: `<=3.22.0`
+- patched versions: `>=3.22.1`
+- severity: **high**
+
+`effect@3.21.0` is squarely inside the vulnerable range. `pnpm audit` confirms it:
+
+```
+HIGH | effect | 3.21.0 | dev=false
+  GHSA-7589-6fvf-x4pw
+  "Effect: ReDoS in Schema.TemplateLiteral compiled regex"
+  vulnerable_versions: "<=3.22.0"  patched_versions: ">=3.22.1"
+```
+
+**Impact.** The stated purpose of pinning to 6.19.3 — obtaining the `effect` security fix — is **not achieved** by the shipped dependency graph. The release updated the *range declaration* but the resolved version still predates the patched line.
+
+**Exploitability assessment.** The `effect` ReDoS is reachable only via `@prisma/config`, which is a dependency of the **`prisma` CLI**, **not** of `@prisma/client` (verified: `@prisma/client`'s `dependencies` is `undefined`; it has no `@prisma/config` dependency). Therefore:
+
+- The **running Next.js application** does **not** load `effect` → the ReDoS is **not** reachable from a request handler.
+- The **Prisma CLI** does load it (`prisma generate`, `prisma migrate`) → a ReDoS is reachable if untrusted input is fed into a Prisma config `TemplateLiteral`. This is a **developer/CI workstation** risk, not a production runtime risk, given the current config contains no `TemplateLiteral`.
+- **However**, `prisma` is listed under **`dependencies`**, not `devDependencies` (`package.json:25`). In a container build that installs production dependencies (`pnpm install --prod`) — which is the common Vercel/Docker pattern — the CLI and its vulnerable `effect` **are** installed and the CLI **is** on the attack surface for any build-time invocation.
+
+**Required control.** Because `prisma` is a build/dev tool only, it belongs in `devDependencies` (see Finding 50). Independently, verify the `effect` resolution is forced to `>=3.22.1` via a `pnpm.overrides` entry, or confirm with upstream that the `effect` ReDoS is not reachable through the `prisma` CLI's config surface. Re-run `pnpm audit` after any override and confirm the `effect` advisory is cleared.
+
+#### ✅ RESOLUTION — 2026-12-01 — RESOLVED (verified)
+
+Both required controls were applied and independently re-verified by the Security Risk Assessor in a fresh verification pass.
+
+**Control 1 — `pnpm.overrides` forces the patched `effect`.** `pnpm-workspace.yaml` now carries:
+
+```yaml
+overrides:
+  effect: 3.22.1
+  deepmerge-ts: 8.0.0
+```
+
+Verification output:
+
+```
+$ pnpm why effect
+effect@3.22.1
+└─┬ @prisma/config@6.19.3
+  └─┬ prisma@6.19.3
+    ├─┬ @prisma/client@6.19.3
+    │ └── khan-trading-ltd@0.1.0 (dependencies)
+    └── khan-trading-ltd@0.1.0 (devDependencies)
+
+Found 1 version of effect
+```
+
+`pnpm-lock.yaml:9` records `effect: 3.22.1` under `overrides:`, and `pnpm-lock.yaml:3808` resolves `@prisma/config@6.19.3 → effect: 3.22.1`. **Exactly one** version of `effect` is present in the tree — no vulnerable copy survives anywhere.
+
+**Control 2 — the CLI is out of the production install path.** See Finding 50 below; `prisma` is now a `devDependency`, so `effect` reaches the production tree only through the CLI, which is never installed by `pnpm install --prod`.
+
+**Advisory cleared.** `pnpm audit --json` no longer contains an `effect` entry. The remaining advisory modules are `cross-spawn`, `esbuild`, `glob`, `minimatch`, `next`, `postcss`, `tinypool`, `vite`, `vitest`, `zod` — **`effect` is absent**. Total advisories fell from **49** (critical 7, high 16, moderate 23, low 3) to **47** (critical 7, **high 14**, moderate 23, low 3), i.e. exactly two HIGH advisories cleared.
+
+**Note on the fix's side effect.** The override was applied to the **workspace root** (`pnpm-workspace.yaml`), which is the correct location for pnpm v9+ — `package.json`-level `pnpm.overrides` would have been ignored by the workspace resolver. Confirmed working via the lockfile's own `overrides:` block.
+
+**Residual risk:** none material. The remaining `next` advisories are pre-existing and out of scope (already escalated to the owner in `docs/qa/outstanding-findings.md`, dated 2026-11-30).
+
+---
+
+### 48 — HIGH — `DATABASE_URL` uses the `postgres` superuser and omits `sslmode=require`
+
+**Files:** `.env.example:23`, `prisma/.env:3`, `.env.local:6`, `prisma/schema.prisma:5-8`
+
+**Evidence.** All three copies of the connection string are identical:
+
+```
+DATABASE_URL="postgresql://postgres:[YOUR-PASSWORD]@db.[YOUR-PROJECT-REF].supabase.co:5432/postgres"
+```
+
+Three distinct problems:
+
+1. **Superuser authentication.** The role is `postgres` — the Postgres superuser, which on Supabase **bypasses Row Level Security**. Every RLS policy that `AGENTS.md` §8 mandates as the primary authorization control ("Row Level Security is enabled on every table, default deny") becomes **unenforceable** for any query issued through this connection. This is the mechanism that turns Finding 45 from a design weakness into an actual authorization bypass.
+
+2. **No `sslmode=require`.** Supabase's pooled/direct Postgres endpoints require TLS. Prisma's default for `postgresql://` URLs is `sslmode=prefer`, which **silently falls back to plaintext** if the server does not negotiate TLS. The database credential and all PII would then traverse the network unencrypted. The URL should carry `?sslmode=require` (and, if a connection pooler such as PgBouncer is used, `?pgbouncer=true&connection_limit=N`).
+
+3. **No `connection_limit` and no `DIRECT_URL`.** Under serverless concurrency each request may open its own Postgres connection, exhausting Supabase's connection ceiling and causing an outage (availability risk). The standard Prisma+Supabase pattern separates `DATABASE_URL` (pooled, port 6543) from `DIRECT_URL` (direct, port 5432) for migrations.
+
+**Impact.** A leaked `DATABASE_URL` — via a `.env` misfire, a CI log, an error message, or a backup — yields an attacker **unrestricted read/write access to the entire database**, bypassing RLS, including all customer PII (`Booking.customerEmail`, `Booking.customerPhone`, `Enquiry.email`, `Enquiry.phone`, `SellSubmission.email`, `SellSubmission.phone`) and all credential hashes. The same string also grants write access to `Vehicle` inventory and to `User.role` — i.e. **privilege escalation**, since `role` is a plain column with no write-path restriction.
+
+**Required control.** Use a dedicated **non-superuser** Postgres role scoped to the application schema, with `sslmode=require` enforced in the URL, and a `DIRECT_URL` for migrations. Add `DATABASE_URL` to the Zod `envSchema` in `src/lib/env.ts` (see Finding 51) so a malformed or non-TLS URL fails at startup rather than at first query.
+
+#### ⚠️ PARTIAL RESOLUTION — 2026-12-01 — `sslmode` part RESOLVED; superuser part ESCALATED and STILL OPEN
+
+**Part 2 of the finding — `sslmode=require` — ✅ RESOLVED and verified.** All three `DATABASE_URL` placeholders now terminate in `?sslmode=require`:
+
+```
+$ grep -rn "DATABASE_URL" .env.example .env.local prisma/.env | grep -i sslmode
+.env.example:23:DATABASE_URL="postgresql://postgres:[YOUR-PASSWORD]@db.[YOUR-PROJECT-REF].supabase.co:5432/postgres?sslmode=require"
+.env.local:6:DATABASE_URL="postgresql://postgres:[YOUR-PASSWORD]@db.[YOUR-PROJECT-REF].supabase.co:5432/postgres?sslmode=require"
+prisma/.env:3:DATABASE_URL="postgresql://postgres:[YOUR-PASSWORD]@db.[YOUR-PROJECT-REF].supabase.co:5432/postgres?sslmode=require"
+
+$ grep -rn "DATABASE_URL=" .env.example .env.local prisma/.env src/ | grep -v "sslmode=require"
+(no matches)
+```
+
+A sweep for **any** `DATABASE_URL` assignment lacking `sslmode=require` across the three env files and `src/` returns **no matches**. Prisma's `sslmode=prefer` silent-plaintext fallback is therefore closed for the documented connection string.
+
+**Part 1 — superuser authentication / RLS bypass — 🔺 STILL OPEN, ESCALATED to owner.** The URL still authenticates as `postgres`, which bypasses Supabase RLS entirely. This is the **most severe** element of Finding 48 and it is **not** resolved by the `sslmode` change. It is logged for owner ruling in `docs/qa/outstanding-findings.md` (2026-12-01, `docs/qa/backend-audit.md` + `docs/qa/security-audit.md`, CRITICAL) and proposed as Decision 1 in `docs/DECISIONS.md` (2026-12-01 PROPOSAL). The owner must choose one of: (a) Prisma as an admin-only path behind `requireRole()` with RLS covering the Supabase client path; (b) an RLS-aware transaction wrapper (`SET LOCAL role` + `request.jwt.claims`); (c) Prisma for migrations/DDL only.
+
+**Part 3 — no `connection_limit` / no `DIRECT_URL` — ⏳ STILL OPEN.** Not in scope of this fix round.
+
+**Reclassification:** Finding 48 remains **HIGH**. The `sslmode` sub-finding is closed; the superuser/RLS-bypass sub-finding — which is what makes this finding dangerous rather than merely untidy — remains open and owner-gated.
+
+---
+
+### 49 — MEDIUM — PII stored unencrypted with no soft-delete, redaction, or audit trail
+
+**Files:** `prisma/schema.prisma:101-116`, `:125-139`, `:148-163`
+
+**Evidence.**
+
+```prisma
+// prisma/schema.prisma:101-116
+model Booking {
+  id            String        @id @default(cuid())
+  userId        String?
+  vehicleId     String
+  customerName  String
+  customerEmail String
+  customerPhone String
+  date          DateTime
+  notes         String?
+  status        BookingStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+  user          User?         @relation(...)
+  vehicle       Vehicle       @relation(...)
+  @@index([vehicleId])
+  @@index([status])
+}
+```
+
+`Enquiry` (`:125-139`) and `SellSubmission` (`:148-163`) carry the same `name` / `email` / `phone` triple.
+
+**Gaps against `AGENTS.md` §8 and the Kenya Data Protection Act, 2019:**
+
+| Required control | Status in schema |
+|---|---|
+| *"Financial and customer records are never hard-deleted. Use `deleted_at` (soft delete) for deals, payments, customers and documents."* | **Absent.** No `deletedAt` on `Booking`, `Enquiry`, `SellSubmission` or `User`. Deleting a customer record is a hard delete, and the `onDelete: SetNull` / `Cascade` relations confirm data loss is possible. |
+| *"Audit log table for sensitive events... Log who, what, when, before and after."* | **Absent.** No `AuditLog` model in `prisma/schema.prisma`. |
+| *"log access to documents"* / *"support export and deletion requests"* | **Not expressible.** Without `deletedAt` and an audit model, the data-export/deletion-request workflow in `DESIGN.md` Screen 12A cannot be implemented against this schema. |
+| *"never write personal data to logs"* | **Not enforceable at the schema layer.** |
+
+**Additional schema-level privacy weaknesses:**
+
+- **No email/phone normalisation or uniqueness.** `User.email` is `@unique`, but `Booking.customerEmail` / `Enquiry.email` / `SellSubmission.email` are free-text and unindexed, so case-variant duplicates (`A@x.com` vs `a@x.com`) silently split one person's records across rows and defeat any future dedupe or rate-limit by email.
+- **No partial/expression index** on `Booking.customerEmail` or `Booking.customerPhone`, so a lookup is a sequential scan of PII — an operational inefficiency and a timing side-channel.
+- **No `@@index` on `Booking.userId`**, `Enquiry.userId`, or `SellSubmission.userId`, despite these being the natural per-customer access paths. Their absence forces full-table scans for any customer-scoped query.
+- **`notes String?` / `message String` / `description String?`** are unbounded `text` columns with **no** length cap. An attacker can submit multi-megabyte strings (storage amplification) and, when rendered, unbounded output.
+- **No encryption-at-rest or field-level protection** for the PII columns.
+
+**Required control.** Add `deletedAt` to customer/PII models, add an `AuditLog` model, normalise and index email/phone, add the missing foreign-key indexes, and bound the free-text lengths at the schema and Zod layers.
+
+---
+
+### 50 — MEDIUM — `allowBuilds` grants install-script execution to three packages; `prisma` CLI in runtime dependencies
+
+**Files:** `pnpm-workspace.yaml:1-5`, `package.json:25`
+
+**Evidence.**
+
+```yaml
+# pnpm-workspace.yaml
+allowBuilds:
+  esbuild: true
+  prisma: true
+  "@prisma/client": true
+  "@prisma/engines": true
+```
+
+`allowBuilds` is pnpm's acknowledgement mechanism that permits a package's **install scripts** (`postinstall`, `preinstall`) to execute. Granting it to four packages widens the **install-time code-execution** trust boundary. This is necessary for Prisma (its postinstall downloads and verifies the query engine binary), but the blast radius is larger than required:
+
+- `prisma` (the **CLI**) is placed in **`dependencies`** (`package.json:25`), not `devDependencies`. The CLI is a build-time tool; it has no business in a production dependency tree.
+- `@prisma/client`'s postinstall downloads the engine from `binaries.prisma.sh`. The engine is verified by **checksum** — the lockfile records `@prisma/engines-version@7.1.1-3.c2990dca591cba766e3b7ef5d9e8a84796e47ab7` (`pnpm-lock.yaml:604`). That checksum-pinned version is the legitimate artifact for 6.19.3 and matches the upstream issue record for 6.19.3 Linux engine checksums, so **no integrity anomaly** was found here.
+
+**Risk.** With `prisma` in `dependencies`, a production install (`pnpm install --prod`) executes the CLI's install script and pulls in `@prisma/config` → the vulnerable `effect@3.21.0` (Finding 47) and the `prisma` **CLI surface** into the production image. Any future supply-chain compromise of `prisma` or `@prisma/config` would execute in that context.
+
+**Required control.** Move `prisma` to `devDependencies`; keep `@prisma/client` and `@prisma/engines` in `dependencies`; consider restricting `allowBuilds` to only the packages that genuinely need it. The `allowBuilds` entries are correct in principle — the concern is scope, not their existence.
+
+#### ✅ RESOLUTION — 2026-12-01 — RESOLVED (verified)
+
+`prisma` (the CLI) is now a **devDependency**; `@prisma/client` remains a **runtime dependency**. Verified in `package.json`:
+
+```json
+"dependencies":    { ..., "@prisma/client": "^6.19.3" },
+"devDependencies": { ..., "prisma": "6.19.3" }
+```
+
+Confirmed independently in `pnpm-lock.yaml` — the `importers` block lists `@prisma/client` under `dependencies` (line 21) and `prisma` under `devDependencies` (line 87, `specifier: 6.19.3`).
+
+**Why this closes the finding.** The CLI is the only path to the vulnerable transitive packages. The lockfile's `snapshots` section proves the chain is now **dev-only**:
+
+```
+$ pnpm why effect
+effect@3.22.1
+└─┬ @prisma/config@6.19.3
+  └─┬ prisma@6.19.3          <-- CLI, now a devDependency
+```
+
+and `@prisma/client@6.19.3` has **no `dependencies` block at all** (only `peerDependencies: { prisma: '*', typescript: '>=5.1.0' }` with `prisma` marked `optional`). Therefore a `pnpm install --prod` — the common Vercel/Docker pattern — installs `@prisma/client` and **not** `prisma`, `@prisma/config`, `effect`, or `deepmerge-ts`.
+
+**`allowBuilds` scope.** The three `allowBuilds` entries (`prisma`, `@prisma/client`, `@prisma/engines`) are retained. This is **correct and required**: Prisma's install scripts download/extract the query and schema engine binaries, and `pnpm` blocks unapproved build scripts by default. Removing them breaks `prisma generate`. The original concern — that the CLI's install scripts are in the runtime trust boundary — is closed by the dev/prod split above, not by deleting the `allowBuilds` entries. `@prisma/engines` is reachable only through the CLI, so it is likewise dev-only.
+
+**Residual risk:** `pnpm install --prod` still runs `postinstall`, which invokes `prisma generate` (see Finding 55). In a `--prod` install the CLI binary is absent, so `postinstall` would fail unless the platform installs dev dependencies during build. **This is a deployment-configuration matter, not a security finding** — it should be recorded in the deploy notes so CI/Vercel installs dev dependencies at build time.
+
+---
+
+### 51 — MEDIUM — `DATABASE_URL` is unvalidated and `process.env` is read outside `src/lib/env.ts`
+
+**Files:** `src/lib/prisma.ts:10`, `src/lib/env.ts:3-23`
+
+**Evidence.** `AGENTS.md` §7 states: *"Environment variables are read **only** through `src/lib/env.ts` (validated with Zod at startup). Never read `process.env` elsewhere."*
+
+`src/lib/prisma.ts:10` violates this:
+
+```ts
+// src/lib/prisma.ts:10
+if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+```
+
+Additionally, `DATABASE_URL` is **not** a member of the Zod `envSchema` (`src/lib/env.ts:3-23` lists 20 variables; `DATABASE_URL` is absent — verified: `grep -n "DATABASE_URL" src/lib/env.ts` → no match). Prisma therefore reads `DATABASE_URL` directly via its own `env()` mechanism, outside the project's validation boundary entirely.
+
+**Impact.** A missing, empty, or malformed `DATABASE_URL` fails **late** — at the first query, not at startup — producing an opaque driver error at runtime rather than a fail-fast startup error. There is no schema-level guarantee that the URL is a valid Postgres URI, uses TLS, or points at the expected host. (Pre-existing note: `src/lib/supabase/*.ts` also read `process.env` directly, contrary to the same rule — a carried-forward deviation, not introduced by this delta.)
+
+**Required control.** Add `DATABASE_URL` to `envSchema` with a Postgres-URI refinement that asserts `sslmode=require` and rejects superuser roles, and route the `NODE_ENV` check through the validated env module.
+
+---
+
+### 52 — MEDIUM — `User` schema cannot express email verification, lockout, or session state
+
+**File:** `prisma/schema.prisma:10-22`
+
+**Evidence.** The `User` model contains only `id`, `email`, `name`, `role`, `hashedPassword`, `createdAt`, `updatedAt`. It has **no**:
+
+- `emailVerified` / `emailVerifiedAt` — an account created from an unverified address is indistinguishable from a verified one.
+- `failedLoginAttempts` / `lockedUntil` — no brute-force or credential-stuffing defence can be expressed.
+- `lastLoginAt` — no anomaly detection or "new device" signal.
+- `tokenVersion` / `sessionsRevokedAt` — no global session invalidation on password change or role change.
+- `deletedAt` — see Finding 49.
+
+**Impact.** The schema does not support the credential-stuffing and account-takeover controls that `AGENTS.md` §8 requires for the login surface. Combined with Finding 46 (nullable `hashedPassword`, no hashing implementation in the repo), the `User` model is **not yet sufficient to authenticate anyone**.
+
+**Required control.** Add the verification/lockout/session-revocation fields as above, and make `email` normalisation + uniqueness explicit.
+
+---
+
+### 53 — LOW — `Vehicle.images` is an unvalidated `text[]`; `Vehicle.price Int` diverges from the `numeric(14,2)` money contract
+
+**File:** `prisma/schema.prisma:36-46`
+
+**Evidence.**
+
+```prisma
+// prisma/schema.prisma:36-46
+  price        Int
+  ...
+  images       String[]
+  vin          String?       @unique
+```
+
+1. **`Vehicle.price Int`** — Prisma's `Int` maps to Postgres `integer` (32-bit, max **2,147,483,647**, i.e. ~KSh 2.1 billion). `AGENTS.md` §8 mandates: *"Money is stored as `numeric(14,2)` (never float) with a currency code."* A `numeric(14,2)` allows up to 999,999,999,999.99, which **overflows** a 32-bit integer. There is also **no currency code** column on `Vehicle`, so multi-currency costing cannot be represented.
+
+2. **`Vehicle.images String[]`** — Postgres `text[]`. There is no constraint on array length, element ordering, or URL scheme. `DESIGN.md` §7 specifies *"images[] (first is cover)"*, but a `String[]` **cannot enforce the cover-image invariant**: any insert can place a non-cover image at index 0. There is no `coverImageUrl` column and no `imageOrder` per-row model, so reordering requires rewriting the whole array.
+
+3. **`Vehicle.vin String? @unique`** — a **nullable** unique column. In Postgres, `NULL` values are not considered equal, so multiple `NULL` VINs are permitted (correct here) — but the schema provides **no VIN format validation** (17-character check digit), so malformed VINs can be stored.
+
+4. **`@@index([featured])`** (`:54`) — a boolean index with very low cardinality; Postgres will rarely choose it. Low-value index.
+
+**Required control.** Use `Decimal` (mapped to `numeric`) for money plus a `currency` column; add a `coverImageUrl` (or a normalised `VehicleImage` model with a `sortOrder`); add a VIN format check at the Zod boundary.
+
+#### ✅ PARTIAL RESOLUTION — 2026-12-01 — money contract RESOLVED; images and VIN parts STILL OPEN
+
+**Item 1 (`Vehicle.price`) — ✅ RESOLVED and verified.** The current schema reads:
+
+```prisma
+// prisma/schema.prisma:41-42
+price         Decimal?      @db.Decimal(14, 2)
+priceCurrency String        @default("KES")
+```
+
+This satisfies `AGENTS.md` §8 exactly: *"Money is stored as `numeric(14,2)` (never float) with a currency code."* `Decimal?` maps to Postgres `numeric(14,2)` — no float, 14 digits of precision, 2 of scale — and `priceCurrency` supplies the currency code the design mandates. The 32-bit overflow identified above no longer applies: `numeric(14,2)` reaches 999,999,999,999.99.
+
+Confirmed present in the **generated** client (i.e. the change was regenerated, not just edited in the schema):
+
+```
+$ grep -n "priceCurrency" <generated>/index.d.ts
+2758:    priceCurrency: string | null
+2779:    priceCurrency: string | null
+2800:    priceCurrency: number      <-- Decimal serialised as number in the JS client
+2836:    priceCurrency?: true
+```
+
+`price` also remains indexed (`@@index([price])`, `:62`), so the filter/sort path required by `DESIGN.md` Screen 2 stays supported.
+
+**Note on the JS-side representation.** Prisma serialises `Decimal` to a `Decimal.js` instance on the server, and the generated types expose it as `number` in the client-facing select type. For KSh amounts within `numeric(14,2)` the value is exactly representable as a double only up to 2^53; beyond ~KSh 9.0e15 there is potential for float rounding at the JS boundary. For realistic vehicle prices (KSh 10^6 – 10^8) there is no precision risk. Formatting must still go through the single currency helper (`AGENTS.md` §6) rather than ad-hoc arithmetic.
+
+**Items 2–4 — ⏳ STILL OPEN.** `Vehicle.images String[]` still cannot enforce the cover-image invariant; there is still no `coverImageUrl` or normalised image model with `sortOrder`; `Vehicle.vin String? @unique` still has no format validation (that belongs at the Zod boundary, per Finding 51's pattern); `@@index([featured])` remains a low-cardinality index.
+
+**Reclassification:** Finding 53's money element is closed; the LOW severity of the remaining items is unchanged.
+
+---
+
+### 54 — LOW — `Booking` has no duration/slot model and no double-booking protection; `VehicleStatus` lacks `INCOMING`
+
+**File:** `prisma/schema.prisma:84-89`, `:101-123`
+
+**Evidence.**
+
+1. **`Booking.date DateTime`** is a single instant with **no `endsAt`**, no duration, and no slot identifier. `DESIGN.md` Screen 6C requires the customer to pick a **time slot** from available slots, and Screen I requires **conflict detection** so a vehicle cannot be double-booked. A single `DateTime` cannot represent a slot, and there is **no** exclusion constraint or transactional overlap check expressible in the schema. `@@index([vehicleId])` (`:114`) helps lookup but cannot prevent overlap.
+
+2. **`VehicleStatus` enum (`:84-89`)** is `AVAILABLE | RESERVED | SOLD | PENDING`. The `DESIGN.md` §7 status set is **`in_stock | reserved | sold | incoming`** — there is **no `INCOMING`** state, and `PENDING` has no counterpart in the design. `DESIGN.md` Screen M (Shipments) depends on the `Incoming` status to link shipments to stock vehicles, and Screen D (Add/Edit Vehicle) offers an "Incoming" status option. This is a **contract divergence** between the Prisma schema and the governing design document.
+
+3. **`BookingStatus`** is `PENDING | CONFIRMED | COMPLETED | CANCELLED`, whereas `DESIGN.md` Screen I specifies `Requested, Confirmed, Completed, No-show, Cancelled` — **`NO_SHOW` is missing**.
+
+**Required control.** Add slot duration/overlap constraints and a `NO_SHOW` status; reconcile `VehicleStatus` with `DESIGN.md` §7 and record the mapping in `docs/DATABASE.md` (which does not exist — see "Documentation gaps").
+
+---
+
+### 55 — LOW — No `prisma generate` postinstall hook; generated client lives in the pnpm store
+
+**Files:** `package.json:5-12`, `pnpm-lock.yaml:604`
+
+**Evidence.**
+
+- `package.json` contains **no** `postinstall`, `prepare`, or `prisma generate` script (verified: `grep -n "postinstall|prisma generate|prepare" package.json` → no match).
+- The generated client **does** currently exist, but at `node_modules/.pnpm/@prisma+client@6.19.3_prism_1d040ab5215f59f0e27ddee7f0cf082e/node_modules/.prisma/client`, **not** at `node_modules/.prisma/client`. It was correctly generated from the **current** schema (verified: the generated `schema.prisma` contains `model Vehicle`, and `index.d.ts` contains `hashedPassword`), and `require('@prisma/client')` succeeds (`LOADED OK function`).
+
+**Risk.** The generation was a **manual, one-off local action**. A fresh CI clone or a new contributor's `pnpm install` will install `@prisma/client` **without** a generated client. `require('@prisma/client')` then throws `Cannot find module '.prisma/client/default'` at import time — a **build-breaking** failure discovered at deploy time rather than at commit time. `pnpm-lock.yaml` correctly pins the engine checksum, so this is a **reproducibility** risk, not an integrity risk.
+
+**Required control.** Add a `postinstall: prisma generate` script so generation is deterministic and automatic, and confirm the generated client is produced in CI before the build step.
+
+#### ✅ RESOLUTION — 2026-12-01 — RESOLVED (verified)
+
+`package.json` now carries the hook:
+
+```json
+"scripts": {
+  ...
+  "test": "vitest",
+  "postinstall": "prisma generate"
+}
+```
+
+Verified by actually executing it in this session:
+
+```
+$ pnpm run postinstall
+$ prisma generate
+Environment variables loaded from .env
+Environment variables loaded from prisma\.env
+Prisma schema loaded from prisma\schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to .\node_modules\.pnpm\@prisma+client@6.19.3_.../node_modules\@prisma\client in 127ms
+```
+
+Generation succeeds, reads the schema, and writes the client. The `prisma validate` and `prisma generate` steps both pass against the current schema, so the hook is not silently failing on a broken schema.
+
+**Additional verification — the CLI is healthy after the `deepmerge-ts` override.** The `deepmerge-ts` override (see the new advisory below) touches `@prisma/config`, which the CLI loads for every command. All three CLI operations were run to confirm no regression:
+
+```
+$ npx prisma --version
+prisma                  : 6.19.3
+@prisma/client          : 6.19.3
+Query Engine (Node-API) : libquery-engine c2990dca591cba766e3b7ef5d9e8a84796e47ab7
+Schema Engine           : schema-engine-cli c2990dca591cba766e3b7ef5d9e8a84796e47ab7
+Default Engines Hash    : c2990dca591cba766e3b7ef5d9e8a84796e47ab7
+
+$ npx prisma validate
+The schema at prisma\schema.prisma is valid 🚀
+
+$ npx prisma generate
+✔ Generated Prisma Client (v6.19.3) ... in 152ms
+```
+
+The engine checksums are intact and identical to the ones pinned in `pnpm-lock.yaml`, so the override did not perturb the engine download.
+
+**Residual risk:** as noted under Finding 50, a `pnpm install --prod` will invoke `postinstall` **without** the CLI binary present (the CLI is now a devDependency). Production build pipelines must therefore install **dev** dependencies during the build stage. This is a deployment-configuration note for the owner, not a security finding.
+
+---
+
+### 56 — INFO — Placeholder credentials verified as non-leaking; `prisma/.env` is correctly gitignored
+
+**Files:** `prisma/.env`, `.env.local`, `.env.example:23`, `.gitignore:3-4`
+
+**Direct answers to the questions asked.**
+
+**Q: Do placeholder credentials in tracked files pose risk?**
+
+**No — verified, no real credential is present anywhere in the repository's tracked files.** A repository-wide secret-pattern scan over all tracked files was run:
+
+```
+git grep -nIE "(postgresql://|postgres:[A-Za-z0-9]{6,}|service_role|sk_live|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|eyJhbGciOi|xox[baprs]-)" -- .
+```
+
+Result — **exactly one** match, and it is a placeholder:
+
+```
+.env.example:23:DATABASE_URL="postgresql://postgres:[YOUR-PASSWORD]@db.[YOUR-PROJECT-REF].supabase.co:5432/postgres"
+```
+
+The values `[YOUR-PASSWORD]` and `[YOUR-PROJECT-REF]` are literal bracketed placeholders, not credentials. No `SUPABASE_SERVICE_ROLE_KEY` value, no `sk_live`/`ghp_`/`AIza`/`eyJ…` JWT, no AWS key, and no private key exists in any tracked file.
+
+**Q: Should `prisma/.env` be gitignored?**
+
+**It already is — no change is required.** `.gitignore` contains the pattern `.env` (line 3). Gitignore patterns **without a slash match at any directory depth**, so `.env` matches `prisma/.env`. Verified by `git check-ignore -v` against the live repository:
+
+```
+.gitignore:3:.env	prisma/.env
+.gitignore:3:.env	.env
+.gitignore:4:.env.local	.env.local
+```
+
+and confirmed by an isolated reproduction in a scratch git repository:
+
+```
+.gitignore:1:.env	prisma/.env
+```
+
+Additional confirmation that no env file is tracked:
+
+```
+git ls-files --error-unmatch .env.local  → error: pathspec did not match any file(s) known to git
+git ls-files --error-unmatch prisma/.env → error: pathspec did not match any file(s) known to git
+git ls-files --error-unmatch .env        → error: pathspec did not match any file(s) known to git
+```
+
+**Note on the `prisma/` directory itself:** `prisma/` shows as untracked (`?? prisma/`) and contains **both** `schema.prisma` (which **must** be committed) and `.env` (which must **not** be). Because `.env` is ignored, `git add prisma/` will add `schema.prisma` and correctly skip `.env`. **Do not** add a blanket `prisma/` ignore rule — that would prevent `schema.prisma` from ever being committed. If `prisma/.env` is ever force-added (`git add -f`), the placeholder would be committed; the placeholders are non-sensitive, so the impact would be cosmetic, but the ignore rule should be preserved.
+
+**Residual placeholder risk (INFO).** The placeholders are non-sensitive, but they do encode a **misleading connection shape** in the committed `.env.example`: authenticating as `postgres` (superuser) and omitting `sslmode=require`. A developer copying `.env.example` verbatim inherits the Finding 48 weakness. This is why Finding 48 is rated HIGH rather than INFO — the placeholder is the *template* for the real secret.
+
+---
+
+### 57 — INFO — Two-file secret duplication for `DATABASE_URL` creates a divergence hazard
+
+**Files:** `prisma/.env:1-3`, `.env.local:1-6`, `.env.example:21-23`
+
+**Evidence.** The Prisma CLI does **not** read `.env.local` (Next.js-specific). Three separate copies of the same secret must therefore be maintained:
+
+| File | Purpose | Tracked? |
+|---|---|---|
+| `.env.local` | Next.js runtime | No (ignored, line 4) |
+| `prisma/.env` | Prisma CLI (`generate`, `migrate`) | No (ignored, line 3) |
+| `.env.example` | Template | **Yes** (placeholder only) |
+
+The files do document this correctly (`prisma/.env:1-2`, `.env.local:1-5`, `.env.example:21-22`), which is good practice. However, a divergence between the two local copies would cause the **CLI and the runtime to target different databases** — e.g. the CLI migrating database A while the app queries database B. The failure mode is silent and produces schema drift that manifests much later as missing-column errors at runtime.
+
+**Required control.** Consolidate to a single source of truth (e.g. load `prisma/.env` from the root `.env`, or use a `prisma.config.ts` with a shared loader), so only one real secret copy exists locally.
+
+---
+
+### 58 — INFO — Required database/API documentation is absent; no architectural decision record for Prisma
+
+**Files:** `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/` (missing `ARCHITECTURE.md`, `DATABASE.md`, `API.md`)
+
+**Evidence.** `AGENTS.md` §1 step 3 and §14 require `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/DECISIONS.md`, `docs/TASKS.md`. Only `DECISIONS.md` and `TASKS.md` exist.
+
+`AGENTS.md` §8 requires: *"Document every action, route and table change in `docs/API.md` and `docs/DATABASE.md` in the same change."* This delta introduces **6 tables, 5 enums, 8 relations, and 8 indexes** in `prisma/schema.prisma` with **no** `docs/DATABASE.md` update and **no** `docs/DECISIONS.md` entry recording the decision to introduce Prisma alongside Supabase. Verified: `grep -rni "prisma" docs/` returns only two references inside the prior audit reports. The prior backend audit already recorded the absence of these files.
+
+**Required control.** Create `docs/DATABASE.md` / `docs/API.md` and record the Prisma introduction (and the role-model reconciliation from Finding 45) in `docs/DECISIONS.md`.
+
+---
+
+## Secret-leak verification (full detail)
+
+| Check | Method | Result |
+|---|---|---|
+| Tracked-file secret scan | `git grep -nIE "<12 secret patterns>" -- .` | **1 match**, placeholder only (`.env.example:23`) |
+| Untracked vs tracked env files | `git ls-files --error-unmatch` on `.env`, `.env.local`, `prisma/.env` | **None tracked** |
+| Ignore-rule coverage | `git check-ignore -v` | All three env files ignored ✅ |
+| Nested `.env` pattern semantics | Isolated scratch-repo reproduction | `.env` pattern matches `prisma/.env` ✅ |
+| New `process.env` reads | `grep -rn "process.env" src/` | 1 new read — `src/lib/prisma.ts:10` (`NODE_ENV`); `DATABASE_URL` read via Prisma's own `env()` |
+| Client-bundle secret exposure | Enumerated all 26 `"use client"` files importing `@/lib/*` | **None** import `@/lib/prisma` ✅ |
+| Service-role key reachability | `src/lib/supabase/admin.ts` | Unchanged by this delta; still server-only ✅ |
+
+---
+
+## PrismaClient client-bundle exposure assessment
+
+**Verdict: correctly sealed.**
+
+| Control | Evidence | Status |
+|---|---|---|
+| `server-only` import | `src/lib/prisma.ts:1` → `import 'server-only'` | ✅ |
+| Guard actually throws | `node_modules/server-only/index.js` → `throw new Error("This module cannot be imported from a Client Component module...")`; the `react-server` export condition maps to `empty.js` | ✅ Verified the package throws, not a no-op |
+| No client importer | All 26 `"use client"` files that import `@/lib/*` were enumerated — none import `@/lib/prisma` | ✅ |
+| Not imported anywhere yet | `grep -rn "prisma\|@prisma/client" src/` → **only** `src/lib/prisma.ts` (4 matches) | ✅ Inert; no live query surface |
+| Singleton / no connection leak on HMR | `src/lib/prisma.ts:4-10` — `globalThis` cache guarded by `NODE_ENV !== 'production'` | ✅ Canonical pattern |
+| Runtime dependency hygiene | `@prisma/client` in `dependencies` ✅; `prisma` CLI in `devDependencies` ✅ (Finding 50) | ✅ |
+| Generated-client integrity | `@prisma/engines-version@7.1.1-3.c2990dca591cba766e3b7ef5d9e8a84796e47ab7` — checksum-pinned, matches upstream 6.19.3 artifact ✅ | ✅ |
+
+**No PrismaClient code reaches the browser bundle.** The `server-only` guard is the correct Next.js mechanism and the package is a genuine throwing marker, not a silent stub.
+
+---
+
+## XSS / injection surface assessment
+
+**Verdict: no new injection surface introduced.**
+
+| Sink | Result |
+|---|---|
+| `dangerouslySetInnerHTML` | **1 occurrence, pre-existing and NOT part of this delta**: `src/app/(public)/vehicles/[id]/page.tsx:71`. It renders `vehicleJsonLd`, a **static** module-scope object (`:37-55`) built from mock data, with `<` escaped to `\u003c` at `:55` to prevent `</script>` breakout. The route param is validated by `vehicleIdSchema.safeParse` at `:61-63` and is **not** interpolated into the JSON-LD. **Not affected by the Prisma layer.** |
+| `eval(` / `new Function` | **0** |
+| Raw SQL (`$queryRawUnsafe`, `$executeRawUnsafe`, `sql.raw`) | **0** — Prisma's query builder parameterises all generated queries ✅ |
+| User input into Prisma filters | **No query code exists yet** (Prisma is unused). When written, `prisma.user.findMany({ where: { email: input } })` is parameterised by the engine — safe by construction. The risk is the **missing guard at the call site** (Findings 45, 52), not injection. |
+| Client-side PII rendering | No new surface; the Prisma layer introduces no components. |
+
+**Note.** `src/app/(public)/vehicles/[id]/page.tsx:64` still assigns `const vehicle = vehicleDetailMock` for every id — carried-forward Finding 38, unchanged by this delta.
+
+---
+## Dependency supply-chain assessment
+
+**Verdict: acceptable with two specific exceptions.**
+
+| Package | Version | Assessment |
+|---|---|---|
+| `prisma` | `^6.19.3` → **6.19.3** (pinned in lock) | ✅ No rc/beta/alpha present — verified: `grep -E "prisma@[0-9]+\.[0-9]+\.[0-9]+(-rc\|-beta\|-alpha)" pnpm-lock.yaml` → **no matches**. The rc that was reportedly installed and then pinned back left **no trace** in the lockfile. |
+| `@prisma/client` | `^6.19.3` → **6.19.3** (pinned in lock) | ✅ Consistent with the CLI; `prisma@6.19.3(typescript@5.9.3)` peer resolution is coherent. |
+| `@prisma/engines` | `6.19.3` | ✅ Checksum-pinned engine artifact; matches upstream 6.19.3 records. |
+| `@prisma/engines-version` | `7.1.1-3.c2990dca...` | ✅ Expected for 6.19.3 (matches the upstream 6.19.3 Linux-engine-checksum issue record). **Not** an anomaly. |
+| `effect` (transitive) | `3.21.0` | ❌ **Finding 47** — inside the vulnerable range `<=3.22.0` for GHSA-7589-6fvf-x4pw. CLI-only reachability; not in the Next.js runtime path. |
+| `allowBuilds` scope | 4 packages | ⚠️ **Finding 50** — `prisma` CLI belongs in `devDependencies`. |
+
+**Full `pnpm audit` result (740 dependencies: 309 prod, 422 dev, 82 optional):**
+
+```
+critical: 7 | high: 16 | moderate: 23 | low: 3 | info: 0
+```
+
+**Breakdown by package (with prod/dev reachability):**
+
+| Package | Version | Sev | Advisory | Prod? | Relation to this delta |
+|---|---|---|---|---|---|
+| `next` | 14.2.35 | CRITICAL ×3, HIGH ×9, MOD ×7, LOW ×2 | multiple | **yes** | **Pre-existing** — carried forward |
+| `cross-spawn` | 7.0.6 | CRITICAL | GHSA-ghv9-86vm-4v8m (Windows batch-file command injection) | dev (eslint only) | **Pre-existing** |
+| `postcss` | 8.4.31 | HIGH ×2, MOD ×2 | GHSA-* | yes | **Pre-existing** |
+| `vitest` | 1.6.1 | CRITICAL | — | dev | **Pre-existing** |
+| `tinypool` | 0.8.4 | CRITICAL ×2 | — | dev | **Pre-existing** |
+| `deepmerge-ts` | 7.1.5 | HIGH | GHSA-ggr8-5vv4-36mx | yes | **Pre-existing** |
+| `zod` | 3.25.76 | HIGH | GHSA-mrhx-c7xc-m3w5 (memory exhaustion on oversized constrained collections) | yes | **Pre-existing** — relevant to Finding 49 (unbounded string inputs) |
+| `effect` | 3.21.0 | HIGH | GHSA-7589-6fvf-x4pw (ReDoS) | CLI-only | ❌ **NEW — introduced by this delta** (Finding 47) |
+| `vite` | 5.4.21 | HIGH ×2, MOD ×6 | — | dev | **Pre-existing** |
+| `glob` | 10.3.10 | HIGH | GHSA-5j98-mcp5-4vw2 | dev | **Pre-existing** |
+| `minimatch` | 9.0.9 | MOD | — | dev | **Pre-existing** |
+| `esbuild` | 0.21.5 | MOD | GHSA-67mh-4wv8-2f99 | dev | **Pre-existing** |
+
+**`effect` is the only dependency advisory introduced by this delta.** All other findings pre-date it. The `next@14.2.35` CRITICAL advisories (3) remain open and unauthenticated-RCE-class — unchanged and carried forward.
+
+---
+
+## Documentation gaps
+
+`AGENTS.md` §1 step 3 requires reading `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/DECISIONS.md`, `docs/TASKS.md`.
+
+| Document | Status |
+|---|---|
+| `docs/DECISIONS.md` | ✅ Exists |
+| `docs/TASKS.md` | ✅ Exists |
+| `docs/ARCHITECTURE.md` | ❌ **Does not exist** |
+| `docs/DATABASE.md` | ❌ **Does not exist** |
+| `docs/API.md` | ❌ **Does not exist** |
+
+See Finding 58.
+
+---
+## Carry-forward: open findings from the Phase 2 + Phase 3 audit
+
+The Prisma delta does **not** resolve any previously open finding. These remain open and are compounded by the new layer:
+
+| Prior finding | Severity | Status | Interaction with this delta |
+|---|---|---|---|
+| **4** — all `/admin/*` routes unauthenticated | **CRITICAL** | **Still open** | **Worsened in concept.** There is still no `src/app/(admin)/admin/layout.tsx` and `requireAuth()`/`requireRole()` still have **zero** call sites. The Prisma layer adds a second data path with **no** guard, and the `User.role` column would become the natural (but unimplemented) authorization source. |
+| **8** — `next@14.2.35` CRITICAL unauthenticated-RCE advisories (3) | **CRITICAL** | **Still open** | Unchanged. One targets Windows-hosted servers — this dev environment. |
+| **38** — every `params.id` renders the same hardcoded mock vehicle | MEDIUM | Still open | Unchanged; will need a Prisma catalogue lookup once wired. |
+| **39** — hardcoded `metadata` and JSON-LD literals | MEDIUM | Still open | Unchanged. |
+| **40** — `vehicleDetailMock` imported across the client boundary | LOW | Still open | Unchanged. |
+| **41** — `href={current.src}` trusts the image path verbatim | LOW | Still open | Unchanged. |
+| **42** — inert "Download Dossier (PDF)"; no signed-URL design | LOW | Still open | Unchanged; `Vehicle.images String[]` (Finding 53) will need a storage-aware design. |
+| **43** — money typed as a JS float | LOW | Still open | **Compounded** — `Vehicle.price Int` (Finding 53) diverges from the `numeric(14,2)` contract. |
+| **44** — route param used as a "vehicle id" | LOW | Effectively resolved | Unchanged. |
+| **35** — unbounded localStorage + unvalidated cross-tab `storage` event | MEDIUM | Still open | Unchanged. |
+| **26** — global scroll-reveal reaching the admin panel | LOW (residual) | Downgraded | Unchanged. |
+
+**Net effect:** 8 CRITICAL + 9 HIGH were open in the prior audit. This delta adds **1 CRITICAL + 3 HIGH**, and **resolves zero**.
+
+---
+
+## Findings summary
+
+| # | Severity | Finding | File(s) |
+|---|---|---|---|
+| **45** | **CRITICAL** | Prisma `Role` enum conflicts with the Supabase role model; no row-level authorization on PII models; `User.role` has no write-path restriction — **🔺 ESCALATED to owner, STILL OPEN** | `prisma/schema.prisma:14,24-28,101-163`; `src/server/auth/guards.ts:4` |
+| **46** | **HIGH** | `hashedPassword String?` nullable; no algorithm/params/salt/version metadata; no hashing library installed at all — **🔺 ESCALATED to owner, STILL OPEN** | `prisma/schema.prisma:15`; `package.json` |
+| **47** | **HIGH** | Transitive `effect@3.21.0` inside vulnerable range `<=3.22.0` (GHSA-7589-6fvf-x4pw); Prisma's shipped "fix" does not carry the patch — **✅ RESOLVED 2026-12-01** (`pnpm.overrides` → `effect: 3.22.1`) | `pnpm-lock.yaml:1506,3804`; `package.json:25` |
+| **48** | **HIGH** | `DATABASE_URL` uses the `postgres` superuser (bypasses RLS) and omits `sslmode=require` — **⚠️ PARTIALLY RESOLVED 2026-12-01**: `sslmode=require` ✅ (all three placeholders); superuser/RLS-bypass part **🔺 ESCALATED to owner, STILL OPEN** | `.env.example:23`; `prisma/.env:3`; `.env.local:6` |
+| **49** | **MEDIUM** | PII unencrypted; no `deletedAt` soft-delete; no audit-log table; unbounded free-text; missing FK indexes; no email normalisation | `prisma/schema.prisma:101-163` |
+| **50** | **MEDIUM** | `allowBuilds` grants install-script execution to 4 packages; `prisma` CLI in runtime `dependencies` — **✅ RESOLVED 2026-12-01** (CLI moved to `devDependencies`) | `pnpm-workspace.yaml:3-5`; `package.json:25` |
+| **51** | **MEDIUM** | `DATABASE_URL` absent from the Zod `envSchema`; `process.env.NODE_ENV` read outside `src/lib/env.ts` — **⏳ STILL OPEN** | `src/lib/prisma.ts:10`; `src/lib/env.ts:3-23` |
+| **52** | **MEDIUM** | `User` cannot express email verification, lockout, or session revocation — **⏳ STILL OPEN** | `prisma/schema.prisma:10-22` |
+| **53** | **LOW** | `Vehicle.images String[]` cannot enforce the cover-image invariant; `Vehicle.price Int` overflows the `numeric(14,2)` contract; no currency column; no VIN format check — **✅ RESOLVED 2026-12-01 (money part)**: `price Decimal? @db.Decimal(14, 2)` + `priceCurrency String @default("KES")`; images part **⏳ STILL OPEN** | `prisma/schema.prisma:36-46` |
+| **54** | **LOW** | `Booking` has no slot duration or double-booking protection; `VehicleStatus` lacks `INCOMING`; `BookingStatus` lacks `NO_SHOW` — **⏳ STILL OPEN** | `prisma/schema.prisma:84-89,101-123` |
+| **55** | **LOW** | No `postinstall: prisma generate` hook; generated client lives in the pnpm store — **✅ RESOLVED 2026-12-01** (`postinstall` added and verified) | `package.json:5-12` |
+| **56** | **INFO** | Placeholder credentials verified non-leaking; `prisma/.env` already correctly gitignored | `prisma/.env`; `.env.local`; `.gitignore:3-4` |
+| **57** | **INFO** | `DATABASE_URL` duplicated across two ignored env files — divergence hazard | `prisma/.env`; `.env.local`; `.env.example:21-23` |
+| **58** | **INFO** | `docs/DATABASE.md`, `docs/API.md`, `docs/ARCHITECTURE.md` absent; no `docs/DECISIONS.md` entry for the Prisma introduction | `docs/` |
+
+---
+## Verification commands run in this session, with real results
+
+- `git status --porcelain=v1` → ` M .env.example`, ` M package.json`, ` M pnpm-lock.yaml`, ` M pnpm-workspace.yaml`, `?? prisma/`, `?? src/lib/prisma.ts`.
+- `git log --oneline -15` → HEAD `1cb1d46`.
+- `git ls-files --error-unmatch` on `.env`, `.env.local`, `prisma/.env` → **all three error** (none tracked).
+- `git check-ignore -v .env.local prisma/.env .env .env.example` → `.gitignore:3:.env` matches `prisma/.env`; `.gitignore:4:.env.local` matches `.env.local`.
+- Isolated scratch-repo reproduction → confirmed `.env` (no slash) matches `prisma/.env` at depth.
+- `git grep -nIE "<12 secret patterns>" -- .` → **1** match: `.env.example:23` (placeholder).
+- `grep -n "prisma\|@prisma/client" src/` → 4 matches, **all** in `src/lib/prisma.ts`.
+- `grep -rn "hashedPassword\|bcrypt\|argon2\|scrypt\|password" src/` → 10 matches, **none** implementing hashing.
+- `grep -rn "requireRole\|requireAuth" src/ | grep -v guards.ts` → **no matches** (dead code).
+- `find "src/app/(admin)" -name "layout.tsx"` → **no results**.
+- `grep -rnE "dangerouslySetInnerHTML|\beval\(|new Function|\$queryRawUnsafe|\$executeRawUnsafe|raw\(" src/` → 1 match, `src/app/(public)/vehicles/[id]/page.tsx:71` (pre-existing, static JSON-LD with `<` escaped).
+- `pnpm why effect` → `effect@3.21.0` ← `@prisma/config@6.19.3` ← `prisma@6.19.3`.
+- `@prisma/config@6.19.3` `dependencies.effect` → `"3.21.0"` (exact pin); `npm view effect@3.22.1 version` → `3.22.1` exists.
+- `npm view @prisma/config@6.19.3 dependencies.effect` → `3.21.0`.
+- `pnpm audit --json` → critical 7, high 16, moderate 23, low 3; `effect` HIGH / GHSA-7589-6fvf-x4pw / vulnerable `<=3.22.0` / patched `>=3.22.1`.
+- `pnpm why cross-spawn` → dev-only (eslint). `pnpm why zod` → direct prod dependency `zod@3.25.76` (HIGH, GHSA-mrhx-c7xc-m3w5) — pre-existing.
+- `@prisma/client` `dependencies` → `undefined` (no `@prisma/config` in the runtime path) ✅.
+- `node -e "require('@prisma/client')"` → `LOADED OK function`.
+- Generated client verified current: `grep -c "model Vehicle" <generated>/schema.prisma` → `1`; `hashedPassword` present in generated `index.d.ts`.
+- `cat node_modules/server-only/index.js` → confirmed `throw new Error("This module cannot be imported from a Client Component module...")`.
+- `grep -n "DATABASE_URL" src/lib/env.ts` → **no match**.
+- `grep -nE "prisma@[0-9]+\.[0-9]+\.[0-9]+(-rc|-beta|-alpha)" pnpm-lock.yaml` → **no matches** (no rc residue).
+- `grep -n "postinstall\|prisma generate\|prepare" package.json` → **no match**.
+- `node -e "console.log(require('./node_modules/next/package.json').version)"` → `14.2.35`.
+- `tsconfig.json` → `"strict": true` ✅.
+- Web verification: Prisma 6.19.3 release notes (security patch for `effect`); GHSA-7589-6fvf-x4pw; GHSA-pxcc-hj8w-fmm7 (2021, `@prisma/sdk <2.20.0` — **not applicable** to 6.19.3).
+
+**Note:** no `pnpm lint`, `pnpm typecheck`, `pnpm test`, or `pnpm build` was run in this session — this assessment is read-only and made no source changes, so build verification was not required for the audit. The Prisma client import was exercised directly via `node -e` as shown above.
+
+---
+
+# Verification round — 2026-12-01 — Phase 1 Prisma fixes re-verified
+
+**Verifier:** Security Risk Assessor (read-only; **no source file was modified**)
+**Repo state:** HEAD `1cb1d46`; working tree unchanged by this verification pass (`git status --short` identical before and after).
+**Scope:** independent re-verification of the six in-scope fixes reported after the first-pass Phase 1 audit, plus confirmation that the three owner-escalated findings remain logged.
+
+## Verdict
+
+**5 of 6 reported fixes PASS. 1 is PARTIAL.** No new vulnerabilities were introduced by the fixes. One **new** HIGH advisory was discovered during the fix work and was correctly cleared.
+
+| # | Reported fix | Verdict | Evidence |
+|---|---|---|---|
+| 1 | F47 — `effect` forced to patched `3.22.1` | ✅ **PASS** | `pnpm why effect` → single version `3.22.1`; `pnpm audit` has no `effect` entry |
+| 2 | **NEW** — `deepmerge-ts` <8.0.0 (GHSA-ggr8-5vv4-36mx, HIGH) → `8.0.0` | ✅ **PASS** | `pnpm why deepmerge-ts` → single version `8.0.0`; `pnpm audit` has no `deepmerge-ts` entry; Prisma CLI fully operational |
+| 3 | `prisma` CLI moved `dependencies` → `devDependencies`; `@prisma/client` stays in `dependencies` | ✅ **PASS** | `package.json`; `pnpm-lock.yaml` importers; `snapshots` prove `@prisma/client` has no `dependencies` block |
+| 4 | F48 — `sslmode=require` in all three `DATABASE_URL` placeholders | ✅ **PASS** | `.env.example:23`, `.env.local:6`, `prisma/.env:3`; sweep for any `DATABASE_URL` without `sslmode` → no matches |
+| 5 | `postinstall: prisma generate` added | ✅ **PASS** | `package.json:12`; `pnpm run postinstall` → client generated successfully |
+| 6 | `Vehicle.price` → `Decimal? @db.Decimal(14, 2)` + `priceCurrency String @default("KES")` | ✅ **PASS** | `prisma/schema.prisma:41-42`; confirmed present in the **generated** client |
+
+## New advisory found during the fix — `deepmerge-ts` — cleared
+
+`deepmerge-ts` is pulled in by `@prisma/config@6.19.3` alongside `effect`. Advisory **GHSA-ggr8-5vv4-36mx** / **CVE-2026-40345** ("DeepmergeTS has stack exhaustion when merging recursive object graphs", CWE-674 Uncontrolled Recursion):
+
+- affected versions: `< 8.0.0`
+- patched versions: `8.0.0`
+- severity: **high** (CVSS 4.0 `AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H`), EPSS 0.524%
+
+The override to `8.0.0` targets the **exact** patched version. Because `deepmerge-ts` sits in `@prisma/config`, the same dev/prod split that closes F47 also removes it from the production install path.
+
+## Escalated findings — confirmed still logged
+
+Re-verified in `docs/qa/outstanding-findings.md` (no re-raising as new findings):
+
+| Reported item | Confirmed logged | Status |
+|---|---|---|
+| **F45** role enum (CRITICAL) | ✅ row dated 2026-12-01, `docs/qa/backend-audit.md + docs/qa/security-audit.md`, owner | Still open — owner ruling pending |
+| **F46** `hashedPassword`/identity (HIGH) | ✅ row dated 2026-12-01, `docs/qa/backend-audit.md`, owner | Still open — owner ruling pending |
+| **F48** superuser part (CRITICAL RLS bypass strategy) | ✅ row dated 2026-12-01, `docs/qa/backend-audit.md`, owner | Still open — owner ruling pending |
+
+All three are also mirrored as **Decision 1/3/4** in the `docs/DECISIONS.md` 2026-12-01 PROPOSAL, alongside the migration-system question (Decision 2). No fix in this round touched the schema's authorization model.
+
+## Verification commands run in this round, with real results
+
+- `git status --short` → ` M .env.example`, ` M docs/DECISIONS.md`, ` M docs/qa/backend-audit.md`, ` M docs/qa/outstanding-findings.md`, ` M docs/qa/security-audit.md`, ` M package.json`, ` M pnpm-lock.yaml`, ` M pnpm-workspace.yaml`, `?? prisma/`, `?? src/lib/prisma.ts` — **unchanged by this pass**.
+- `git show HEAD:package.json` → **no** `prisma` entry in either `dependencies` or `devDependencies`; `git show HEAD:pnpm-lock.yaml | grep -c prisma` → `0`. The entire Prisma layer is **uncommitted working-tree work** — the "CLI in runtime dependencies" state referenced by F47/F50 was an intermediate state, now superseded.
+- `pnpm why effect` → `effect@3.22.1` ← `@prisma/config@6.19.3` ← `prisma@6.19.3` ← `@prisma/client@6.19.3` + root. **Found 1 version of effect.**
+- `pnpm why deepmerge-ts` → `deepmerge-ts@8.0.0` ← `@prisma/config@6.19.3` ← `prisma@6.19.3`. **Found 1 version of deepmerge-ts.**
+- `pnpm audit --json` → **47 advisories** (critical 7, **high 14**, moderate 23, low 3); module set = `cross-spawn, esbuild, glob, minimatch, next, postcss, tinypool, vite, vitest, zod`. **`effect` absent, `deepmerge-ts` absent.** (First pass was 49 total / high 16 — exactly the two resolved advisories dropped.)
+- `pnpm-workspace.yaml` → `overrides: { effect: 3.22.1, deepmerge-ts: 8.0.0 }`; `pnpm-lock.yaml:8-9` mirrors the same `overrides:` block; `pnpm-lock.yaml:3807-3808` resolves `@prisma/config@6.19.3 → deepmerge-ts: 8.0.0, effect: 3.22.1`.
+- `package.json` → `"postinstall": "prisma generate"`; `dependencies` contains `@prisma/client: ^6.19.3`; `devDependencies` contains `prisma: 6.19.3`.
+- `pnpm-lock.yaml` importers → `@prisma/client` under `dependencies` (line 21); `prisma` under `devDependencies` (line 87, `specifier: 6.19.3`).
+- `pnpm-lock.yaml` snapshots → `@prisma/client@6.19.3` has **no `dependencies` block** (peerDeps only: `prisma`, `typescript`); `prisma@6.19.3` → `dependencies: { '@prisma/config': 6.19.3, '@prisma/engines': 6.19.3 }`. Proves `effect`/`deepmerge-ts` are dev-only.
+- `npx prisma --version` → `prisma 6.19.3`, `@prisma/client 6.19.3`, query engine `c2990dca591cba766e3b7ef5d9e8a84796e47ab7`, schema engine `c2990dca591cba766e3b7ef5d9e8a84796e47ab7` — engine checksums match the lockfile pins.
+- `npx prisma validate` → `The schema at prisma\schema.prisma is valid 🚀`
+- `npx prisma generate` → `✔ Generated Prisma Client (v6.19.3) ... in 152ms`
+- `pnpm run postinstall` → `✔ Generated Prisma Client (v6.19.3) ... in 127ms`
+- `grep -rn "DATABASE_URL=" .env.example .env.local prisma/.env src/ | grep -v "sslmode=require"` → **no matches**.
+- `grep -c "sslmode=require"` on each of the three env files → `1` each.
+- `grep -n "price\|priceCurrency" prisma/schema.prisma` → `41: price Decimal? @db.Decimal(14, 2)` / `42: priceCurrency String @default("KES")`; `priceCurrency` present in the generated `index.d.ts` (4+ occurrences) → the change was **regenerated**, not only edited.
+- `grep -c "deletedAt\|AuditLog" prisma/schema.prisma` → `0` → **F49 still open**.
+- `grep -c "emailVerified\|failedLogin\|lastLogin" prisma/schema.prisma` → `0` → **F52 still open**.
+- `grep -c "INCOMING\|NO_SHOW\|endsAt" prisma/schema.prisma` → `0` → **F54 still open**.
+- `grep -n "DATABASE_URL" src/lib/env.ts` → **no match** → **F51 still open**; `src/lib/prisma.ts:10` still reads `process.env.NODE_ENV` → **F51 still open**.
+- `git ls-files` / `git check-ignore` re-confirmed: `.env`, `.env.local`, `prisma/.env` remain untracked and ignored → **F56/F57 unaffected**.
+- Web verification: GHSA-ggr8-5vv4-36mx advisory page fetched — affected `<8.0.0`, patched `8.0.0`, HIGH.
+
+**Note:** no `pnpm lint`, `pnpm typecheck`, `pnpm test`, or `pnpm build` was run — this verification pass made no source changes. The Prisma CLI was exercised directly (`--version`, `validate`, `generate`, `postinstall`), and the dependency graph was verified through `pnpm why` and the lockfile rather than by assumption.
+
+## Residual risks introduced or exposed by this round
+
+1. **`postinstall` + dev-only CLI.** `postinstall: prisma generate` requires the `prisma` binary, which is now a **devDependency**. A `pnpm install --prod` (Vercel/Docker pattern) will run `postinstall` **without** the CLI and fail. Production build pipelines must install dev dependencies at build time. **Deployment configuration matter — inform the owner; not a security finding.**
+2. **Override pinning is a floor, not a ceiling.** `effect: 3.22.1` and `deepmerge-ts: 8.0.0` are exact pins that hold until the lockfile is regenerated against a newer `@prisma/config`. When Prisma eventually ships `@prisma/config` with `effect >=3.22.1` and `deepmerge-ts >=8.0.0` natively, the overrides should be re-checked and removed. Add this to the dependency-review checklist.
+3. **Findings 45, 46, and 48 (superuser) remain owner-gated.** The schema's authorization model is unchanged and is still the blocking issue for the Phase 1 delta. The `sslmode` fix hardened the transport but does **not** address the RLS bypass.
+
+---
+
+## Recommended remediation priority
+
+| Priority | Findings | Rationale |
+|---|---|---|
+| **P0 — before any Prisma query is written** | **45, 48 (superuser part)** | The authorization model and the connection identity must be correct before any PII flows through this path. A superuser connection silently nullifies all RLS. **Both are escalated to the owner — the agent cannot fix them.** |
+| **P1 — before the first credential is stored** | **46, 52** | There is no hashing implementation in the repo; the schema cannot express verification, lockout, or rotation. **F46 escalated to the owner.** |
+| **P1 — dependency hygiene** | ~~47, 50, 55~~ **✅ ALL RESOLVED 2026-12-01** | `effect` and `deepmerge-ts` overridden to patched versions and cleared from `pnpm audit`; `prisma` moved to `devDependencies`; `postinstall: prisma generate` added and verified. **No further action.** |
+| **P2 — privacy programme** | **49, 54** | Soft-delete, audit log, email normalisation, and index the PII access paths — required for the Kenya Data Protection Act 2019 obligations. |
+| **P2 — validation** | **51**; **53 (images part)** | Bring `DATABASE_URL` into the Zod env schema; align image storage with the design contracts. *(F53's money element is resolved.)* |
+| **P3 — documentation** | **58** | Create `docs/DATABASE.md` / `docs/API.md` and record the Prisma decision in `docs/DECISIONS.md`. **Partially addressed** — the four owner decisions are now proposed in `docs/DECISIONS.md` (2026-12-01 PROPOSAL); the three reference documents are still absent. |
+
+---
+
+## Ownership notes (per `AGENTS.md` §11)
+
+The Prisma layer is **backend-owned** (`src/server/**`, `src/lib/supabase/**`, `src/types/database.ts`, `supabase/**`). This delta is within the backend area. `src/lib/prisma.ts` sits under `src/lib/**` (adjacent to the backend-owned `src/lib/supabase/**` and `src/lib/env.ts`) and is read-only assessed here — no frontend file was touched or implicated. `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, and `.env.example` are **shared** files and required a handoff note per `AGENTS.md` §4; they were modified in this delta, so that handoff should be recorded in `docs/TASKS.md`.
+
+No source file was modified by this assessment.
