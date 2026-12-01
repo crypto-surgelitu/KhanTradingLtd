@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { PaymentSettingsForm } from "@/features/admin/components/payment-settings-form";
+import { requireFinanceStaff } from '../../_auth';
 
 export const metadata: Metadata = {
   title: "Settings — Payments Setup",
@@ -48,7 +49,9 @@ const settingsNav: SettingsNavItem[] = [
   { href: "/admin/settings#security", label: "Security & Password", icon: Lock },
 ];
 
-export default function AdminSettingsPaymentsPage() {
+export default async function AdminSettingsPaymentsPage() {
+  await requireFinanceStaff();
+
   return (
     <AdminShell current="/admin/settings">
       <div className="flex flex-col gap-4 pb-6">

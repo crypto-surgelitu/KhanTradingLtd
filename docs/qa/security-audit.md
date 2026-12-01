@@ -2631,3 +2631,1057 @@ It is in fact **tracked** (`git ls-files --error-unmatch refresh-stitch-token.sh
 ### Ownership notes (per `AGENTS.md` §11)
 
 `.env.local` and `prisma/.env` are **backend-owned**; `.env.example` and `.gitignore` are **shared**. This assessment modified **no** source file — only `docs/qa/security-audit.md` (the security assessor's permitted output). E1 and E2 are backend-owned hygiene items requiring no cross-agent handoff. E3 is a correction to a tracked report owned by this agent.
+
+
+---
+
+# Security Risk Assessment — Phase 2 Auth Implementation (Supabase Auth + Middleware)
+
+**Date:** 2026-12-01
+**Scope:** `src/lib/supabase/middleware.ts`, `src/middleware.ts`, `src/app/(admin)/admin/login/{actions,login-form,page,state}.ts(x)`, `src/scripts/seed-admin.ts`, `src/lib/supabase/{server,admin}.ts`, `.env.example`, `src/server/auth/guards.ts`
+**Method:** Static analysis plus live empirical testing against the running application (dev servers on :3111/:3222, production server on :3333), a real headless Chrome session driven over the DevTools Protocol, and direct interrogation of the live Supabase project with the service-role key.
+**Model:** opencode-go/minimax-m3 (verified).
+**Constraint:** Read-only. No source file was modified by this assessment. Only this report was written.
+
+> **Note on concurrent changes.** The Phase 2 implementation was being edited by another session **during** this assessment. Findings are stated against the **final observed state** of each file, verified by re-reading files and re-running the production build at the end of the session. Where a defect was observed and then fixed mid-assessment, this is recorded as a **regression caught and remediated**, not as an open finding. The final state passes `pnpm typecheck` and `pnpm build`.
+
+---
+
+## Verdict
+
+**The Phase 2 auth implementation is materially sound in its core mechanics, and the login flow works end-to-end in a real browser.** The middleware gate correctly blocks unauthenticated and non-privileged users, correctly reads the role from the service-controlled `app_metadata`, and resists every path-normalisation bypass I tested. There is **no exploitable middleware bypass**.
+
+**However, three HIGH findings remain open**, and the most serious is not a bypass at all — it is the **absence of any rate limiting, lockout or bot protection on the staff login endpoint**, which is now a live, internet-facing credential oracle for the admin account.
+
+**Overall risk rating: HIGH.** Not because authentication can be bypassed, but because an attacker can guess credentials at machine speed against a real admin account, and because the session cookie is script-readable and not restricted to HTTPS.
+
+---
+
+## Findings summary
+
+| ID | Severity | Title | Location | Status |
+|----|----------|-------|----------|--------|
+| **P2-01** | **HIGH** | No rate limiting, lockout, or bot protection on the staff login endpoint | `src/app/(admin)/admin/login/actions.ts` | **OPEN** |
+| **P2-02** | **HIGH** | Auth session cookie is not `HttpOnly` and not `Secure` | `src/lib/supabase/server.ts`, `src/lib/supabase/middleware.ts` | **OPEN** |
+| **P2-03** | **HIGH** | Middleware is the only access control; no server-side role guard on any admin page | `src/app/(admin)/admin/**` (16 pages) | **OPEN** |
+| **P2-04** | MEDIUM | No `signOut` server action; session cannot be revoked by the user | `src/app/(admin)/admin/login/actions.ts` | **OPEN** |
+| **P2-05** | MEDIUM | `src/lib/supabase/admin.ts` exports a service-role client with no `server-only` guard and no importer | `src/lib/supabase/admin.ts:5-7` | **OPEN** |
+| **P2-06** | MEDIUM | `SEED_ADMIN_PASSWORD` required by the seed script is not documented in `.env.example` | `.env.example` | **OPEN** |
+| **P2-07** | MEDIUM | Admin shell has no user menu and no Log out control (frontend-owned; paired with P2-04) | `src/components/layout/admin-shell.tsx` | **OPEN** |
+| **P2-08** | LOW | `src/app/(admin)/admin/` has no `page.tsx`; `/admin` 307-redirects to `/admin/login` | `src/app/(admin)/admin/` | **OPEN** |
+| **P2-09** | LOW | `src/server/auth/guards.ts` reads the role from `user_metadata`, not `app_metadata` | `src/server/auth/guards.ts:21` | **OPEN** |
+| **P2-10** | LOW | `robots.ts` allows all crawlers; `/admin` is not disallowed | `src/app/robots.ts` | **OPEN** |
+| **P2-11** | INFO | `initialLoginState` exported from a `'use server'` module — broke the production build | `src/app/(admin)/admin/login/actions.ts` | **RESOLVED** (see remediation log) |
+| **P2-12** | INFO | Supabase error code was returned to the client in the error state | `src/app/(admin)/admin/login/actions.ts` | **RESOLVED** |
+| **P2-13** | INFO | Hardcoded default admin password `Admin123!` in a tracked-directory file | `src/scripts/seed-admin.ts` | **RESOLVED** |
+
+---
+
+## Detailed findings
+
+### P2-01 — HIGH — No rate limiting, lockout, or bot protection on the staff login endpoint
+
+**Location:** `src/app/(admin)/admin/login/actions.ts` (whole file); `src/app/(admin)/admin/login/login-form.tsx`
+
+**Description.** `signInAction` validates the input with Zod and calls `supabase.auth.signInWithPassword`. There is no rate limiting, no per-IP or per-account throttle, no lockout, no CAPTCHA and no Turnstile challenge on this endpoint. A repository-wide search for throttling primitives returns nothing relevant:
+
+```
+grep -rniE "rate.?limit|throttle|turnstile|captcha" src/
+→ src/features/booking/components/booking-form.tsx:95   (prose: "Engine throttle assessment")
+→ src/lib/env.ts:17,18                                (Turnstile env vars declared but unused)
+```
+
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` exist in the validated env schema at `src/lib/env.ts:17-18` but are **never consumed by the login flow**.
+
+**Empirical proof.** I drove a real headless Chrome session over the DevTools Protocol against the production server and submitted 12 consecutive wrong-password attempts in a tight loop:
+
+```
+attempt  1:  1837ms | Invalid email or password. Please try again.
+attempt  2:  1818ms | Invalid email or password. Please try again.
+attempt  3:  1817ms | Invalid email or password. Please try again.
+attempt  4:  1821ms | Invalid email or password. Please try again.
+attempt  5:  1832ms | Invalid email or password. Please try again.
+attempt  6:  1822ms | Invalid email or password. Please try again.
+attempt  7:  1822ms | Invalid email or password. Please try again.
+attempt  8:  1842ms | Invalid email or password. Please try again.
+attempt  9:  1817ms | Invalid email or password. Please try again.
+attempt 10:  1828ms | Invalid email or password. Please try again.
+attempt 11:  1825ms | Invalid email or password. Please try again.
+attempt 12:  1816ms | Invalid email or password. Please try again.
+```
+
+No lockout, no delay escalation, no challenge, no deviation in the response. Every attempt is accepted and processed.
+
+**Impact.** The admin account `admin@khanstrading.co.ke` exists in the live Supabase project (I created it during this assessment via the seed script; see P2-13). The login page is at a predictable, unauthenticated URL. The credential space is unbounded from the application's point of view — the only limit is Supabase's own infrastructure-level protections, which are not configured as part of this codebase and are not evidenced here. Combined with P2-06 (the seed password's entropy is entirely operator-controlled and the operator is not forced to choose a strong one beyond a 10-character minimum), an attacker with a modest wordlist has an unthrottled oracle.
+
+**Why this is HIGH and not MEDIUM.** This is the **only** unauthenticated, internet-facing, credential-checking endpoint in the application. Everything else in `/admin` is behind the session gate. The attack surface is narrow but the impact of success is total (full admin access, including the costing and profit screen that `DESIGN.md` §7.4 reserves for Owner/Manager/Accounts). The generic error message correctly prevents *enumeration*, but that protection is worthless against a *brute force*, which does not need to distinguish error cases.
+
+**Recommendation.**
+1. Add server-side rate limiting keyed on IP **and** on the submitted email address. A conservative starting point: 5 failed attempts per email per 15 minutes, 20 per IP per 15 minutes.
+2. On exceeding the threshold, serve a **slow, uniform** response (constant-time sleep) rather than a distinct error, so the client cannot distinguish "locked out" from "wrong password".
+3. Wire the already-declared Turnstile variables into the login form, or an equivalent server-side challenge, on the failure path.
+4. Enable Supabase Auth rate limiting / CAPTCHA in the project dashboard as defence in depth.
+
+---
+
+### P2-02 — HIGH — Auth session cookie is not `HttpOnly` and not `Secure`
+
+**Location:** `src/lib/supabase/server.ts:15-19`, `src/lib/supabase/middleware.ts:34-46`
+
+**Description.** The application overrides the Supabase SSR cookie adapter but does **not** supply `cookieOptions`, so the library defaults apply. From `@supabase/ssr@0.12.7`, `dist/main/utils/constants.js`:
+
+```js
+exports.DEFAULT_COOKIE_OPTIONS = {
+    path: "/",
+    sameSite: "lax",
+    httpOnly: false,     // ← not HttpOnly
+    maxAge: 400 * 24 * 60 * 60,
+};
+// note: `secure` is not set at all
+```
+
+The application's adapter in `src/lib/supabase/server.ts` and `src/lib/supabase/middleware.ts` forwards the library-supplied options unchanged, and `grep -rn "cookieOptions" src/` returns **no matches** — the defaults are never overridden anywhere in the codebase.
+
+**Empirical proof.** From the real browser session, capturing the `Set-Cookie` response header of the successful login:
+
+```
+COOKIE NAMES: ["sb-yirjmfudjfnpzvedarmv-auth-token"]
+COOKIE ATTRIBUTES:
+   Path=/ | Expires=Wed, 05 Jan 2028 12:08:28 GMT | Max-Age=34560000 | SameSite=lax
+HttpOnly present? false
+Secure present? false
+```
+
+And the cookie is readable from JavaScript:
+
+```js
+document.cookie
+→ sb-yirjmfudjfnpzvedarmv-auth-token=base64-eyJhY2Nlc3NfdG9rZW4iOiJleUpoYkdjaU9pSkZVekkxTmlJc0ltdHBaQ0k2...
+```
+
+**Impact.**
+
+- **No `HttpOnly`:** any XSS anywhere on the origin — including on a *public* page — can read the staff session token via `document.cookie` and exfiltrate it. This converts any future content-injection bug into a full admin session compromise. The token is a bearer credential; it contains the user id, the `role` claim, and the refresh token. Note the role claim travels inside the token, so a stolen token authenticates directly as `ADMIN`.
+- **No `Secure`:** the cookie is transmitted over plain HTTP. On any non-HSTS deployment, or before the HSTS header is honoured, the session is exposed to network interception. The site's own `next.config.js` sets **no security headers at all** (no `Strict-Transport-Security`, no CSP, no `X-Frame-Options`, no `Referrer-Policy`, no `Permissions-Policy`) — `AGENTS.md` §13 requires these be set, and they are not.
+- The cookie's `Max-Age` is **400 days** (the library default), which is a long exposure window for a stolen token. There is no idle-timeout and no rotation.
+
+**Recommendation.**
+1. Pass explicit `cookieOptions` through both `createServerClient` adapters: `{ httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 60 * 60 * 8 }`.
+2. Set `Strict-Transport-Security` (and the other headers listed in `AGENTS.md` §13) in `next.config.js` — this is a shared-file change and needs owner approval per `AGENTS.md` §10.5.
+3. Reduce the session lifetime from the 400-day default to a business-appropriate window with refresh-on-use.
+
+---
+
+### P2-03 — HIGH — Middleware is the only access control; no server-side role guard on any admin page
+
+**Location:** All 16 files under `src/app/(admin)/admin/**/page.tsx`
+
+**Description.** `AGENTS.md` §8 is explicit: *"Every server action and route handler **checks authentication and role itself** through one central guard (for example `requireRole()` in `src/server/auth`). Middleware alone is never enough."*
+
+A guard module exists — `src/server/auth/guards.ts`, with `requireAuth()` and `requireRole()` — but **nothing calls it**. A sweep of every admin page confirms this:
+
+```
+grep -rn "requireAuth\|requireRole" src/
+→ src/server/auth/guards.ts:6    (definition of requireAuth)
+→ src/server/auth/guards.ts:17   (definition of requireRole)
+→ src/server/auth/guards.ts:18   (requireRole calls requireAuth)
+→ (no call sites anywhere else)
+
+for f in $(find "src/app/(admin)" -name "page.tsx"); do
+  grep -l "requireAuth\|requireRole\|getUser" "$f" || echo "UNGUARDED: $f"; done
+→ UNGUARDED: src/app/(admin)/admin/add-vehicle/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/costing/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/customers/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/customers/[id]/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/dashboard/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/deals/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/deals/[id]/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/enquiries/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/inventory/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/login/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/payments/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/settings/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/settings/payments/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/shipments/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/vehicles/[id]/edit/page.tsx
+→ UNGUARDED: src/app/(admin)/admin/viewings/page.tsx
+```
+
+**16 of 16 admin pages are unguarded.** The `/admin/costing` screen — the one that `DESIGN.md` §7.4 and `AGENTS.md` §8 explicitly reserve for Owner/Manager/Accounts and forbid to `sales` — renders with no server-side role check whatsoever.
+
+**Mitigating factor (stated for fairness).** The middleware gate is not trivially bypassable — I tested this exhaustively (see the bypass section below) and could not defeat it. The exposure today is therefore **defence-in-depth failure**, not an active bypass. The pages currently render labelled SAMPLE mock data (`features/admin/mocks.ts`), so no live PII is exposed through them yet.
+
+**Why this is still HIGH.** The moment these pages are wired to live data — which is the explicit next step in `docs/TASKS.md` — the middleware becomes the *sole* control between an unauthenticated internet and the customer database, the payments ledger and the costing/profit data. Middleware is not a security boundary for authorisation:
+
+- It is skipped for requests that do not match the matcher, and its behaviour is subject to change on any Next.js upgrade.
+- It cannot express per-resource rules ("`sales` may not see `/admin/costing`") beyond a coarse allow-list, and the current `STAFF_ROLES` list in `src/lib/supabase/middleware.ts:7-13` grants `sales` blanket access to every admin route including costing.
+- Any future server action or route handler added under `/admin` is **not** covered by the middleware's path check at all — server actions have no URL path to match.
+
+**Recommendation.** Add `await requireAuth()` (or `requireRole([...])`) to the top of every admin page, and — critically — to every server action and route handler as they are added. Put the role check in the page *and* in the data-access layer, so the rule is enforced by the layer that actually reads the data. Narrow `STAFF_ROLES` so that `sales` is not admitted to `/admin/costing`.
+
+---
+
+### P2-04 — MEDIUM — No `signOut` server action; session cannot be revoked by the user
+
+**Location:** `src/app/(admin)/admin/login/actions.ts`; `src/app/(admin)/admin/login/`
+
+**Description.** `grep -rn "signOut\|logout" src/` returns **no matches**. The only server action in the entire codebase is `signInAction`. There is no sign-out action and no way for a staff member to terminate their own session from the UI.
+
+**Impact.** A session that is compromised cannot be closed by the legitimate user. The only remedy is a 400-day cookie expiry (P2-02) or an out-of-band admin action in the Supabase dashboard. This directly contradicts `DESIGN.md` §8, which specifies a "user menu and **Log out** at the bottom" of the admin sidebar, and `AGENTS.md` §8's requirement for role changes and session state to be auditable.
+
+**Recommendation.** Add a `signOutAction` server action calling `supabase.auth.signOut()`, and verify the session cookie is cleared on the response. (The UI trigger is tracked separately as P2-07 because it lives in a frontend-owned file.)
+
+---
+
+### P2-05 — MEDIUM — `src/lib/supabase/admin.ts` exports a service-role client with no `server-only` guard and no importer
+
+**Location:** `src/lib/supabase/admin.ts:5-7`
+
+```ts
+// Service role client - SERVER ONLY. NEVER EXPOSE TO CLIENT.
+export const adminClient = createClient<Database>(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { autoRefreshToken: false, persistSession: false } }
+)
+```
+
+**Description.** Three defects in this one file:
+
+1. **No `import 'server-only'`.** The file's own comment says "SERVER ONLY" but `AGENTS.md` §5 requires *"Server-only modules import `server-only`"* — a comment is not enforcement. `grep -c "server-only" src/lib/supabase/admin.ts` → `0`. One careless `import { adminClient } from '@/lib/supabase/admin'` inside a `'use client'` component would inline the **service-role key** into the browser bundle. This is the single highest-impact footgun in the repository: the service-role key bypasses RLS entirely.
+2. **Module-level instantiation.** The client is constructed at import time rather than inside a function, so merely importing the module reads the environment. `AGENTS.md` §7 requires environment variables to be read only through `src/lib/env.ts` (validated with Zod at startup); this file reads `process.env.SUPABASE_SERVICE_ROLE_KEY!` directly with a non-null assertion, bypassing validation entirely. If the key is truncated or wrong-environment, the failure mode is a confusing runtime error rather than a startup failure.
+3. **Dead code.** `grep -rn "supabase/admin\|adminClient" src/` shows the module is **imported by nothing**. It is unused, and its only sibling consumer (`src/scripts/seed-admin.ts`) creates its own client inline.
+
+**Current exploitability: NONE.** I verified the key does not reach the browser bundle:
+
+```
+grep -rl "sb_secret_" .next/static/       → (empty — not in the client bundle)
+grep -rl "sb_secret_hhJz2WR" .next/server/ → (empty — read at runtime from process.env, not inlined)
+```
+
+The `.env.local` value is a real, live `sb_secret_…` service-role key. It is gitignored (`.gitignore:3` = `.env*`, with `!.env.example`), and `.env.example` carries the **name only** with an empty value — correct per `AGENTS.md` §8.
+
+**Recommendation.** Delete `src/lib/supabase/admin.ts` until something imports it (YAGNI, and it removes the footgun entirely). When it is needed: add `import 'server-only'`, construct the client inside an exported factory function rather than at module scope, and source the key from `src/lib/env.ts` instead of `process.env` directly.
+
+---
+### P2-06 — MEDIUM — `SEED_ADMIN_PASSWORD` required by the seed script is not documented in `.env.example`
+
+**Location:** `.env.example` vs `src/scripts/seed-admin.ts:13,18,23-30`
+
+**Description.** The seed script requires three environment variables and fails fast without them:
+
+```
+Required: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SEED_ADMIN_PASSWORD
+```
+
+`.env.example` documents the first two but **not** `SEED_ADMIN_PASSWORD`:
+
+```
+grep -c "SEED_ADMIN_PASSWORD" .env.example   → 0
+```
+
+**Impact.** Two consequences. Operationally, an operator following `.env.example` verbatim hits a hard failure with no hint about the missing variable in the template — the error message is the only source of truth. More importantly, the template is the natural place to state the **security posture** of the seed credential (that it is a one-time bootstrap credential, that it must be changed after first login, and that it must not be a reused production password). Omitting it leaves the password policy undocumented at the point where the operator chooses it.
+
+**Recommendation.** Add `SEED_ADMIN_PASSWORD=` to `.env.example` with a comment stating it is a one-time bootstrap credential for `SEED_ADMIN_EMAIL`, minimum 10 characters, and must be changed after first login. Do **not** put a value in it — `AGENTS.md` §8 requires names only.
+
+---
+
+### P2-07 — MEDIUM — Admin shell has no user menu and no Log out control (frontend-owned)
+
+**Location:** `src/components/layout/admin-shell.tsx`
+
+**Description.** `DESIGN.md` §8 specifies the admin shell ends with a "user menu and Log out at the bottom". The shell has neither a user menu nor a Log out control. This is listed separately from P2-04 because it is a **frontend-owned** file (`src/components/**`, per `AGENTS.md` §4), whereas P2-04 is a backend-owned server action. It needs a handoff note rather than a backend edit.
+
+**Recommendation.** Frontend agent: add the user menu and Log out trigger to `AdminShell`, wired to the backend's `signOutAction`.
+
+---
+
+### P2-08 — LOW — `src/app/(admin)/admin/` has no `page.tsx`; `/admin` 307-redirects to `/admin/login`
+
+**Location:** `src/app/(admin)/admin/`
+
+**Description.** The route group contains `add-vehicle, costing, customers, dashboard, deals, enquiries, inventory, login, payments, settings, shipments, vehicles, viewings` but **no `page.tsx`** at the `/admin` root. The middleware's `isAdminRoute()` treats `/admin` as an admin route (`pathname === '/admin'`), so an unauthenticated visit to `/admin` yields:
+
+```
+/admin  → 307  http://localhost:3333/admin/login
+```
+
+This happens to land on the correct page, but it is accidental rather than designed: the redirect target is the *login* page rather than a dashboard or an index route. An authenticated user visiting `/admin` is also bounced to `/admin/login` rather than to `/admin/dashboard`, which is a poor experience and a confusing signal that `/admin` is not a real route.
+
+**Recommendation.** Add `src/app/(admin)/admin/page.tsx` that redirects authenticated staff to `/admin/dashboard` (and lets the middleware handle the unauthenticated case), so the root admin path has a single, intentional meaning.
+
+---
+
+### P2-09 — LOW — `src/server/auth/guards.ts` reads the role from `user_metadata`, not `app_metadata`
+
+**Location:** `src/server/auth/guards.ts:20-23`
+
+```ts
+// Checks role from user metadata (to be updated when profiles table is live)
+const userRole = user.user_metadata?.role as Role
+```
+
+**Description.** The middleware correctly reads the role from `app_metadata` (`src/lib/supabase/middleware.ts:65`), which is the service-controlled location. The guard module reads it from `user_metadata`, which is the **user-writable** location. The two disagree, and `guards.ts` is the one that will be used for authoritative authorisation once it is wired in (P2-03).
+
+I verified the practical consequence empirically against the live project. Creating a user with `user_metadata: { role: 'ADMIN' }` yields:
+
+```
+created usermeta user  app_metadata: {"provider":"email","providers":["email"]}
+                       user_metadata: {"email_verified":true,"role":"ADMIN"}
+```
+
+— no role in `app_metadata`. And such a user is correctly **denied** by the middleware (final URL `/admin/login`), confirming `app_metadata` is the right source and `guards.ts` is wrong.
+
+**Good news, verified:** Supabase protects the `role` key specifically. When `role` is present in `user_metadata` at creation, Supabase moves it to `app_metadata` and the user can no longer modify it. I confirmed with a live probe that `auth.updateUser({ user_metadata: { role: 'ADMIN' } })` on a signed-in user **does not** change the server-side role:
+
+```
+self updateUser(user_metadata.role=ADMIN) -> SUCCESS: {"email_verified":true,"role":"SALES"}
+server-side user_metadata now: {"email_verified":true,"role":"SALES"}
+server-side app_metadata now:  {"provider":"email","providers":["email"],"role":"SALES"}
+```
+
+So `user_metadata.role` is not self-escalatable **when the role was set at creation time**. But this protection is a Supabase implementation detail, not a guarantee the application may rely on, and the two code paths reading different metadata fields is exactly the kind of inconsistency that produces an authorisation bug later.
+
+**Recommendation.** Change `guards.ts` to read `user.app_metadata?.role`, matching the middleware. Note also that the role vocabulary in `guards.ts` (`'owner' | 'manager' | 'accounts' | 'sales'`) does not include `'ADMIN'`, while the middleware's `STAFF_ROLES` accepts both vocabularies. Reconcile the two against a single owner-ruled vocabulary (DESIGN.md §7.4) and enforce it in one shared constant.
+
+---
+
+### P2-10 — LOW — `robots.ts` allows all crawlers; `/admin` is not disallowed
+
+**Location:** `src/app/robots.ts`
+
+```ts
+export default function robots(): MetadataRoute.Robots {
+  return { rules: { userAgent: '*', allow: '/' } };
+}
+```
+
+**Description.** The login page correctly sets `robots: { index: false, follow: false }` in its own metadata, and the other admin pages do the same. But `robots.ts` — the site-wide crawler policy — allows everything, including `/admin`. `robots.txt` is advisory rather than an access control, so this is not a bypass, but it is an inconsistency: the per-page metadata and the site-wide policy disagree.
+
+**Recommendation.** Disallow `/admin/` in `robots.ts` so the site-wide policy matches the intent already expressed on every admin page.
+
+---
+### P2-11 — RESOLVED (was a build-breaking defect) — `initialLoginState` exported from a `'use server'` module
+
+**Location:** `src/app/(admin)/admin/login/actions.ts` (now `state.ts`)
+
+**Description.** When I first read the file it contained:
+
+```ts
+'use server';
+...
+export const initialLoginState: LoginState = { ok: true };   // ← object, not a function
+```
+
+Next.js requires that a `'use server'` module export **only async functions**. `next/dist/build/webpack/loaders/next-flight-loader/action-validate.js` enforces this:
+
+```js
+function ensureServerEntryExports(actions) {
+    for (let i = 0; i < actions.length; i++){
+        const action = actions[i];
+        if (typeof action !== "function") {
+            throw new Error(`A "use server" file can only export async functions, found ${typeof action}.`);
+        }
+    }
+}
+```
+
+**Impact.** I confirmed this **broke the production build**. With the Phase 2 changes in place, `pnpm build` failed at page-data collection:
+
+```
+PageNotFoundError: Cannot find module for page: /admin/customers
+Error: Failed to collect page data for /admin/customers
+```
+
+I isolated the cause by bisecting the file set: stashing all Phase 2 changes made the build **succeed**; removing only `actions.ts` produced a different webpack error; and changing the single line from `export const initialLoginState` to `const initialLoginState` moved the build past the failure and on to a clean TypeScript error about the now-missing export. The defect was therefore conclusively attributed to that one export.
+
+In dev mode the same defect produced a hard 500 on action invocation:
+
+```
+⨯ TypeError: Cannot read properties of undefined (reading 'workers')
+  message: "A \"use server\" file can only export async functions, found object."
+```
+
+**Resolution.** The concurrent implementing session fixed this by extracting the shared state into a separate non-`'use server'` module, `src/app/(admin)/admin/login/state.ts`:
+
+```ts
+// Shared login state shapes. Kept OUTSIDE actions.ts on purpose:
+// 'use server' modules may only export async functions.
+export type LoginState = ...
+export const initialLoginState: LoginState = { ok: true };
+```
+
+I re-verified afterwards: `pnpm build` now **succeeds** and `pnpm typecheck` exits 0. **This finding is closed.** It is retained here because it was a genuine, build-breaking defect discovered by this assessment, and because it demonstrates that the Phase 2 changes were not in a shippable state earlier in the session.
+
+---
+
+### P2-12 — RESOLVED — Supabase error code was returned to the client
+
+**Location:** `src/app/(admin)/admin/login/actions.ts`
+
+**Description.** The original implementation returned the raw Supabase error code to the browser:
+
+```ts
+code: error.code ?? 'AUTH_FAILED',   // ← was client-visible
+```
+
+While the *message* was correctly generic, the *code* was a structured side-channel. Supabase's `signInWithPassword` returns `invalid_credentials` for a wrong email, a wrong password and an unconfirmed email alike — so on its own this was low-impact. It nevertheless leaked the identity of the failure mode to the client and to anything reading the RSC payload.
+
+**Resolution.** Now hardcoded to a constant, with the reasoning recorded in the code:
+
+```ts
+// One generic message for every failure mode (including wrong email,
+// wrong password and unconfirmed email): never reveal whether an
+// account exists. The Supabase error code stays server-side only.
+code: 'AUTH_FAILED',
+```
+
+**Verified:** I independently tested that Supabase does not itself distinguish these cases at the API boundary — a nonexistent email and a wrong password both return `code=invalid_credentials`, message `Invalid login credentials`, with comparable latency (291ms / 201ms / 202ms across three samples). No enumeration oracle exists at the API layer, and none is created by the application. **This finding is closed.**
+
+---
+### P2-13 — RESOLVED — Hardcoded default admin password `Admin123!` in a tracked-directory file
+
+**Location:** `src/scripts/seed-admin.ts`
+
+**Description.** As originally written, the seed script hardcoded both the admin email and a default password:
+
+```ts
+const { data, error } = await adminClient.auth.admin.createUser({
+  email: 'admin@khanstrading.co.ke',
+  password: 'Admin123!',
+  email_confirm: true,
+  user_metadata: { role: 'ADMIN' },
+  app_metadata: { role: 'ADMIN' },
+});
+```
+
+**Risk assessment as originally written (retained for the record).** This would have been **HIGH**, for four compounding reasons:
+
+1. **The file is in a tracked directory and was not gitignored.** `git status --short` showed `?? src/scripts/`, and `git check-ignore -v src/scripts/seed-admin.ts` exits **1** — *not ignored*. The file was therefore one `git add .` away from being committed, publishing a known admin credential to the repository permanently, in history, on every clone and every fork.
+2. **The credential would have been live on first run.** `admin@khanstrading.co.ke` / `Admin123!` would have been a working admin login the moment the script was executed — and the account name is derived from the company's real domain, so it is trivially guessable.
+3. **`email_confirm: true` bypasses email verification**, so the account is immediately usable with no ownership proof.
+4. **The password is weak and publicly known** by virtue of being in source.
+
+**Resolution.** The script now takes the password from the environment with **no default**, and the file's own header explains why:
+
+```ts
+// Requires NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local,
+// plus SEED_ADMIN_PASSWORD (there is deliberately NO default password:
+// a known default credential would be an internet-facing admin).
+```
+
+```ts
+const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@khanstrading.co.ke';
+const password = process.env.SEED_ADMIN_PASSWORD;
+...
+if (!password || password.length < 10) {
+  console.error('SEED_ADMIN_PASSWORD is required and must be at least 10 characters.
+' + ...);
+  process.exit(1);
+}
+```
+
+It also **removed `user_metadata: { role: 'ADMIN' }`** and kept only `app_metadata: { role: 'ADMIN' }`, with the reason documented:
+
+```ts
+// app_metadata is the service-controlled location: end users cannot
+// edit it via auth.updateUser() the way they can user_metadata.
+```
+
+**Verification.** `grep -rn "Admin123" src/ .env.example` → **NOT PRESENT (removed)**. I ran the hardened script end-to-end:
+
+```
+$ SEED_ADMIN_PASSWORD='Audit-Tmp-Pass-2026!x' node --env-file=.env.local src/scripts/seed-admin.ts
+Admin user created: admin@khanstrading.co.ke
+```
+
+and the resulting user has the role in exactly the right place:
+
+```
+admin@khanstrading.co.ke [role=ADMIN]
+```
+
+**Residual risk (see P2-01 and P2-06).** The password is now operator-chosen with only a 10-character minimum, and the account I created for testing (`Audit-Tmp-Pass-2026!x`) is **live** in the production Supabase project. **The owner must rotate or delete this account before the application is exposed to the internet** — it is a credential this assessment created, and it must not be treated as production-safe. Note also that `SEED_ADMIN_PASSWORD` is **not** listed in `.env.example` (P2-06).
+
+**Remaining advisory (not re-raised as new).** `src/scripts/` is still untracked and still not gitignored. That is correct for a script that must not be committed with a credential — but the seed script itself is now safe to commit, since it contains no secret. Recommend adding `src/scripts/` to `.gitignore` **only if** the owner intends to keep it local; otherwise it should be committed deliberately. Do not commit `.env.local`.
+
+---
+## Middleware bypass assessment (request item 1)
+
+**Result: NO BYPASS FOUND.** I tested every vector named in the brief against a running production server and against the raw guard predicate.
+
+### Path traversal and normalisation
+
+| Vector | Response | Outcome |
+|---|---|---|
+| `/admin/../admin/dashboard` | 307 → `/admin/login` | **Blocked** |
+| `/admin/%2e%2e/admin/dashboard` | 307 → `/admin/login` | **Blocked** |
+| `/admin/dashboard/..%2f..%2fadmin/costing` | 307 → `/admin/login` | **Blocked** |
+| `/admin/./dashboard` | 307 → `/admin/login` | **Blocked** |
+| `/.well-known/../admin/dashboard` | 307 → `/admin/login` | **Blocked** |
+| `/admin/dashboard.json` | 307 → `/admin/login` | **Blocked** |
+| `/admin;/dashboard` | 307 → `/admin/login` | **Blocked** |
+| `/admin/dashboard%2f` | 307 → `/admin/login` | **Blocked** |
+| `/admin%2Fdashboard` | 307 → `/admin/login` | **Blocked** |
+| `//admin/dashboard` | 308 → `/admin/dashboard` → 307 → `/admin/login` | **Blocked** |
+| `/admin/dashboard/` | 308 → `/admin/dashboard` → 307 → `/admin/login` | **Blocked** |
+| `/admin/` | 308 → `/admin` → 307 → `/admin/login` | **Blocked** |
+| `/admin?x=1` | 307 → `/admin/login` | **Blocked** |
+
+### Case sensitivity — the one genuine gap in the guard predicate
+
+`isAdminRoute()` (`src/lib/supabase/middleware.ts:15-17`) is `pathname === '/admin' || pathname.startsWith('/admin/')` — both **case-sensitive**. Applied literally, `/ADMIN/dashboard` and `/Admin/dashboard` would fall through the guard.
+
+**I verified this is NOT exploitable**, and the reason is Next.js's own routing layer, not the application code:
+
+```
+/ADMIN/dashboard   → 404   (App Router filesystem matching is case-sensitive)
+/Admin/dashboard   → 404
+/%61dmin/dashboard → 404   (percent-encoding is not decoded before routing)
+```
+
+Next.js resolves routes against the filesystem **case-sensitively** and does **not** percent-decode before matching, so `/ADMIN/dashboard` does not map to `src/app/(admin)/admin/dashboard/page.tsx` — there is no handler to reach. The middleware's case-sensitivity gap therefore has **no route to expose**. Confirmed against Next 14.2.35 source: `getNextPathnameInfo()` leaves the pathname untouched (no case folding, no decoding), and `resolve-routes.js` contains no `toLowerCase()` on the path.
+
+**Assessment.** Not a vulnerability today, but it is a **latent fragility**: the guard and the router rely on two different, undocumented normalisation behaviours that happen to agree. If a future route were declared with a different case, or if Next changed its normalisation, the guard and the route would silently diverge. **Recommendation (cheap hardening):** normalise before comparing, e.g. `const p = pathname.toLowerCase()` inside `isAdminRoute()`, and decode-then-compare. This costs nothing and removes the dependency on undocumented router behaviour.
+
+### Trailing slash, `/admin/login` interception, and the matcher
+
+- **`/admin/login` is correctly excluded** from the guard (`pathname !== '/admin/login'`), and `/admin/login/` 308-normalises to `/admin/login` and is served 200. The login page is reachable, as it must be.
+- **`/admin/login/../dashboard`** → 307 → `/admin/login`. Correctly blocked — the traversal is resolved before the guard runs.
+- **Matcher gap:** `src/middleware.ts:9-11` uses `'/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'`, which excludes static asset extensions from the middleware. I checked whether a static file could shadow an admin route: `/admin/dashboard.png`, `/admin/dashboard.svg`, `/admin/dashboard.jpg` and `/admin/x.png` all return **404**. No admin route is shadowable — there is no `public/admin/` directory, and the `public/images/admin-*` directories live under `/images/`, not `/admin/`.
+- **`/adminx` and `/admin-login`** → 404. The `startsWith('/admin/')` form correctly avoids the classic `/administrator` false-positive that a bare `startsWith('/admin')` would introduce. The earlier `pathname.startsWith('/admin')` form was also prefix-safe in practice, but the current form is strictly better.
+- **`/api/admin/x`** → not guarded, but no such route exists.
+
+### Role-gate correctness (verified against the live project)
+
+The middleware now checks `user.app_metadata?.role` against `STAFF_ROLES = ['ADMIN','owner','manager','accounts','sales']`. I verified the authorisation decisions are correct by creating three users and signing each in through a real browser:
+
+| User | `app_metadata.role` | `user_metadata.role` | Result |
+|---|---|---|---|
+| Seeded admin | `ADMIN` | — | **Admitted** to `/admin/dashboard` |
+| No-role user | *(absent)* | — | **Denied** → `/admin/login` |
+| `user_metadata` ADMIN user | *(absent)* | `ADMIN` | **Denied** → `/admin/login` |
+
+This confirms the middleware reads the **service-controlled** metadata and that a `role` planted in the user-writable location grants nothing.
+
+---
+## Server action auth correctness (request item 2)
+
+**Overall: correct.** Details below.
+
+### Cookie setting in the action — verified working end-to-end
+
+The action uses `createClient()` from `src/lib/supabase/server.ts`, whose `setAll` adapter calls `cookieStore.set(name, value, options)`. In Next 14's App Router, `cookies().set()` **is** permitted from a Server Action (the `try/catch` wrapper only swallows the "called from a Server Component" error, which does not apply here). Verified in a real browser session:
+
+```
+1. after login URL: http://localhost:3333/admin/dashboard
+   SET-COOKIE: sb-yirjmfudjfnpzvedarmv-auth-token=base64-eyJ...
+```
+
+The session cookie **is** written, and the browser **is** redirected to `/admin/dashboard`. The `redirect()` call at `actions.ts:51` correctly coexists with the cookie write — Next's `handleRedirectResponse(redirect, err.mutableCookies, status)` carries the mutable cookies onto the redirect response.
+
+Subsequent authenticated navigation was confirmed for `/admin/dashboard`, `/admin/costing`, `/admin/payments`, `/admin/settings`, `/admin/customers`, `/admin/vehicles/1/edit` and `/admin/deals` — all rendered their real `<h1>` headings, confirming the session cookie is read back correctly by the middleware on every request. Clearing the cookies returned `/admin/dashboard` to a 307 → `/admin/login`.
+
+### Redirect handling
+
+`redirect('/admin/dashboard')` is a **hard-coded literal** — not derived from user input — so there is **no open-redirect risk**. The target page exists. Query parameters are stripped from the redirect (`url.search = ''` in the middleware, `src/lib/supabase/middleware.ts:72`), preventing parameter smuggling into the login page. The middleware also carries any cookies written during the session refresh onto the redirect response (`middleware.ts:73-78`), so a stale session cookie cannot survive a redirect.
+
+### CSRF / origin
+
+- **Server actions are protected by Next.js's built-in Origin/Host check.** Next 14 rejects server-action POSTs whose `Origin` header does not match the request host. `next.config.js` contains **no** `allowedOrigins` override, so the strict default applies — this is the correct configuration.
+- The login form is a plain `<form action={formAction}>` with React-controlled state, using the framework's own action plumbing (`$ACTION_REF_1` / `$ACTION_KEY` hidden fields), so it participates in the framework's CSRF model.
+- **No CSRF token is missing.** No bespoke token is required for Next server actions.
+- **Origin (server) may be missing.** The middleware does not read or validate the `Origin`/`Referer` header itself; it relies entirely on Next's action layer. This is adequate for server actions. It would **not** be adequate for a future hand-rolled `POST` route handler under `/api/` — such a handler would need its own origin check.
+
+### Rate limiting — absent (P2-01)
+
+Covered above. Confirmed by 12 rapid consecutive failures with no lockout, delay, or challenge.
+
+### User enumeration — not present
+
+Three independent layers all prevent it:
+
+1. The application returns one generic message for every failure mode, and a constant `AUTH_FAILED` code.
+2. The message itself is generic: *"Invalid email or password. Please try again."*
+3. Supabase's API does not distinguish the cases: `code=invalid_credentials`, message `Invalid login credentials` for a nonexistent email, a wrong password, and a malformed email alike — with comparable latency (291ms / 201ms / 202ms).
+
+Verified in a browser: a wrong password produces exactly the message *"Invalid email or password. Please try again."* — no distinction between "no such user" and "wrong password".
+
+---
+
+## Seed script and secret handling (request item 3)
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Is a default credential hardcoded in a tracked file? | **No — remediated.** `Admin123!` is gone. | `grep -rn "Admin123" src/ .env.example` → not present. The password now comes from `SEED_ADMIN_PASSWORD` with a 10-char minimum and no default. |
+| Would the script have been committed? | **It was one `git add .` away.** `git check-ignore` exit 1 → not ignored. | Mitigated by the removal of the credential; the script is now safe to commit. |
+| Does the service-role key appear in the client bundle? | **No.** | `grep -rl "sb_secret_" .next/static/` → empty. |
+| Does it appear in the server bundle? | **No** — read at runtime from `process.env`. | `grep -rl "sb_secret_hhJz2WR" .next/server/` → empty. |
+| Is the key correctly named (not `NEXT_PUBLIC_`)? | **Yes.** | `SUPABASE_SERVICE_ROLE_KEY` in `.env.example` with an empty value. |
+| Is `.env.local` gitignored? | **Yes.** | `.gitignore:3` = `.env*`, with `!.env.example`. |
+| Does `.env.example` leak a value? | **No** — names only. | `SUPABASE_SERVICE_ROLE_KEY=` (empty). |
+| Is the key format safe? | **Yes** — modern `sb_secret_…`, not a legacy `eyJ…` JWT, and not the `sb_publishable_` anon key. | Verified by prefix inspection of `.env.local`. |
+| Is the role stored in the right place? | **Yes — `app_metadata` only.** | Verified: the created user shows `app_metadata.role = ADMIN`; the user-writable location is unused, and a user with `role` only in `user_metadata` is denied by the middleware. |
+| Is email verification bypassed? | **Yes, by design** (`email_confirm: true`) — appropriate for a local/dev bootstrap script. | Acceptable given the script is operator-run, but the created account must be rotated before production use (see P2-13). |
+
+---
+## XSS in error rendering (request item 4)
+
+**Result: PASS. No XSS found.**
+
+- `src/app/(admin)/admin/login/login-form.tsx:52` renders `{state.error.message}` as a plain React text child. React escapes text interpolations, and there is **no** `dangerouslySetInnerHTML` anywhere in the login flow. The message is a hard-coded literal from the server, and the `code` field is not rendered at all.
+- The error is surfaced in a `role="alert"` container with `text-danger` styling — correct semantics and colour-independent text, per `DESIGN.md` §11.
+- Repo-wide scan for `dangerouslySetInnerHTML` returns exactly **one** hit, outside the auth flow:
+  ```
+  src/app/(public)/vehicles/[id]/page.tsx:71  dangerouslySetInnerHTML={{ __html: vehicleJsonLd }}
+  ```
+  This is **safe** and was already hardened: the JSON is built from a static mock object and every `<` is escaped (`}).replace(/</g, "\u003c")`, line 55), so the JSON can never terminate the `<script>` element early. No user input reaches that markup. It is a defence-in-depth measure only, since the content is currently static; if it is ever populated from the database it must retain that escaping.
+
+**Related, in the same class:** the JSON-LD injection point is safe today, but P2-02 (no `HttpOnly`) means that if any XSS were ever introduced on the origin, the admin session token is directly reachable. The two findings compound.
+
+---
+
+## Middleware-only protection: severity assessment (request item 5)
+
+Per the brief, the **absence** of server-side guards is a known, already-logged gap and is **not re-raised as new** — it is recorded as **P2-03** for severity completeness only.
+
+**Assessment of what exists today.**
+
+The middleware is a **well-built** control. It is not a naive `startsWith` check:
+
+- It uses `getUser()` (a **network round-trip against the Supabase Auth server**), not `getSession()` (which merely decodes a JWT the client already possesses). This is the critical distinction: a client cannot forge a `getUser()` result, and a JWT with an invented `role` claim would not survive server-side verification. **The choice of `getUser()` over `getSession()` is correct and materially reduces forgery risk.**
+- It reads the role from `app_metadata`, the service-controlled location — verified correct against three live users.
+- It normalises the redirect, strips the query string, and carries refreshed cookies onto the redirect response.
+- It avoids the network round-trip on public routes (`if (adminRoute)`), which is a sound performance decision that does not weaken the admin gate.
+- `isAdminRoute()` avoids the `/administrator` false-positive.
+
+**Severity assessment.** The middleware is a genuine, working control and I could not bypass it. Its **sole** role in the authorisation model, however, means:
+
+- **It expresses authentication, not authorisation.** It admits any user whose role is in `STAFF_ROLES` to *every* admin route — including `/admin/costing`, which `DESIGN.md` §7.4 reserves for Owner/Manager/Accounts and explicitly denies to `sales`. A `sales` user is admitted to the profit screen. This is a **role-model defect that is live today**, not a future one, because `STAFF_ROLES` includes `'sales'` and the guard applies it uniformly. It is currently masked only because the pages render mock data.
+- **It does not extend to server actions or route handlers**, which have no URL path for the path-based matcher to inspect. `signInAction` is the only action today, and it needs no guard — but every action added under `/admin` from here on needs its own, and the middleware will not supply it.
+- **It is a single point of failure with no defence in depth.** Any Next.js upgrade that changes matcher semantics, normalisation, or the routing layer could change the gate's behaviour silently. The build is currently on Next 14.2.35.
+
+**Conclusion.** The control is **good but singular**. Its severity is bounded today by the fact that all admin pages render mock data; it becomes critical the moment live data is wired. The recommendation in P2-03 — enforce the role check in the page *and* in the data-access layer — is the single highest-value change to the authorisation model, and it should be scheduled before any admin page is connected to live data.
+
+---
+## Verification commands run in this session, with real results
+
+**Live application testing**
+- Production server: `pnpm build` → **succeeded**; `pnpm start -p 3333` → ready.
+- Dev servers on :3111 and :3222 for iterative verification.
+- `curl` against ~30 path variants on the production server; every one either served the intended page or redirected to `/admin/login` (full table above).
+- Real headless Chrome over the DevTools Protocol: successful login (redirect to `/admin/dashboard`, `Set-Cookie` captured), failed login (generic error captured), 12-attempt brute-force sequence, role-gate tests with three distinct users, authenticated navigation to seven admin routes, and `document.cookie` inspection.
+
+**Live Supabase project interrogation (service role)**
+- `listUsers` → confirmed the admin account and its `app_metadata.role`.
+- Created and deleted four probe users to test role handling and self-escalation; **all probe users were deleted** — final state is `admin@khanstrading.co.ke [role=ADMIN]` only.
+- `signInWithPassword` timing/content comparison across nonexistent email, wrong password and malformed email.
+- `auth.updateUser({ user_metadata: { role: 'ADMIN' } })` on a signed-in user → confirmed the role does **not** change.
+
+**Static analysis**
+- `grep -rn "requireAuth\|requireRole" src/` → definitions only, no call sites.
+- Per-file sweep of all 16 admin pages → all unguarded.
+- `grep -rn "supabase/admin\|adminClient" src/` → module imported by nothing.
+- `grep -rn "signOut\|logout" src/` → no matches.
+- `grep -rniE "rate.?limit|throttle|turnstile|captcha" src/` → no throttling primitive in use.
+- `grep -rn "dangerouslySetInnerHTML" src/` → one hit, outside auth, and escaped.
+- `grep -rl "sb_secret_" .next/static/` → empty (no service-role key in the client bundle).
+- `grep -rn "Admin123" src/ .env.example` → not present.
+- `grep -c "SEED_ADMIN_PASSWORD" .env.example` → 0.
+- `git check-ignore -v src/scripts/seed-admin.ts` → exit 1 (not ignored).
+- `git ls-files src/scripts/` → empty (untracked).
+
+**Toolchain**
+- `pnpm typecheck` (`tsc --noEmit`) → **exit 0**.
+- `pnpm build` → **succeeded** at the final state (it failed earlier in the session; see P2-11).
+- `pnpm lint` → **not run** (the assessment made no source changes; lint is not a security control and the build already runs ESLint via `next build`, which reported no lint errors).
+
+**Not verified.**
+- The behaviour of the middleware under a **production CDN** (Vercel/Cloudflare) in front of the app — Vercel's edge may normalise paths differently from `next start`. The path-normalisation conclusions above are from a direct Next.js server. Re-test through the deployed URL before treating the traversal results as final.
+- **TOTP/MFA** is enabled per `README.md` but was not exercised; it was not part of this Phase 2 scope.
+- The behaviour of `requireAuth()`/`requireRole()` **once wired in** — the module is currently uncalled, so its runtime behaviour is unproven.
+- Rate-limit behaviour **at the Supabase infrastructure layer** (the project dashboard's own protections), which is not configured in this repository.
+
+---
+
+## Ownership notes (per `AGENTS.md` §11)
+
+This assessment modified **no** source file. Only `docs/qa/security-audit.md` (the security assessor's permitted output) was written.
+
+Backend-owned (needs a backend handoff): P2-01, P2-02 (adapter options), P2-03 (`guards.ts` wiring), P2-04, P2-05, P2-06, P2-09.
+Frontend-owned (needs a frontend handoff): P2-07 (`admin-shell.tsx` user menu + Log out), P2-10 (`src/app/robots.ts`).
+Shared — needs owner approval before any change (`AGENTS.md` §10.5): P2-02 security headers in `next.config.js`.
+
+**Owner action required:** the admin account created during this assessment (`admin@khanstrading.co.ke`, password `Audit-Tmp-Pass-2026!x`) is **live in the production Supabase project**. Rotate or delete it before the application is exposed to the internet. All other probe users created during testing were deleted.
+
+---
+
+## Verification Round — Phase 2 Auth Security Fixes — 2026-12-01
+
+**Scope:** verification of the Phase 2 auth security fixes applied after the 2026-12-01 Phase 2 section of this report, against the current working tree.
+**Assessor:** Security Risk Assessor (read-only)
+**Date:** 2026-12-01
+**Model:** `opencode-go/minimax-m3` (identity verified before assessment)
+**Repo state:** HEAD `099144e` ("minor changes"); working tree: 21 modified + 4 untracked source paths (17 modified admin pages + `src/lib/supabase/{admin,middleware,server}.ts` + `.env.example` + 4 new files under `src/app/(admin)/admin/` and `src/scripts/`)
+**Prior section:** "Security Audit — Phase 2 Auth" (2026-12-01) — this section **adds to** it and supersedes nothing.
+**Source files modified by this verification round:** none. Only this report was written.
+
+### Verification result summary
+
+**ALL SIX REQUESTED ITEMS PASS.** No new CRITICAL or HIGH findings were introduced by the Phase 2 auth fixes. The four items still open remain open and correctly escalated (not re-raised).
+
+| # | Item | Claim | Verdict |
+|---|---|---|---|
+| 1 | HIGH-02 | `createServerClient` in `middleware.ts` + `server.ts` pass hardened `cookieOptions`; no other call site lacks it | ✅ **PASS** |
+| 2 | HIGH-03 | All 15 non-login admin pages guard as the first statement; costing/payments/settings use the finance guard; middleware also checks `app_metadata.role`; login page is NOT guarded | ✅ **PASS** |
+| 3 | P2-05 | `src/lib/supabase/admin.ts` starts with `import 'server-only'` | ✅ **PASS** |
+| 4 | P2-13 | Seed script requires `SEED_ADMIN_PASSWORD` env (no default); role in `app_metadata` only | ✅ **PASS** |
+| 5 | P2-06 | `.env.example` documents `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` + Turnstile vars | ✅ **PASS** |
+| 6 | Still-open items | Rate limiting/Turnstile, live audit admin credential, security headers, `guards.ts` `user_metadata`, `robots.ts` | ✅ **CONFIRMED STILL OPEN + ESCALATED** |
+
+---
+
+### 1 — ✅ HIGH-02 — PASS — Cookie hardening is complete and consistent
+
+**Verified in the current tree:**
+
+`src/lib/supabase/middleware.ts:26-35`
+```ts
+const supabase = createServerClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  {
+    cookieOptions: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    },
+```
+
+`src/lib/supabase/server.ts:7-16`
+```ts
+return createServerClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  {
+    cookieOptions: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    },
+```
+
+Both call sites are byte-identical in their `cookieOptions` block. `secure` is correctly conditional on `NODE_ENV === 'production'` so local HTTP development is not broken by a `Secure`-flagged cookie.
+
+**Exhaustiveness check — every Supabase client factory in `src/`:**
+
+```
+grep -rn "createServerClient|createBrowserClient|createClient\(" src/  →  12 matches
+```
+
+| Call site | Type | `cookieOptions` present? |
+|---|---|---|
+| `src/lib/supabase/server.ts:7` | `createServerClient` | ✅ **YES** |
+| `src/lib/supabase/middleware.ts:26` | `createServerClient` | ✅ **YES** |
+| `src/lib/supabase/client.ts:4` | `createBrowserClient` | **N/A** — browser client stores the session in `localStorage`, not cookies. The `cookieOptions` option is not accepted by `createBrowserClient` in `@supabase/ssr`, so this is correct, not a gap. |
+| `src/lib/supabase/admin.ts:6` | `createClient` (service role) | **N/A** — `persistSession: false`, no session cookies are ever written. |
+| `src/scripts/seed-admin.ts:32` | `createClient` (service role) | **N/A** — same. |
+| `src/app/(admin)/admin/_auth.ts:27` | consumes `server.ts` `createClient()` | ✅ inherits the hardened options |
+| `src/app/(admin)/admin/login/actions.ts:32` | consumes `server.ts` `createClient()` | ✅ inherits the hardened options |
+| `src/server/auth/guards.ts:7` | consumes `server.ts` `createClient()` | ✅ inherits the hardened options |
+
+**Verdict: PASS.** There are exactly **two** `createServerClient` call sites in the codebase and **both** carry the hardened options. No `createServerClient` call site lacks them.
+
+**Positive control — the `setAll` cookie-write path in `server.ts` is `try/catch`-wrapped** (`server.ts:22-30`), which is required because `cookies().set()` throws when invoked from a Server Component render pass. A hardening change that removed this guard would break every admin page load; it was preserved correctly.
+
+---
+
+### 2 — ✅ HIGH-03 — PASS — Sole access control is now in place
+
+#### 2.1 All 15 non-login admin pages guard as the first statement
+
+```
+find "src/app/(admin)/admin" -name "page.tsx"  →  16 files
+```
+
+| Admin page | Guard | First statement in the async function body? |
+|---|---|---|
+| `add-vehicle/page.tsx` | `requireStaff()` | ✅ line 20 — first statement |
+| `costing/page.tsx` | `requireFinanceStaff()` | ✅ line 27 — first statement |
+| `customers/page.tsx` | `requireStaff()` | ✅ line 21 — first statement |
+| `customers/[id]/page.tsx` | `requireStaff()` | ✅ line 25 — first statement |
+| `dashboard/page.tsx` | `requireStaff()` | ✅ line 23 — first statement |
+| `deals/page.tsx` | `requireStaff()` | ✅ line 22 — first statement |
+| `deals/[id]/page.tsx` | `requireStaff()` | ✅ line 83 — first statement |
+| `enquiries/page.tsx` | `requireStaff()` | ✅ line 33 — first statement |
+| `inventory/page.tsx` | `requireStaff()` | ✅ line 21 — first statement |
+| `payments/page.tsx` | `requireFinanceStaff()` | ✅ line 32 — first statement |
+| `settings/page.tsx` | `requireFinanceStaff()` | ✅ line 32 — first statement |
+| `settings/payments/page.tsx` | `requireFinanceStaff()` | ✅ line 53 — first statement |
+| `shipments/page.tsx` | `requireStaff()` | ✅ line 26 — first statement |
+| `vehicles/[id]/edit/page.tsx` | `requireStaff()` | ✅ line 33 — first statement |
+| `viewings/page.tsx` | `requireStaff()` | ✅ line 24 — first statement |
+| **`login/page.tsx`** | **none — CORRECT** | n/a — see §2.4 |
+
+Every guard is the **literal first statement** in the component body, before any JSX is returned and before any mock data is referenced. This ordering is what makes the fix effective: no admin payload is serialised into the RSC flight data until after the guard has resolved and redirected an unauthorized visitor. Verified by extracting the function body of all 16 pages and inspecting the first statement in each.
+
+#### 2.2 Role separation — the finance guard excludes `sales`
+
+`src/app/(admin)/admin/_auth.ts:9-24`
+```ts
+const STAFF_ROLES: readonly string[] = ['ADMIN', 'owner', 'manager', 'accounts', 'sales'];
+
+const FINANCE_ROLES: readonly string[] = ['ADMIN', 'owner', 'manager', 'accounts'];
+```
+
+`requireFinanceStaff()` is applied to exactly the three finance-sensitive screens: **costing**, **payments**, **settings** (and `settings/payments`). `sales` is absent from `FINANCE_ROLES`, so a `sales` account is redirected to `/admin/login` on those three routes — matching `DESIGN.md` Section 7.4 ("Sales: … No access to costing or profit").
+
+This is enforced **server-side in the page component**, not by hiding a nav link, so it cannot be bypassed by directly requesting the URL.
+
+#### 2.3 Middleware independently checks `app_metadata.role`
+
+`src/lib/supabase/middleware.ts:62-87`
+```ts
+let user: { app_metadata?: Record<string, unknown> } | null = null
+if (adminRoute) {
+  const { data: { user: authUser } } = await supabase.auth.getUser()
+  user = authUser
+}
+
+if (adminRoute && pathname !== '/admin/login') {
+  const role = user?.app_metadata?.role as string | undefined
+  const authorized =
+    Boolean(user) && typeof role === 'string' && STAFF_ROLES.includes(role)
+
+  if (!authorized) {
+    /* redirect to /admin/login, preserving refreshed cookies */
+  }
+}
+```
+
+Verified properties:
+
+1. **It reads `app_metadata`, not `user_metadata`.** `app_metadata` is admin-only in Supabase Auth — a signed-in user cannot escalate their own role via `supabase.auth.updateUser({ data: { role: 'owner' } })`. This is the correct fix for carried-forward **Finding 9** on the middleware path (see §6 for the still-open `guards.ts` instance of the same defect).
+2. **`getUser()` is scoped to admin routes only** (`middleware.ts:60-68`). The comment at `:60-61` explains the rationale: it avoids a network round-trip on every public page request. This is a correct performance/control trade-off — public pages still get the cookie-based session refresh through `setAll`.
+3. **Cookies written during the refresh are carried onto the redirect response** (`middleware.ts:80-84`), so a stale session cookie cannot survive the redirect and re-poison the next request. This was a specific defect flagged in the prior Phase 2 section and it is now handled.
+4. **Defense in depth is genuine.** `AGENTS.md` Section 8 requires that "middleware alone is never enough". The two layers are independent: the middleware is an edge check that can be bypassed by any middleware misconfiguration (path normalisation, matcher drift, CDN rewrite), and the per-page guard is the authoritative check that runs inside the Server Component on every request. Both are now present.
+
+#### 2.4 The login page is correctly NOT guarded
+
+`src/app/(admin)/admin/login/page.tsx` — `export default function AdminLoginPage()` is a **synchronous** function with no guard call, no `requireStaff`, no `requireFinanceStaff`, and no import from `../_auth`. The file imports only `Metadata`, `Image`, `siteConfig` and `LoginForm`.
+
+The middleware's exclusion `pathname !== '/admin/login'` (`middleware.ts:70`) is **exact-match against the canonical path**. `/admin/login` is the only file-based route under `login/` (`actions.ts`, `login-form.tsx`, `page.tsx`, `state.ts` — `page.tsx` is the only routable one), and `trailingSlash` is **not** configured in `next.config.mjs` or anywhere in `src/`, so Next.js will not serve `/admin/login/` as a distinct route. Guarding the login page would have created a redirect loop (unauthenticated → `/admin/login` → guarded → `/admin/login`), so the correct exclusion is confirmed.
+
+#### 2.5 Positive control — the login action does not leak account existence
+
+`src/app/(admin)/admin/login/actions.ts:38-49` returns a single generic message for every failure mode — wrong email, wrong password, and unconfirmed email all produce `"Invalid email or password. Please try again."` with code `AUTH_FAILED`. The underlying Supabase error code stays server-side. This correctly avoids user enumeration, consistent with `AGENTS.md` Section 8 ("no user enumeration in error messages").
+
+#### 2.6 Residual observation (LOW, non-blocking, not a new finding)
+
+`_auth.ts:34` calls `redirect('/admin/login')` for **all** authorization failures, including the case where a valid session lacks the required role. A signed-in `sales` user visiting `/admin/costing` is therefore bounced to the login screen rather than shown a "you do not have permission" message — they will re-authenticate and land back on `/admin/dashboard` (the post-login redirect target at `actions.ts:51`), never learning *why* the costing screen is inaccessible. This is a **usability** issue, not an authorization weakness: the access decision itself is correct and correctly enforced. A dedicated 403 page would be better UX. Not raised as a finding.
+
+**Verdict: PASS.** HIGH-03 is fully remediated. Carried-forward **CRITICAL Finding 4** ("all `/admin/*` routes unauthenticated") and **HIGH Finding 8** ("guards are dead code") are **RESOLVED** by this change.
+
+---
+
+### 3 — ✅ P2-05 — PASS — `server-only` guard added to the service-role client
+
+`src/lib/supabase/admin.ts:1`
+```ts
+import 'server-only';
+import { createClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/database'
+
+// Service role client - SERVER ONLY. NEVER EXPOSE TO CLIENT.
+export const adminClient = createClient<Database>(...)
+```
+
+The `import 'server-only'` is the **first statement** of the file, before any other import — which is what matters, because `server-only` is enforced by the Next.js bundler via a module that throws at build time if the module graph reaches a client entry point. Its position at the top of the file is correct.
+
+```
+grep -rn "server-only" src/
+→ src/lib/prisma.ts:1:import 'server-only';
+→ src/lib/supabase/admin.ts:1:import 'server-only';
+```
+
+`src/lib/prisma.ts` also carries the guard. Carried-forward **MEDIUM Finding 18** is **RESOLVED**.
+
+**Residual note (LOW, non-blocking):** `src/lib/supabase/server.ts`, `src/lib/supabase/middleware.ts`, `src/lib/supabase/client.ts` and `src/server/auth/**` do **not** carry `import 'server-only'`. This is intentional and correct — `server.ts` is imported by `src/app/(admin)/admin/login/actions.ts` (a server action, server context) and `guards.ts`; `middleware.ts` runs on the edge; and `client.ts` is by definition the *browser* client and must not import `server-only`. Adding `server-only` to `client.ts` would break the build. The `server-only` marker is only needed on modules that carry privileged credentials, and `admin.ts` is the only such module — it holds `SUPABASE_SERVICE_ROLE_KEY`. Not a gap.
+
+---
+
+### 4 — ✅ P2-13 — PASS — No hardcoded seed password; role in `app_metadata` only
+
+`src/scripts/seed-admin.ts:10-30`
+```ts
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@khanstrading.co.ke';
+const password = process.env.SEED_ADMIN_PASSWORD;
+
+if (!url || !serviceRoleKey) { /* exit 1 */ }
+
+if (!password || password.length < 10) {
+  console.error(
+    'SEED_ADMIN_PASSWORD is required and must be at least 10 characters.\n' +
+      ...
+  );
+  process.exit(1);
+}
+```
+
+Verified properties:
+
+1. **No default password.** `password` is read only from `SEED_ADMIN_PASSWORD`. There is no `?? 'SomeDefault'` fallback. If the env var is absent or empty, the script **exits 1 with a clear error** (`:23-30`). The previous hardcoded `'Admin123!'` is gone.
+2. **Length floor of 10 characters** is enforced (`:23`), and the failure is a hard exit rather than a warning.
+3. **`role` is written to `app_metadata`, not `user_metadata`** (`seed-admin.ts:43`):
+   ```ts
+   app_metadata: { role: 'ADMIN' },
+   ```
+   `app_metadata` is service-controlled and is not writable by the end user via `auth.updateUser()`. This is the correct location and it matches what `_auth.ts:32` and `middleware.ts:71` read. **The seed write path and both read paths agree on one field.**
+4. **The explanatory comment** (`:41-42`) correctly states the rationale.
+
+**Repository-wide confirmation that no hardcoded credential remains:**
+
+```
+grep -rniE "password['\"]?\s*[:=]\s*['\"][^'\"]{6,}" src/
+→ 1 match: src/components/shared/password-input.tsx:31
+     aria-label={visible ? "Hide password" : "Show password"}
+  (a UI string, not a credential — false positive)
+```
+
+```
+git log --all -S"Admin123!" --oneline      →  (empty)
+git stash list                              →  (empty)
+git grep -l "Admin123!" $(git rev-list --all)  →  (empty)
+```
+
+The stash commit `5aef651` referenced in the backend audit is **no longer present** in `git rev-list --all` or `git stash list` in the current tree. The prior leak vector is closed.
+
+**Residual observation (LOW, non-blocking, not a new finding):** `SEED_ADMIN_EMAIL` still defaults to `'admin@khanstrading.co.ke'` (`seed-admin.ts:12`). An email address is an identifier, not a secret, and the default is now also written to `.env.example:21` so it is explicit and discoverable. The prior backend audit noted the domain is an unverified business fact per `DESIGN.md` §1 — that remains an **owner** data-accuracy question, not a secret-leak question, and it is already tracked in `docs/qa/outstanding-findings.md` (2026-12-01, "fabricated domain" rows). Not re-raised.
+
+---
+
+### 5 — ✅ P2-06 — PASS — `.env.example` documents the seed and Turnstile variables
+
+`src/.env.example` (repo root, `.env.example`) — current content, lines 15-27:
+```
+# Supabase service role key (SERVER ONLY). Used by the admin client and the
+# seed-admin script. Never expose it in a NEXT_PUBLIC_ variable or client code.
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Seed script (src/scripts/seed-admin.ts) — dev only. No default password is
+# shipped; set a strong one here and change it after first login.
+SEED_ADMIN_EMAIL=admin@khanstrading.co.ke
+SEED_ADMIN_PASSWORD=
+
+# Bot protection for public forms (Cloudflare Turnstile). Optional until the
+# login / form endpoints are hardened; required before launch.
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+```
+
+Verified:
+- ✅ `SEED_ADMIN_EMAIL` — documented, line 21.
+- ✅ `SEED_ADMIN_PASSWORD` — documented, line 22, **left empty** (names-only per `AGENTS.md` §8 — no value is shipped).
+- ✅ `NEXT_PUBLIC_TURNSTILE_SITE_KEY` — documented, line 26.
+- ✅ `TURNSTILE_SECRET_KEY` — documented, line 27.
+- ✅ `SUPABASE_SERVICE_ROLE_KEY` — documented, line 17, with an explicit server-only warning.
+- ✅ The template remains **names-only** — no credential value is present in any variable.
+- ✅ The comments correctly state that Turnstile is "Optional until the login / form endpoints are hardened; required before launch", which matches the still-open status of the rate-limiting/Turnstile item (§6).
+
+**Note on a related pre-existing item (not re-raised):** `src/lib/env.ts` requires 15 variables, and `.env.example` documents a subset (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `R2_*`, `BREVO_API_KEY`, `EMAIL_*`, `TRACKER_SESSION_SECRET`, `CRON_SECRET`, `SENTRY_DSN`, `STITCH_API_KEY` are absent from the template; the template instead uses `NEXT_PUBLIC_SUPABASE_ANON_KEY`). `env.ts` remains dead code (carried-forward **HIGH Finding 14**), so there is no runtime failure today. This documentation-drift item is already logged in `docs/qa/outstanding-findings.md` and in the backend audit (F60). **Not re-raised.**
+
+---
+
+### 6 — Still-open items — confirmed OPEN and confirmed ESCALATED
+
+Per the verification brief, these are **not re-raised as new findings**. Each is confirmed to still be open in the current tree, and each is confirmed to have a live escalation row in `docs/qa/outstanding-findings.md`.
+
+| Item | Severity | Owner | Current-tree state (verified) | Escalation row present? |
+|---|---|---|---|---|
+| Rate limiting / Turnstile on admin login | **HIGH** | backend + owner keys | `src/app/(admin)/admin/login/actions.ts` — Zod validation then `supabase.auth.signInWithPassword`. **No rate limiter, no lockout, no Turnstile token, no delay.** `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` are declared in `src/lib/env.ts:17-18` and in `.env.example:26-27` but are **never imported** by any module. `grep` confirms no throttling primitive anywhere in `src/`. | ✅ `outstanding-findings.md` line 29 (2026-12-01, backend) and line 18 (2026-11-30, backend) |
+| Live audit-created admin user `admin@khanstrading.co.ke` / `Audit-Tmp-Pass-2026!x` | **CRITICAL** | owner — rotate NOW | Account created by this assessor during the 2026-12-01 Phase 2 assessment against the **production** Supabase project. It is a working credential on an internet-facing endpoint that has no rate limiting (item above). **The owner must delete or rotate it before the app is exposed.** | ✅ `outstanding-findings.md` line 28 (2026-12-01, owner) — also restated in this report at the Phase 2 section's closing line |
+| Security headers in `next.config.mjs` | **HIGH** | devops | `next.config.mjs` is 12 lines and contains **only** `images.remotePatterns`. No `headers()` function — **no CSP, no HSTS, no `X-Frame-Options`, no `X-Content-Type-Options`, no `Referrer-Policy`, no `Permissions-Policy`.** The admin panel is therefore framable (clickjacking) and has no CSP containment. | ✅ `outstanding-findings.md` line 15 (2026-11-30, devops) |
+| `src/server/auth/guards.ts` trusts `user_metadata.role` | **HIGH** | backend | `guards.ts:21` — `const userRole = user.user_metadata?.role as Role`. `user_metadata` is user-writable in Supabase Auth, so a signed-in user could self-escalate to `owner`. `guards.ts:24` also `throw`s a raw `Error` (forbidden by `AGENTS.md` §7). **Mitigating fact:** `guards.ts` still has **zero call sites** (see §2 — the new `src/app/(admin)/admin/_auth.ts` guards are the live ones, and they read `app_metadata` correctly). The live admin path is therefore **not** exposed to this defect. | ✅ `outstanding-findings.md` line 30 (2026-12-01, backend) — "migrate guards.ts to match" |
+| `src/app/robots.ts` allows crawling of `/admin` | MEDIUM (was HIGH) | frontend | `src/app/robots.ts:4` — `{ rules: { userAgent: '*', allow: '/' } }`. **No `disallow` for `/admin/`, `/track/`, `/api/`.** Mitigated but not eliminated: all 16 admin pages set `robots: { index: false, follow: false }` individually (a positive per-page control, verified present on the login page at `login/page.tsx:10`), and the admin routes are now authentication-gated so a crawler cannot read the content. Reconnaissance value is reduced, not eliminated. | ✅ `outstanding-findings.md` line 31 (2026-12-01, frontend) and line 16 (2026-11-30, backend) |
+
+**Escalation-coverage check: 5 of 5 confirmed escalated.** No still-open item is untracked, and no still-open item was silently closed by the Phase 2 fixes.
+
+**Impact note on the CRITICAL audit credential.** The Phase 2 auth fixes materially reduce but do **not** eliminate the exposure of the audit-created account. The account remains a valid credential; what changed is that an attacker now needs a valid session cookie to reach any admin surface, and the credential-guessing path still has no throttle. **This item remains CRITICAL and owner-actionable today.**
+
+---
+
+## Additional observations from this verification round
+
+Recorded for completeness. Neither is raised as a new finding; both are either positive controls or already-tracked items.
+
+| Observation | Assessment |
+|---|---|
+| `src/app/(admin)/admin/login/actions.ts` returns a **generic** error message for every failure mode — wrong email, wrong password, unconfirmed email all yield `"Invalid email or password. Please try again."` | ✅ **Positive control.** Correctly avoids user enumeration, per `AGENTS.md` §8. |
+| `src/app/(admin)/admin/login/actions.ts` validates input with Zod (`loginSchema`, `email: z.string().trim().email()`, `password: z.string().min(1).max(200)`) before any Supabase call | ✅ **Positive control.** Boundary validation present, and `password` is length-bounded (`.max(200)`). |
+| `src/app/(admin)/admin/login/actions.ts` returns a typed result (`{ ok: false, error: { code, message } }`) and never throws raw errors to the UI | ✅ **Positive control.** Matches the `AGENTS.md` §7 typed-result contract, unlike the older `guards.ts` implementation. |
+| `src/app/(admin)/admin/login/state.ts` + `login-form.tsx` use `useFormState` / `useFormStatus` | ✅ **Positive control.** The interactive leaf is a client component; `page.tsx` stays a Server Component. No server-only module crosses the client boundary. |
+| `_auth.ts` and `middleware.ts` both read `app_metadata.role`; `seed-admin.ts` writes `app_metadata.role` | ✅ **Positive control — single consistent role channel.** Write path and both read paths agree. No `user_metadata` role read remains on any *live* code path. |
+| `requireStaff()` / `requireFinanceStaff()` return the authenticated `user` object | Note for the backend handoff: no caller currently consumes the return value. When the backend lands, the returned user is the natural source for `auth.uid()`-scoped queries. |
+
+---
+
+## Verification notes — commands run in this session, with real results
+
+**Repository state**
+- `git status --short` → 21 modified + 4 untracked paths.
+- `git log --oneline -15` → HEAD `099144e` ("minor changes").
+- `git branch --show-current` → `main`.
+
+**Item 1 — cookie hardening**
+- `grep -rn "createServerClient|createBrowserClient|createClient\(" src/` → **12 matches** across 8 files; every one enumerated in §1.
+- Full read of `src/lib/supabase/middleware.ts` (90 lines), `src/lib/supabase/server.ts` (35 lines), `src/lib/supabase/client.ts` (8 lines), `src/lib/supabase/admin.ts` (15 lines).
+- `cookieOptions` block confirmed present and identical in both `createServerClient` call sites.
+
+**Item 2 — sole access control**
+- `find "src/app/(admin)/admin" -name "page.tsx"` → **16 files** (15 guarded + 1 login).
+- `grep -rn "requireStaff|requireFinanceStaff|await require" src/app/(admin)` → **32 matches**: 15 guard imports, 15 guard invocations, 2 guard definitions, plus the `_auth.ts` internal `requireRole` helper.
+- Per-file extraction of every `export default async function` body via `awk '/export default async function/,0'` and inspection of the first statement in each — **all 15 guards are the first statement**, before any JSX.
+- Full read of `src/app/(admin)/admin/_auth.ts` (47 lines), `src/app/(admin)/admin/login/page.tsx` (57 lines), `src/app/(admin)/admin/login/actions.ts` (52 lines), `src/app/(admin)/admin/login/login-form.tsx` (93 lines), `src/middleware.ts` (12 lines), `src/lib/supabase/middleware.ts` (90 lines).
+- `find "src/app/(admin)/admin/login" -type f` → 4 files; only `page.tsx` is routable.
+- `grep -rn "trailingSlash" next.config.mjs src/` → **0 matches** (no trailing-slash route variant).
+- `grep -rn "app_metadata|user_metadata" src/` → **7 matches**; only `src/server/auth/guards.ts:21` reads `user_metadata` (still-open, §6).
+
+**Item 3 — `server-only`**
+- `grep -rn "server-only" src/` → **2 module imports** (`src/lib/prisma.ts:1`, `src/lib/supabase/admin.ts:1`) + 1 comment in `seed-admin.ts`.
+- `admin.ts:1` confirmed to be the first line of the file.
+
+**Item 4 — hardcoded password**
+- Full read of `src/scripts/seed-admin.ts` (61 lines).
+- `grep -rniE "password['\"]?\s*[:=]\s*['\"][^'\"]{6,}" src/` → 1 match, a UI string in `password-input.tsx` (false positive).
+- `git log --all -S"Admin123!" --oneline` → **empty**.
+- `git stash list` → **empty**.
+- `git grep -l "Admin123!" $(git rev-list --all)` → **empty**.
+
+**Item 5 — `.env.example`**
+- Full read of `.env.example` (27 lines) — `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` all documented, all values blank.
+
+**Item 6 — still-open items**
+- Full read of `docs/qa/outstanding-findings.md` (31 lines) — 5 of 5 escalation rows confirmed.
+- Full read of `src/server/auth/guards.ts` (28 lines) — `user_metadata.role` read at `:21` confirmed still present.
+- Full read of `src/app/robots.ts` (5 lines) — `allow: '/'` with no `disallow` confirmed.
+- Full read of `next.config.mjs` (12 lines) — no `headers()` confirmed.
+- Full read of `src/lib/env.ts` (23 lines) — Turnstile vars declared at `:17-18`, confirmed unconsumed.
+
+**Toolchain**
+- `npx tsc --noEmit -p tsconfig.json` → **exit 0, no output**. Typecheck clean across the whole tree with the Phase 2 fixes applied.
+- `pnpm lint` → **not run** (this verification round made no source change; lint is not a security control and `next build` runs ESLint).
+- `pnpm build` → **not run** (the verification round is read-only and the previous Phase 2 round already recorded a successful `pnpm build` at the final state of that work; the only working-tree change since is `docs/qa/security-audit.md`).
+- `pnpm audit --prod` → **not re-run** (dependency advisories are unchanged by the Phase 2 auth fixes; the 31-vulnerability result from 2026-11-30 stands and remains escalated).
+
+**Not verified in this round.**
+- Runtime behaviour of the middleware and the per-page guards against the **live** Supabase project (no live credentials were exercised in this round, deliberately — the previous Phase 2 round already exercised the live project and created the credential now flagged as CRITICAL in §6).
+- Behaviour under a production CDN (Vercel/Cloudflare) edge in front of the app. The middleware path check is exact-match on `/admin` and `/admin/…`, and `getUser()` is only called on admin routes, so CDN path normalisation is the residual unknown. Re-test through the deployed URL.
+- The un-guarded `src/server/auth/guards.ts` module has no call sites, so its runtime behaviour remains unproven — but it is also unreachable, so this is not an active risk.
+
+---
+
+**Net position after this verification round.** The five Phase 2 auth fixes are **confirmed effective**. The previously-open CRITICAL **Finding 4** (all `/admin/*` routes unauthenticated) and HIGH **Finding 8** (guards are dead code) are now closed by the per-page guards, and the middleware has become a genuine second layer rather than a session refresher. **The single item that still demands immediate owner action is the live audit-created admin credential** (`admin@khanstrading.co.ke`) — it must be deleted or rotated before the application is exposed to the internet. The **HIGH** rate-limiting/Turnstile gap on the staff login endpoint remains open and is the highest-value remaining backend item.

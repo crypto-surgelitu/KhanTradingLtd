@@ -12,6 +12,7 @@ import { EditVehicleSpecsPane } from "@/features/admin/components/edit-vehicle-s
 import { EditVehicleTabs } from "@/features/admin/components/edit-vehicle-tabs";
 import { EditVehicleVisibilityToggles } from "@/features/admin/components/edit-vehicle-visibility-toggles";
 import { editVehicle } from "@/features/admin/mocks";
+import { requireStaff } from '../../../_auth';
 
 export const metadata: Metadata = {
   title: "Edit Vehicle",
@@ -28,7 +29,9 @@ export const metadata: Metadata = {
 // TODO(KHANS TRADING Ltd / backend): wire the update to the vehicle update
 // server action in features/vehicles/actions.ts (docs/TASKS.md).
 
-export default function AdminEditVehiclePage() {
+export default async function AdminEditVehiclePage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/inventory">
       <div className="flex flex-col gap-6 pb-8">

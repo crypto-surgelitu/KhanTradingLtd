@@ -8,6 +8,7 @@ import { CustomerProfileHeader } from "@/features/admin/components/customer-prof
 import { CustomerTabs } from "@/features/admin/components/customer-tabs";
 import { CustomerTimeline } from "@/features/admin/components/customer-timeline";
 import { customerDetailProfile } from "@/features/admin/mocks";
+import { requireStaff } from '../../_auth';
 
 export const metadata: Metadata = {
   title: "Customer Detail",
@@ -20,7 +21,9 @@ export const metadata: Metadata = {
 // switching) and CustomerActions (actions menu). All record data is the
 // labelled SAMPLE mock in features/admin/mocks.ts.
 
-export default function AdminCustomerDetailPage() {
+export default async function AdminCustomerDetailPage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/customers" topBarTitle="Customer Profile">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pb-4 font-body text-small text-slate">

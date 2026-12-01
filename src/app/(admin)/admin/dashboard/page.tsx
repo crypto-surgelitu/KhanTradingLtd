@@ -7,6 +7,7 @@ import { RecentEnquiries } from "@/features/admin/components/recent-enquiries";
 import { RecentVehicles } from "@/features/admin/components/recent-vehicles";
 import { ReservationAlert } from "@/features/admin/components/reservation-alert";
 import { TodayViewings } from "@/features/admin/components/today-viewings";
+import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -18,7 +19,9 @@ export const metadata: Metadata = {
 // shared admin shell (sidebar + top bar); all data is the labelled SAMPLE
 // mock in features/admin/mocks.ts. No data-fetching is wired yet.
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/dashboard">
       <div className="flex flex-col gap-8 pb-12">

@@ -6,6 +6,7 @@ import { CostingFilters } from "@/features/admin/components/costing-filters";
 import { CostingSheet } from "@/features/admin/components/costing-sheet";
 import { CostingStats } from "@/features/admin/components/costing-stats";
 import { CostingTable } from "@/features/admin/components/costing-table";
+import { requireFinanceStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Vehicle Costing & Profit",
@@ -22,7 +23,9 @@ export const metadata: Metadata = {
 // Accounts (DESIGN.md Section 7.4); the server-side role guard lands with the
 // backend (docs/TASKS.md).
 
-export default function AdminCostingPage() {
+export default async function AdminCostingPage() {
+  await requireFinanceStaff();
+
   return (
     <AdminShell current="/admin/costing">
       <div className="flex flex-col gap-2 pb-6">

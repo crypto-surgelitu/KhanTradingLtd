@@ -10,6 +10,7 @@ import { PaymentsPagination } from "@/features/admin/components/payments-paginat
 import { PaymentsStats } from "@/features/admin/components/payments-stats";
 import { PaymentsTable } from "@/features/admin/components/payments-table";
 import { PaymentsToolbarTabs } from "@/features/admin/components/payments-toolbar-tabs";
+import { requireFinanceStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Payments & Receipts",
@@ -27,7 +28,9 @@ export const metadata: Metadata = {
 // (date range, filters, pagination, record action) is isolated in small
 // client leaves; the payments contract lands from the backend (docs/TASKS.md).
 
-export default function AdminPaymentsPage() {
+export default async function AdminPaymentsPage() {
+  await requireFinanceStaff();
+
   return (
     <AdminShell current="/admin/payments">
       <div className="flex flex-col gap-2 pb-6">

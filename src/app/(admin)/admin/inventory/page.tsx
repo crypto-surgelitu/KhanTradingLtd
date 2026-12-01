@@ -4,6 +4,7 @@ import { InventoryBulkBar } from "@/features/admin/components/inventory-bulk-bar
 import { InventoryPagination } from "@/features/admin/components/inventory-pagination";
 import { InventoryTable } from "@/features/admin/components/inventory-table";
 import { InventoryToolbar } from "@/features/admin/components/inventory-toolbar";
+import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Inventory",
@@ -16,7 +17,9 @@ export const metadata: Metadata = {
 // features/admin/mocks.ts. Interactive leaves: InventoryBulkBar (selection
 // actions + deletion dialog).
 
-export default function AdminInventoryPage() {
+export default async function AdminInventoryPage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/inventory">
       <section aria-label="Inventory" className="flex flex-col gap-6 pb-12">

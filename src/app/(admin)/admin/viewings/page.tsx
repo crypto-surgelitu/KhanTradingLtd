@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ViewingsCalendar } from "@/features/admin/components/viewings-calendar";
 import { ViewingsDrawer } from "@/features/admin/components/viewings-drawer";
 import { ViewingsToolbar } from "@/features/admin/components/viewings-toolbar";
+import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Viewings Calendar",
@@ -19,7 +20,9 @@ export const metadata: Metadata = {
 // features/admin/mocks.ts. Range navigation and drawer selection are not
 // wired yet (presentational).
 
-export default function AdminViewingsPage() {
+export default async function AdminViewingsPage() {
+  await requireStaff();
+
   return (
     <AdminShell
       current="/admin/viewings"

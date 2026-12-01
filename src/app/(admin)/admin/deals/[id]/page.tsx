@@ -28,6 +28,7 @@ import { AdminShell } from "@/components/layout/admin-shell";
 import { DealHeaderActions } from "@/features/admin/components/deal-header-actions";
 import { DealNoteForm } from "@/features/admin/components/deal-note-form";
 import { dealDetail } from "@/features/admin/mocks";
+import { requireStaff } from '../../_auth';
 
 export const metadata: Metadata = {
   title: "Deal Detail",
@@ -78,7 +79,9 @@ const timelineDotTone: Record<string, string> = {
 
 const deal = dealDetail;
 
-export default function AdminDealDetailPage() {
+export default async function AdminDealDetailPage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/deals">
       <div className="flex flex-col gap-8 pb-8">

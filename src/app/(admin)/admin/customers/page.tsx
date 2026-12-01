@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { CustomersTable } from "@/features/admin/components/customers-table";
 import { CustomersToolbar } from "@/features/admin/components/customers-toolbar";
+import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Customers",
@@ -16,7 +17,9 @@ export const metadata: Metadata = {
 // features/admin/mocks.ts. Filters, search and pagination are presentational
 // native controls pending the customers query (docs/TASKS.md).
 
-export default function AdminCustomersPage() {
+export default async function AdminCustomersPage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/customers" topBarTitle="Customers Directory">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pb-4 font-body text-small text-slate">

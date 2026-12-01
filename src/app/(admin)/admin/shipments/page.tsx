@@ -6,6 +6,7 @@ import { ShipmentDetailDrawer } from "@/features/admin/components/shipment-detai
 import { ShipmentExplorer } from "@/features/admin/components/shipment-explorer";
 import { ShipmentStats } from "@/features/admin/components/shipment-stats";
 import { shipmentFilterOptions } from "@/features/admin/mocks";
+import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Shipments",
@@ -21,7 +22,9 @@ export const metadata: Metadata = {
 // follow DESIGN.md Section 7.2. Data is the labelled SAMPLE mock in
 // features/admin/mocks.ts; stage actions land with the backend (docs/TASKS.md).
 
-export default function AdminShipmentsPage() {
+export default async function AdminShipmentsPage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/shipments">
       <div className="flex flex-col gap-2 pb-6">

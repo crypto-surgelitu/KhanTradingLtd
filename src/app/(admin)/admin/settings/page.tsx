@@ -7,6 +7,7 @@ import { SettingsHubGrid } from "@/features/admin/components/settings-hub-grid";
 import { SettingsQuickStats } from "@/features/admin/components/settings-quick-stats";
 import { SettingsTelemetrySection } from "@/features/admin/components/settings-telemetry-section";
 import { siteConfig } from "@/config/site";
+import { requireFinanceStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "System Settings",
@@ -27,7 +28,9 @@ export const metadata: Metadata = {
 // their trigger buttons are presentational. Business contact values come from
 // src/config/site.ts placeholders.
 
-export default function AdminSettingsPage() {
+export default async function AdminSettingsPage() {
+  await requireFinanceStaff();
+
   return (
     <AdminShell current="/admin/settings">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4">

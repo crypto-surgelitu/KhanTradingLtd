@@ -8,6 +8,7 @@ import { EnquiriesRequestDrawer } from "@/features/admin/components/enquiries-re
 import { EnquiriesRequestsTable } from "@/features/admin/components/enquiries-requests-table";
 import { EnquiriesTabs } from "@/features/admin/components/enquiries-tabs";
 import { EnquiriesToolbar } from "@/features/admin/components/enquiries-toolbar";
+import { requireStaff } from '../_auth';
 import {
   enquiryListRows,
   reservationListRows,
@@ -28,7 +29,9 @@ export const metadata: Metadata = {
 // features/admin/components/enquiries-mocks.ts; the server-side role guard
 // and real queries land with the backend (docs/TASKS.md).
 
-export default function AdminEnquiriesPage() {
+export default async function AdminEnquiriesPage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/enquiries">
       <div className="flex flex-col gap-6 pb-8">

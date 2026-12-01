@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/layout/admin-shell";
 import { DealsBoard } from "@/features/admin/components/deals-board";
 import { DealsSummary } from "@/features/admin/components/deals-summary";
 import { DealsToolbar } from "@/features/admin/components/deals-toolbar";
+import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Deals Pipeline",
@@ -17,7 +18,9 @@ export const metadata: Metadata = {
 // features/admin/mocks.ts. Drag-and-drop and the row action menus are not
 // wired yet (presentational board).
 
-export default function AdminDealsPage() {
+export default async function AdminDealsPage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/deals">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pb-4 font-body text-small text-slate">

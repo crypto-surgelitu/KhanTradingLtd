@@ -4,6 +4,7 @@ import { ChevronRight, ExternalLink } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { AddVehicleForm } from "@/features/admin/components/add-vehicle-form";
+import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
   title: "Add Vehicle",
@@ -15,7 +16,9 @@ export const metadata: Metadata = {
 // shared admin shell; all form interactivity lives in the single client leaf
 // AddVehicleForm (presentational — no submit wiring yet).
 
-export default function AdminAddVehiclePage() {
+export default async function AdminAddVehiclePage() {
+  await requireStaff();
+
   return (
     <AdminShell current="/admin/add-vehicle">
       <div className="flex flex-col gap-6 pb-8">

@@ -172,3 +172,10 @@ Data needed: server-side query returning published vehicles flagged `is_featured
 Actions needed: `getFeaturedVehicles(limit)`, `getNewArrivals(limit)` in `features/vehicles/queries.ts`
 Permissions: public read
 Until ready: using typed mock in `src/features/vehicles/mocks.ts` (clearly labelled SAMPLE data, DESIGN.md Section 0.7)
+
+BACKEND-READY: Admin authentication (login, middleware gate, seed script)
+Functions: signInAction(formData) in src/app/(admin)/admin/login/actions.ts -> LoginState {ok:true} | {ok:false,error:{code,message}}; requireStaff() / requireFinanceStaff() in src/app/(admin)/admin/_auth.ts (server-side guards wired on all 16 admin pages; finance restriction on costing/payments/settings); middleware admin gate in src/lib/supabase/middleware.ts (app_metadata.role in staff allow-list, /admin/* -> /admin/login)
+Schemas changed: LoginState + initialLoginState in src/app/(admin)/admin/login/state.ts
+Migrations: none (auth lives in Supabase Auth)
+Docs updated: backend-audit.md, security-audit.md (2026-12-01 Phase 2 sections)
+Breaking changes: none. Notes: seed via `node --env-file=.env.local src/scripts/seed-admin.ts` (requires SEED_ADMIN_PASSWORD); role vocabulary still pending owner ruling (DECISIONS.md 2026-12-01)
