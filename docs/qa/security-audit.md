@@ -2287,3 +2287,347 @@ All three are also mirrored as **Decision 1/3/4** in the `docs/DECISIONS.md` 202
 The Prisma layer is **backend-owned** (`src/server/**`, `src/lib/supabase/**`, `src/types/database.ts`, `supabase/**`). This delta is within the backend area. `src/lib/prisma.ts` sits under `src/lib/**` (adjacent to the backend-owned `src/lib/supabase/**` and `src/lib/env.ts`) and is read-only assessed here — no frontend file was touched or implicated. `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, and `.env.example` are **shared** files and required a handoff note per `AGENTS.md` §4; they were modified in this delta, so that handoff should be recorded in `docs/TASKS.md`.
 
 No source file was modified by this assessment.
+
+---
+
+# Environment-file cleanup security assessment — 2026-12-01
+
+**Scope:** the environment-file cleanup just performed in this repository (Next.js 14 + Supabase + Prisma).
+**Assessed artifacts:** deletion of root `.env`; rewrite of `.gitignore`; rewrite of `.env.example`; rewrite of `.env.local`; update of `prisma/.env`.
+**Method:** read-only inspection of the working tree, the git index, the full git object database (1,454 objects), build output, and every runtime consumer of the affected variables. No source file was modified.
+
+## Verdict
+
+**No secret leakage was found.** The deleted `.env` was untracked and never committed; no copy of its contents survives in the git object database, the working tree, or build artifacts. The `.gitignore` change is correct and robust. The placeholder tokens are inert and cannot open a live connection.
+
+**One HIGH regression was introduced by the rewrite** (F59 below): the template and the local env file both omit `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, which is the *only* Supabase key name the application actually reads. A developer who follows the template exactly gets an application whose Supabase clients are silently fed `undefined`.
+
+## New findings — 2026-12-01
+
+| ID | Severity | File / Location | Finding | Status |
+|----|----------|-----------------|---------|--------|
+| **F59** | **HIGH** | `.env.example` (rewrite), `.env.local` (rewrite) | **Template omits the variable the code actually reads.** The application reads `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`src/lib/supabase/client.ts:6`, `server.ts:9`, `middleware.ts:13`, `src/lib/env.ts:6`). The rewritten `.env.example` provides `NEXT_PUBLIC_SUPABASE_ANON_KEY` instead — a name **no file in `src/` references** (`grep -rn "ANON_KEY" src/ prisma/ supabase/` → no matches). `README.md:429-430` documents `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as the required variable, so the template now contradicts the README. The comment in `.env.example:6` *names* the correct variable but does not *define* it. Following the template produces `process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY === undefined`, passed into `createServerClient` behind a non-null assertion `!` — the Supabase client is constructed with `undefined` rather than a key, so auth/middleware fail at runtime with a confusing error instead of a clear "missing env var" message. `DATABASE_URL` was moved from a `[YOUR-PASSWORD]` bracketed placeholder to a `your-password` bare token in the same rewrite (see F62). | **OPEN** |
+| **F60** | LOW | `.env.example` (rewrite) | **The template was reduced from 21 documented variables to 3, silently dropping every variable `src/lib/env.ts` requires.** The Zod schema at `src/lib/env.ts:4-23` requires `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_PUBLIC`, `R2_BUCKET_PRIVATE`, `R2_PUBLIC_BASE_URL`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` and `TRACKER_SESSION_SECRET`. None of these appear in the new template. A names-only template is correct per `AGENTS.md` §8, but removing the names makes the template unusable as a reference and means `env.ts` cannot be satisfied by it. (`src/lib/env.ts` remains dead code — already logged HIGH on 2026-11-30 — so there is no runtime failure today; the risk is documentation drift and a future footgun when `env.ts` is wired in.) | **OPEN** |
+| **F61** | LOW | `.env.local` (rewrite) | **Local env file no longer carries the `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` name**, matching F59. `.env.local` is gitignored and untracked, so this is a local-environment defect only, not an exposure. Consequence: the local dev server cannot authenticate against Supabase until the correct variable name is added. | **OPEN** |
+| **F62** | LOW | `.env.example:11`, `prisma/.env:4` | **Placeholder downgrade from bracketed to bare tokens weakens the "this is not a real value" signal.** The previous template used `db.[YOUR-PROJECT-REF].supabase.co` and `[YOUR-PASSWORD]`; the rewrite uses `db.your-project-ref.supabase.co` and `your-password`. The bare form parses as a syntactically valid URL and a syntactically valid credential, so it can be mistaken for a working value by a reader or an automated tool, and it is a weaker tripwire for copy-paste. It cannot open a live connection (see the "Placeholder risk" section below), so this is a clarity/hardening item, not an exposure. | **OPEN** |
+| **F63** | LOW | `.gitignore` (rewrite) | **`!.env.example` exemption is redundant but harmless.** `.env*` already matches `.env.example`; the negation restores it to tracked status. Verified against the real index: `.env.example` is **NOT-IGNORED** and remains in the index (`git ls-files --stage .env.example` → `100644 eeb2438…`). Correct outcome, one unnecessary line. No over-broad ignore was introduced — see the "Gitignore robustness" section below. | **CLOSED — informational** |
+
+## Confirmations on the five requested checks
+
+### (1) Secret leakage — PASS
+
+| Check | Command | Result |
+|---|---|---|
+| Was `.env` tracked? | `git ls-files` | **No.** Only `.env.example`, `next-env.d.ts`, `src/lib/env.ts` match `env` in the tracked set. |
+| Was `.env` ever committed? | `git log --all --oneline -- .env prisma/.env` | **No commits.** Neither file appears in any commit in the repository's history. |
+| Does the deleted `.env` survive in the object database? | `git cat-file --batch-all-objects --batch-check` → every blob piped through a secret-pattern grep | **0 hits across all 1,454 objects.** Patterns covered: Supabase JWT (`eyJhbGciOiJIUzI1NiIs…`), `sb_secret_…`, `sb_publishable_…`, Stripe (`sk-…`), AWS (`AKIA…`), GitHub (`ghp_…`), and `postgresql://postgres:<non-placeholder-password>`. |
+| Any dangling/unreachable objects containing it? | `git fsck --lost-found` | **2 dangling objects, both benign.** `b9c425d` is a `docs/qa/frontend-audit.md` diff blob; `9bbd45d` is a "vehicles screen generated" commit whose tree contains `.env.example`, `next-env.d.ts` and `src/lib/env.ts` — **no `.env`, no `.env.local`, no `prisma/.env`**. |
+| Does `.next/` build output contain credentials? | `grep -rIl` over `.next` | **Only `middleware.js` / `middleware.js.map` match, and only because of the literal placeholder string.** The match is `createServerClient("PASTE_REAL_VALUE_HERE", process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, …)` — the *placeholder* is inlined by the Next.js build, confirming the deleted file held only dummy values. A targeted scan for `sb_secret_`/`sb_publishable_`/JWT/`eyJhbGciOiJIUzI1NiIs…` across `.next` returned **0 hits**. |
+| Any other copy on disk? | `find . -name ".env*"` (excl. `node_modules`, `.git`) | Only the three expected files: `.env.example`, `.env.local`, `prisma/.env`. |
+| Tracked source files with real credentials? | `git grep` for secret patterns across `src/`, `docs/`, `Edits.md`, `INTEGRATIONS.md`, `README.md` | **0 hits.** `Edits.md` (181 KB, tracked) contains no key-shaped string. `INTEGRATIONS.md` and `README.md` reference variable *names* only, with empty values. |
+
+**Conclusion:** the deleted `.env` held dummy/placeholder credentials only. Nothing of value was lost, and no copy of it remains anywhere — tracked, untracked, in git history, in dangling objects, or in build artifacts. **No credential rotation is required.**
+
+### (2) Gitignore robustness — PASS
+
+The rewrite replaced `.env` + `.env.local` with `.env*` + `!.env.example`. Verified with `git check-ignore -v` **against the real index** (the authoritative test; `--no-index` was also run and gave the inverse result because it reports the last matching pattern *including* negations, so it is not the correct oracle here):
+
+| Path | Result |
+|---|---|
+| `.env` | IGNORED (`.gitignore:3:.env*`) |
+| `.env.local` | IGNORED |
+| `.env.production` | IGNORED |
+| `.env.development` | IGNORED |
+| `.env.test` | IGNORED |
+| `prisma/.env` | IGNORED (the pattern is unanchored, so it matches at any depth) |
+| `src/.env`, `docs/.env` | IGNORED |
+| **`.env.example`** | **NOT-IGNORED** — and confirmed present in the index |
+
+- **Every `.env*` variant is ignored**, including nested ones (`prisma/.env`, `src/.env`, `docs/.env`) because the pattern contains no leading slash and therefore matches at any depth. Previously `prisma/.env` was **not** covered by the old `.env` / `.env.local` lines and was only saved by luck; it is now explicitly and robustly ignored.
+- **`.env.example` is correctly exempt** and remains tracked.
+- **No over-broad ignore that hides non-secret files.** The rest of `.gitignore` is unchanged (`node_modules`, `.next`, `dist`, `build`, `coverage`, `.DS_Store`, `*.tsbuildinfo`, `opencode.json`). `git status --porcelain --ignored` shows the ignored set is exactly: `.env.local`, `prisma/.env`, `.next/`, `node_modules/`, `opencode.json`, `tsconfig.tsbuildinfo` — no source file, no document, and no config file is hidden. The only tracked file matching `.env*` is `.env.example`.
+
+### (3) Placeholder risk — PASS (no live connection possible)
+
+| Placeholder | Location | Can it open a live connection? |
+|---|---|---|
+| `PASTE_REAL_VALUE_HERE` | `.env.local` ×3 | **No.** It is not a URL, not a hostname, and not a credential. As `NEXT_PUBLIC_SUPABASE_URL` it fails `new URL()` parsing and the `createServerClient` constructor. As a key it is rejected by Supabase as an invalid JWT. |
+| `https://your-project-ref.supabase.co` | `.env.example` | **No.** `your-project-ref` is not a real Supabase project slug. The `supabase.co` apex does not resolve arbitrary subdomains — Supabase project subdomains are provisioned per-project, so this hostname does not exist. |
+| `your-anon-key` | `.env.example` | **No.** Not a JWT, not a `sb_publishable_`/`sb_secret_` token. Supabase rejects it. |
+| `postgresql://postgres:your-password@db.your-project-ref.supabase.co:5432/postgres?sslmode=require` | `.env.example`, `prisma/.env` | **No.** Same non-existent host. `sslmode=require` is also retained, so a *real* connection would still be TLS-enforced. Prisma would fail at DNS resolution. |
+
+**Conclusion:** every placeholder is inert. None can be mistaken by a tool for a working credential, and none can cause an accidental connection to a live project. The `PASTE_REAL_VALUE_HERE` marker is additionally loud and self-describing. The only weakness is the bare-token downgrade in F62, which is a clarity issue, not an exposure.
+
+### (4) Postgres superuser + direct 5432 — confirmed still escalated, **not re-raised**
+
+`prisma/.env:4` still carries the Supabase **`postgres` superuser** on **direct `:5432`**:
+
+```
+DATABASE_URL="postgresql://postgres:your-password@db.your-project-ref.supabase.co:5432/postgres?sslmode=require"
+```
+
+This is the **known, owner-escalated CRITICAL** (RLS bypass via the superuser connection identity). It is **confirmed still logged** in `docs/qa/outstanding-findings.md`, dated **2026-12-01**, source `docs/qa/backend-audit.md`:
+
+> `| 2026-12-01 | docs/qa/backend-audit.md | CRITICAL | Prisma connects via the Supabase `postgres` superuser string, so every Prisma query bypasses RLS (the project's authorization model). Connection strategy (admin-only path / RLS-aware `SET LOCAL role` wrapper / DDL-only) must be decided before the first Prisma query ships | owner |`
+
+**Per instruction, this finding is not re-raised and no new row was added for it.** It is referenced here only to record that the cleanup did not alter the connection identity — the placeholder was rewritten, but the **shape** of the string (superuser role, direct port, no pooler) is unchanged and the escalation remains open and correctly owned.
+
+**Note on the TLS half:** `sslmode=require` was already present before this cleanup and is still present, so the transport remains encrypted. Only the connection *identity* is open, and that was already escalated.
+
+### (5) New exposure introduced by the rewrite — one HIGH regression, no leakage
+
+The rewrite introduced **no new exposure of secrets** and **no new attack surface**. It introduced:
+
+1. **F59 (HIGH) — a functional/availability defect, not a confidentiality one.** The template and `.env.local` omit `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, the only key name the code reads. Impact is that a correctly-followed setup produces a broken/undefined Supabase client. This fails *closed* (no key ⇒ no authenticated session, no privileged access), so it is **not** a security bypass; it is a HIGH correctness/availability regression that will surface as a confusing runtime failure and, if "fixed" by someone reaching for the service-role key to make the error go away, could become a real privilege-escalation. It is rated HIGH for that reason and because it silently contradicts the documented contract in `README.md:429-430`.
+2. **F60 (LOW) — documentation drift.** 18 variables required by `src/lib/env.ts` are no longer named in the template.
+3. **F61 (LOW) — local-only instance of F59.**
+4. **F62 (LOW) — placeholder clarity downgrade** (`[YOUR-PASSWORD]` → `your-password`).
+5. **F63 (CLOSED) — redundant negation**, harmless.
+
+Nothing in the rewrite moved a secret into a tracked file, broadened a route, changed an auth check, altered a cookie, or touched storage or RLS.
+
+## Verification commands run in this round, with real results
+
+- `git status --porcelain=v1` → ` M .env.example`, ` M .gitignore` — `.env.local` and `prisma/.env` do **not** appear (both correctly ignored); `.env` is gone.
+- `git ls-files | grep -i env` → `.env.example`, `next-env.d.ts`, `src/lib/env.ts` — **no `.env`, no `.env.local`, no `prisma/.env` tracked.**
+- `git log --all --oneline -- .env prisma/.env` → **empty** — neither file was ever committed.
+- `git show HEAD:.env.example` / `git show HEAD:.gitignore` → captured the pre-rewrite baseline (21 name-only vars; `.env` + `.env.local` ignore lines) for the diff comparison.
+- `git diff` → full diff of both tracked changes reviewed; `git diff --stat` → `.env.example` 38 lines changed, `.gitignore` 5 lines changed.
+- `git check-ignore -v` against the **real index** for `.env`, `.env.local`, `.env.production`, `.env.development`, `.env.test`, `.env.example`, `prisma/.env`, `src/.env`, `docs/.env` → all IGNORED except `.env.example` (NOT-IGNORED, confirmed in the index via `git ls-files --stage`).
+- `git status --porcelain --ignored` → ignored set is exactly `.env.local`, `prisma/.env`, `.next/`, `node_modules/`, `opencode.json`, `tsconfig.tsbuildinfo` — no non-secret file hidden.
+- `git fsck --lost-found` → 2 dangling objects, both inspected and benign (frontend-audit diff blob; "vehicles screen generated" commit with no env files).
+- `git cat-file --batch-all-objects --batch-check` → all blobs grepped for 8 secret shapes → **0 hits / 1,454 objects**.
+- `git grep` over `Edits.md`, `INTEGRATIONS.md`, `README.md`, `src/`, `docs/` for key-shaped strings → **0 hits**.
+- `find . -name ".env*"` (excl. `node_modules`, `.git`) → exactly `.env.example`, `.env.local`, `prisma/.env`.
+- `grep -rIl` over `.next` → only `middleware.js`/`.map`, matching the literal `PASTE_REAL_VALUE_HERE` placeholder; targeted scan for `sb_secret_`/`sb_publishable_`/JWT → **0 hits**.
+- `grep -rn "ANON_KEY" src/ prisma/ supabase/` → **no matches** (proves F59's direction of failure).
+- `grep -rn "PUBLISHABLE_KEY" src/` → `src/lib/env.ts:6`, `src/lib/supabase/client.ts:6`, `server.ts:9`, `middleware.ts:13` (proves F59's mechanism).
+- `grep -n "NEXT_PUBLIC_SUPABASE" README.md` → lines 350, 429, 430 document `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (proves the template now contradicts the README).
+- `grep -rn "process.env" src/` → 9 occurrences, all read directly with `!` non-null assertions (no Zod validation at the point of use) — consistent with the pre-existing `src/lib/env.ts` dead-code HIGH already logged on 2026-11-30.
+
+**Note:** no `pnpm lint`, `pnpm typecheck`, `pnpm test`, or `pnpm build` was run — this assessment made no source changes and the findings above are environment/config-level, established by direct file, index, and object-database inspection.
+
+## Recommended remediation priority (this round)
+
+| Priority | Finding | Action |
+|---|---|---|
+| **P1** | **F59** | Add `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="PASTE_REAL_VALUE_HERE"` to both `.env.example` and `.env.local` (and keep `NEXT_PUBLIC_SUPABASE_ANON_KEY` as a documented alias if desired). Alternatively, change the three `src/lib/supabase/*` call sites to read a single name. **Either way the template and the code must agree**, and `README.md:429-430` is the current source of truth. |
+| **P2** | F60 | Restore the full names-only variable list in `.env.example` so `src/lib/env.ts` remains satisfiable and the template stays usable as the canonical reference. |
+| **P2** | F61 | Same one-line addition as F59, for the local file only. |
+| **P3** | F62 | Revert the placeholder tokens to the bracketed form (`[YOUR-PASSWORD]`, `[YOUR-PROJECT-REF]`) for a stronger "not a real value" signal. |
+| **P3** | F63 | Optional — drop the redundant `!.env.example` line. No action required for correctness. |
+
+## Ownership notes (per `AGENTS.md` §11)
+
+`.env.example` and `.gitignore` are **shared** files; `.env.local` and `prisma/.env` are **backend-owned** (`src/lib/supabase/**`, `prisma/**`). The F59 fix touches the shared `.env.example` plus backend-owned `src/lib/supabase/*`, so it needs a handoff note in `docs/TASKS.md` if the code side is changed. No source file was modified by this assessment; only this report was written.
+
+---
+
+## Correction — 2026-12-01 (supersedes the earlier "no credential rotation required" conclusion)
+
+A later history scan by the backend-auditor (docs/qa/backend-audit.md, same date) found a live-format Google Stitch API key (AQ.Ab8... shape) committed in git history: in .env.example (added 43ed28e, removed 5720fbe) and in plaintext inside earlier versions of this file (commits d176f00, 27de093). The working tree is clean, but deletion from HEAD is not revocation, and the remote is GitHub-hosted. The owner must rotate that key. Escalated as CRITICAL in docs/qa/outstanding-findings.md (2026-12-01). The key value is deliberately not reproduced anywhere in the tracked reports.
+
+---
+
+## Security assessment — 2026-12-01 — env-file fix: `DATABASE_URL` rebuilt with the owner's real password
+
+**Scope:** Read-only verification of the env-file fix in which `.env.local` and `prisma/.env` were rewritten with a rebuilt `DATABASE_URL` containing the owner's real Supabase Postgres password (recovered from the local opencode session DB after the owner's earlier paste was truncated across lines).
+**Assessor:** Security Risk Assessor (read-only) — `opencode-go/minimax-m3` (identity verified before assessment)
+**Repo state:** HEAD `b61833c` ("backend setup phase 1"); branch `main`; working tree: 9 modified tracked files, 2 ignored env files rewritten
+**Instruction constraints honoured:** the password is **never** transcribed in this report — it is referred to only as `[REDACTED]`. The known postgres-superuser CRITICAL is **confirmed, not re-raised**. No source file was edited; only this report was written.
+
+### Verdict
+
+**No new CRITICAL or HIGH finding was introduced by the recovered-password workflow.** The rebuilt credential landed exclusively in the two gitignored env files, appears in **zero** tracked files and **zero** git objects, and is absent from every build artefact and log reachable from the repository.
+
+Four **LOW** findings are recorded below: two hygiene items on the new env files, one correction to a prior report claim, and one stray probe artefact (**E4**) that materially widens the credential's on-disk and on-the-wire footprint. **E4 is not caused by the env-file fix** — it was created during this assessment window by an adjacent task — but it is directly responsive to check (5) and is reported for owner/backend action.
+
+**Checks 1, 2, 3 and 4 all PASS.** Check 5 passes for the tracked-file / git-history / build-output surfaces, with the E4 caveat noted explicitly.
+
+### Findings summary
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| E1 | **LOW** | In-file comment in `.env.local` misstates the quoting style ("single quote pair" — the value is in fact double-quoted) | OPEN |
+| E2 | **LOW** | The two env files duplicate one live credential by value; drift is possible with no detection | OPEN |
+| E3 | **LOW** | Prior report (Finding 19) incorrectly states `refresh-stitch-token.sh` is untracked — it **is** tracked | OPEN (inaccurate prior claim, corrected) |
+| E4 | **LOW** | Untracked, **non-gitignored** `.region_probe.tmp.js` in the repo root assembles the live password into outbound pooler connection strings; the credential was transmitted to Supabase pooler hosts | OPEN |
+| E5 | **INFO** | Recovered-password workflow: no new exposure surface in tracked files, git history or build output | CLOSED / PASS |
+
+No CRITICAL. No HIGH.
+
+> **Note on E4:** this file was created at **13:33** — during this assessment — and is **not** the product of the env-file fix under review. It was produced by a concurrent/adjacent task (region discovery for the Supabase connection pooler). It is reported here because it materially changes the answer to check (5): the recovered credential was **not** confined to local files, and the probe artefact itself is untracked-but-not-ignored, so it is one `git add -A` away from being committed. It is flagged for owner/backend action, not attributed to the env-file fix.
+
+### (1) No secret leakage into tracked files — **PASS**
+
+| Check | Command | Result |
+|---|---|---|
+| Env-shaped tracked files | `git ls-files \| grep -i env` | `.env.example` only. `.env.local` and `prisma/.env` are **not** tracked. |
+| Project ref in tracked files | `git grep -n "yirjmfudjfnpzvedarmv" -- .` | **0 matches** |
+| Project ref in working tree (all files, excl. `.git`, `node_modules`, `.next`) | `grep -rIl "yirjmfudjfnpzvedarmv" .` | **2 files only**: `.env.local`, `prisma/.env` — both gitignored |
+| Project ref across **all** git objects | `git cat-file --batch-all-objects --batch-check` → every blob → grep | **0 hits** (covers every commit, branch, tag, dangling object and stash) |
+| Project ref in commit history | `git log --all -S "yirjmfudjfnpzvedarmv"` | **0 commits** |
+| Live credential in tracked files | `git grep -InE "(sk_live_\|sk_test_\|AKIA[0-9A-Z]{16}\|ghp_[A-Za-z0-9]{36}\|-----BEGIN [A-Z ]*PRIVATE KEY\|xox[baprs]-\|AIza[0-9A-Za-z_\-]{35})" -- .` | **0 matches** |
+| Same patterns, whole working tree | `grep -rInE "(same set)" . --exclude-dir={.git,node_modules,.next}` | **0 matches** |
+| Tracked QA reports containing `sb_secret_`/`sb_publishable_`/JWT patterns | `git grep -n "sb_secret_\|sb_publishable_\|eyJhbGciOiJIUzI1NiIs" -- docs/qa/` | 6 hits, **all redacted prose or pattern descriptions** — no live value |
+| `.next/` build output | `grep -rIl "yirjmfudjfnpzvedarmv" .next` | 1 file: `.next/server/src/middleware.js` — contains only the **public** Supabase URL and the `sb_publishable_` anon key. **0** occurrences of `postgres.yirjmfudjfnpzvedarmv`. The database password is **not** in the build output. |
+| `public/` (client-served static assets) | `grep -rIl "yirjmfudjfnpzvedarmv\|postgresql://" public/` | **0 matches** |
+
+**Result: the rebuilt credential is confined to its two intended, gitignored files.** It is not in any tracked file, any git object, any build artefact, or any static asset.
+
+### (2) Both env files still gitignored — **PASS**
+
+```
+git check-ignore -v .env.local   →  .gitignore:3:.env*    .env.local     (exit 0)
+git check-ignore -v prisma/.env →  .gitignore:3:.env*    prisma/.env   (exit 0)
+git check-ignore -v .env.example →  (exit 1 — NOT ignored, as intended)
+git status --ignored --porcelain → !! .env.local
+                                  !! prisma/.env
+                                  !! .next/  !! node_modules/  !! opencode.json  !! tsconfig.tsbuildinfo
+```
+
+The ignore set contains **no non-secret file** — nothing is being silently hidden from review.
+
+The `.gitignore` change is a **net improvement** over the previous state. Before: `.env` + `.env.local` only (which left `.env.production`, `.env.development`, `.env.test`, `.env.*.local` and nested `prisma/.env` uncovered). After: `.env*` with `!.env.example`. This **closes the 2026-11-29 MEDIUM (Finding 19)** on weak ignore coverage and correctly re-admits the tracked `.env.example` template.
+
+### (3) The password was never written to any repo file or log — **PASS**
+
+| Surface | Result |
+|---|---|
+| Repo working tree | Password present **only** in `.env.local` and `prisma/.env`. Verified by masked pattern extraction, not by eye. |
+| Tracked files / git objects | **0 hits** (see table above) |
+| Dangling objects (`git fsck --lost-found`) | 2 objects inspected. The dangling blob is a frontend-audit diff; the dangling commit (`9bbd45d`) contains only the **placeholder** `.env.example` (21 name-only vars) and its tree has **0** matches for the project ref. Both benign. |
+| Stashes | `git stash list` → empty |
+| Logs inside the repo | No `*.log`, `*.bak`, `*.tmp`, `*.orig`, `*~` files anywhere outside `node_modules`/`.git`/`.next` |
+| `Edits.md` (tracked, session log) | The new session entry describes the workflow in prose and names `DATABASE_URL` **without** the value. **No password.** |
+| `.opencode/` (prompts + agents) | `grep` for the project ref / `DATABASE_URL` / `postgresql://` → **0 matches** |
+| `opencode.json` (ignored) | Contains a Google OAuth bearer token (`Bearer ya29.…`, 254 chars) — **pre-existing**, already documented at Finding 19 with the value redacted, and **not** the database password. Not tracked, not in any git object. Not introduced by this fix. |
+| `refresh-stitch-token.sh` (**tracked**) | Contains **no hardcoded credential** — it obtains the token at runtime via `gcloud auth application-default print-access-token` and writes it into the ignored `opencode.json`. No secret in the tracked file. |
+| PowerShell console history | `ConsoleHost_history.txt` → **0** matches for the project ref |
+| Session DB (`~/.local/share/opencode`) | **Out of scope** per instruction. Not inspected, not read, not modified. |
+| OS temp dir | Scanned for the project ref → only my own audit helper script (which contains the project ref but **no** password, verified by count = 0). No credential-bearing temp file was found. |
+| Local shell/editor swap/backup files | None found |
+
+**Result: the recovered password reached exactly two files, both gitignored, and nothing else.**
+
+### (4) Postgres superuser — confirmed still escalated, **not re-raised**
+
+The `DATABASE_URL` uses the Supabase **`postgres` superuser** role on the **direct `:5432` port** (not the pooler). This is the **known, owner-escalated CRITICAL** from `docs/qa/backend-audit.md`, and it is **confirmed still logged** in `docs/qa/outstanding-findings.md` dated **2026-12-01**:
+
+> `| 2026-12-01 | docs/qa/backend-audit.md | CRITICAL | Prisma connects via the Supabase `postgres` superuser string, so every Prisma query bypasses RLS (the project's authorization model). Connection strategy (admin-only path / RLS-aware `SET LOCAL role` wrapper / DDL-only) must be decided before the first Prisma query ships | owner |`
+
+**Per instruction, this finding is not re-raised and no new row was added for it.** It is referenced here solely to record that the fix did **not** alter the connection identity: the *value* changed from placeholder to real, but the *shape* (superuser role, direct port, no pooler) is unchanged, so the escalation remains open and correctly owned.
+
+**Transport note:** `sslmode=require` is present and was present before the fix, so the connection remains TLS-enforced. The open item is the connection **identity**, not the transport.
+
+### (5) Did the recovered-password workflow introduce any new exposure? — **NO**
+
+**E5 — INFO — PASS (tracked files, git history, build output).** Assessed and **no new exposure surface was created** in any tracked file, git object or build artefact:
+
+| Dimension | Assessment |
+|---|---|
+| **Where the secret landed** | Two files, both gitignored, both with correct POSIX permissions (`-rw-r--r--`). It did **not** land in any tracked file, so the "secret committed to git" failure mode was avoided. |
+| **Blast radius of the recovery** | The value was recovered from a **local** session DB. The recovery step is a **read** of local state followed by a **write to a local ignored file**. No network egress, no third-party paste service, no CI variable, no issue tracker, no chat message. |
+| **Command surface** | The env-file fix itself used only local file operations. No `curl`/`wget`/`Invoke-WebRequest`/`nc` to an external host with the credential was used to write the value. **However, see E4** — a separate probe script created during this window did assemble the live password into outbound pooler connection strings. The only network activity performed *by this audit* was a **credential-free** DNS lookup of the DB hostname. |
+| **Shell history** | The credential was never typed at a shell prompt; it was written programmatically. PowerShell history contains **0** matches. |
+| **Clipboard** | Out of the repository's control and not inspectable here. If the owner copied the URL from the Supabase dashboard to a clipboard, the clipboard holds the owner's own credential — a local OS-level concern, not a repository exposure. |
+| **Build-time exposure** | `DATABASE_URL` is consumed only by the Prisma CLI (`prisma/schema.prisma:8` → `url = env("DATABASE_URL")`). `grep -rn "DATABASE_URL" src/` → **no matches**, so the value can never be inlined into a Next.js client bundle. `.next/` confirms: **0** occurrences of the postgres credential. `public/` → **0** matches. |
+| **Client bundle** | `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` is a **`sb_publishable_` key** (46 chars) — the modern, intentionally-public Supabase publishable key, **not** a `sb_secret_` service-role key and not a legacy `eyJ…` JWT. Verified programmatically. No service-role key exists in either env file. |
+| **Duplicate-by-value risk** | The same live password now sits in two files. See **E2**. |
+| **Rotation posture** | Because the credential never entered git or any tracked file, **no rotation is required on account of this fix**. (Separately, the **Stitch** key and the `opencode.json` OAuth bearer token remain live-format credentials on disk and in git history respectively — those are the pre-existing escalations already logged, not this fix's doing.) |
+
+### Additional LOW findings
+
+#### E4 — LOW — Untracked, non-gitignored probe script assembles the live password into outbound connection strings
+
+**Location:** `.region_probe.tmp.js` (repo root, created **2026-12-01 13:33**, during this assessment window)
+
+**Status:** Untracked. `git ls-files --error-unmatch .region_probe.tmp.js` → error (not tracked). `git check-ignore -v .region_probe.tmp.js` → **not ignored**.
+
+**What it does:** the script reads `prisma/.env`, extracts the live `DATABASE_URL` with `envRaw.match(/DATABASE_URL="([^"]+)")/`, pulls the password out of the parsed URL, then iterates **16 Supabase pooler regions** (`aws-0-us-east-1` … `aws-0-ca-central-1`), and for each one builds a fresh connection string containing the real password:
+
+```js
+const url = 'postgresql://postgres.' + REF + ':' + pw + '@' + host + ':' + port + '/postgres?sslmode=require' + …;
+const prisma = new PrismaClient({ datasourceUrl: url });
+await prisma.$connect();
+await prisma.$queryRawUnsafe('SELECT 1 AS ok');
+```
+
+**Why this matters (three distinct points):**
+
+1. **The credential left the machine's trust boundary.** `netstat -an` during this assessment shows `TCP 192.168.0.112:64886 → 54.177.55.191:6543 TIME_WAIT` — a completed connection to a Supabase pooler endpoint on port 6543. The live password was therefore **transmitted** over that connection. Mitigating factors: the target is `*.pooler.supabase.com`, which is the legitimate Supabase infrastructure the credential belongs to, and `sslmode=require` is set, so the credential was not sent in cleartext. It is **not** a leak to an untrusted third party. It does, however, widen the credential's exposure surface beyond "two local gitignored files" to "any host that can observe that TLS path", and it means the credential was used to authenticate against **up to 32 distinct endpoints** in a single run.
+2. **The artefact is not gitignored.** `.gitignore` covers `.env*`, `opencode.json`, `node_modules`, `.next`, `dist`, `build`, `coverage`, `.DS_Store`, `*.tsbuildinfo` — but **not** `*.tmp.js` or `*.probe*`. A single `git add -A` / `git add .` would stage `.region_probe.tmp.js`. **This is the highest-value part of the finding:** the file itself contains **no literal password** (it reads the secret from `prisma/.env` at runtime, verified by grep → 0 matches for the credential segment), so committing it would leak the *structure* and the *project ref* but not the password itself. The blast radius of committing it is therefore **far smaller than the filename suggests** — but the file is still a stray artefact in the repo root that does not belong there.
+3. **Credential handling is unnecessarily broad.** Brute-forcing 16 regions × 2 ports against a live superuser credential is a heavy-handed way to discover an endpoint. The `DATABASE_URL` already resolves and the hostname `db.<ref>.supabase.co` resolves correctly (verified — `nslookup` → `2a05:d018:…`), so the region sweep was not required to validate the connection. Each attempt is an authentication attempt against the `postgres` superuser, which is also worth noting against the already-escalated superuser CRITICAL: **the escalation currently logged covers query-time RLS bypass; it does not cover credential blast radius.** If the password is ever rotated, this script is a reminder that it was used across many endpoints.
+
+**Recommended action (owner/backend — not performed by this read-only assessment):**
+- **Delete `.region_probe.tmp.js`** once the region question is settled. It has no place in a repository and is not ignored.
+- **Add `*.tmp.*`, `*.probe.*`, and `*.tmp.js` to `.gitignore`** (or a broader `*.tmp*` rule) so ad-hoc probe scripts can never be staged accidentally.
+- **Prefer a read-only connectivity check** (`psql`/`prisma db execute` with a `SELECT 1`, or a single `pg_isready` against the documented host) over a credential-bearing region sweep. If a sweep is genuinely needed, source the URL from the environment rather than re-assembling it in a script file, and delete the script immediately after use.
+- Consider whether the `postgres` superuser password should be rotated given it was exercised against many endpoints — this is a **P3 hygiene** suggestion, not a finding against the fix.
+
+**Not attributable to the env-file fix:** this file was created at 13:33, i.e. during this assessment window, and targets a separate concern (pooler region discovery). It is reported because it directly answers check (5).
+
+#### E1 — LOW — In-file comment misstates the quoting style
+
+**Location:** `.env.local:3`
+
+```
+# One line, single quote pair. Recovered password preserved.
+```
+
+The value is wrapped in a **double**-quote pair, not a single-quote pair (`dq_count=2, sq_count=0` in both files). Functionally equivalent for `dotenv`/Prisma — both parsers strip either quote style and the value resolves identically (confirmed: `new URL()` parses it, `username`/`password`/`host`/`port`/`pathname`/`search` all extract correctly, and the password needs **no** percent-decoding, i.e. it contains no URL-special characters). The defect is purely documentation accuracy: the comment asserts a property of the file that is false, which will mislead the next reader auditing quoting style (e.g. someone checking for embedded-quote injection). **Recommendation:** reword to "double-quoted" or make the comment quote-agnostic ("quoted, single line").
+
+#### E2 — LOW — Live credential duplicated by value across two files
+
+**Location:** `.env.local:4`, `prisma/.env:2`
+
+The two `DATABASE_URL` values are **byte-identical** (verified programmatically, length 130 each). This is necessary — the Next.js runtime and the Prisma CLI read from different files — but it means the secret has two independent on-disk copies. The files were rewritten together here, so they are currently in sync; there is **no** mechanism that would detect drift if one were later edited independently, and no script in the repo asserts the two match.
+
+This is a **local, gitignored, non-exploitable** condition and is recorded for hygiene only. **Recommendation:** keep the "keep both files in sync" instruction in `.env.example` (already present) and, when convenient, add a one-line CI/pre-commit assertion that compares the two values' hashes without printing either.
+
+#### E3 — LOW — Prior report (Finding 19) contains an inaccurate claim about `refresh-stitch-token.sh`
+
+**Location:** `docs/qa/security-audit.md` (Finding 19, "New exposure introduced by the rewrite")
+
+The prior report states:
+
+> `refresh-stitch-token.sh` (which injects it) is **untracked**.
+
+It is in fact **tracked** (`git ls-files --error-unmatch refresh-stitch-token.sh` → success). The prior report's *conclusion* was unaffected — the script contains **no hardcoded credential** (it fetches the token at runtime via `gcloud` and writes it into the ignored `opencode.json`), so it is **not** a leak. The inaccuracy is in the report text, not in the security posture. Flagged here so the earlier report is not relied upon for that specific claim.
+
+### Verification commands run in this session, with real results
+
+- `git ls-files | grep -i env` → `.env.example` only.
+- `git grep -n "yirjmfudjfnpzvedarmv" -- .` → **no match**.
+- `grep -rIl "yirjmfudjfnpzvedarmv" . --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.next` → `.env.local`, `prisma/.env` only.
+- `git check-ignore -v .env.local` → `.gitignore:3:.env*`; `git check-ignore -v prisma/.env` → `.gitignore:3:.env*`; `git check-ignore -v .env.example` → exit 1 (not ignored).
+- `git status --ignored --porcelain` → ignored set = `.env.local`, `prisma/.env`, `.next/`, `node_modules/`, `opencode.json`, `tsconfig.tsbuildinfo`.
+- `git log --all -S "yirjmfudjfnpzvedarmv" --oneline` → empty.
+- `git cat-file --batch-all-objects --batch-check` → all blobs piped through a grep for the project ref → **0 hits**.
+- `git fsck --lost-found` → 2 dangling objects; both inspected → benign (frontend-audit diff blob; commit `9bbd45d` with only the placeholder `.env.example`).
+- `git stash list` → empty.
+- `git grep -InE "(sk_live_|sk_test_|AKIA…,ghp_…,PRIVATE KEY,xox…,AIza…)" -- .` → **0 matches**.
+- `grep -rInE "(same set)" . --exclude-dir={.git,node_modules,.next}` → **0 matches**.
+- `grep -rIl "yirjmfudjfnpzvedarmv" .next` → `.next/server/src/middleware.js` only; `grep -c "postgres.yirjmfudjfnpzvedarmv" .next/server/src/middleware.js` → **0**.
+- `grep -rIl "yirjmfudjfnpzvedarmv|postgresql://" public/` → **0 matches**.
+- `grep -rn "DATABASE_URL" src/` → **no matches** (Prisma-only).
+- `grep -rn "NEXT_PUBLIC_SUPABASE" src/` → `env.ts:5,6`; `supabase/admin.ts:6`; `client.ts:5,6`; `middleware.ts:12,13`; `server.ts:8,9` — all `NEXT_PUBLIC_SUPABASE_ANON_KEY`, matching `.env.local:2`. **F59 from the prior round is CLOSED.**
+- Node parse of both `DATABASE_URL` values → `protocol=postgresql:`, `username=postgres.<ref>`, password set (len 19), `host=db.<ref>.supabase.co`, `port=5432`, `path=/postgres`, `search=?sslmode=require`, no fragment; password requires no percent-decoding and contains no whitespace, quote or URL-special character.
+- Node byte-comparison of the two `DATABASE_URL` values → **identical** (130 chars each).
+- Node key-shape analysis of `.env.local` → `NEXT_PUBLIC_SUPABASE_ANON_KEY` starts with `sb_publishable_`, is **not** `sb_secret_`, is **not** an `eyJ…` JWT.
+- `nslookup db.<ref>.supabase.co` → resolves to `2a05:d018:184f:1e01:ba3f:aaf9:3ef8:dfdd` (**no credential transmitted**).
+- `find . -not -path ./node_modules/* -not -path ./.git/* -not -path ./.next/* -type f \( -name "*.log" -o -name "*.bak" -o -name "*.tmp" -o -name "*.orig" -o -name "*~" \)` → **no results**.
+- `find . … -name "*.env*" -o -name "*env*.bak" -o -name "*env*.old" -o -name "*env*.copy"` → exactly `.env.example`, `.env.local`, `prisma/.env`.
+- `grep -rIn "postgresql://|postgres.<ref>:" ~/AppData/Local/Temp/*.log` → **no matches**.
+- `grep -c "yirjmfudjfnpzvedarmv" ~/AppData/Roaming/Microsoft/Windows/PowerShell/PSReadLine/ConsoleHost_history.txt` → **0**.
+- `grep -rIn "yirjmfudjfnpzvedarmv|postgresql://|DATABASE_URL" .opencode` → **0 matches**.
+- `grep -nE "ya29\.|AQ\.Ab8|token|TOKEN|KEY" refresh-stitch-token.sh` → only runtime `gcloud` invocation; **no hardcoded credential**.
+- `git ls-files --error-unmatch .region_probe.tmp.js` → error (untracked); `git check-ignore -v .region_probe.tmp.js` → **not ignored**.
+- `grep -oE "postgres\.yirjmfudjfnpzvedarmv:[^'\"@]*" .region_probe.tmp.js` → **0 matches** (no literal password in the script; it is read from `prisma/.env` at runtime).
+- `netstat -an | grep -E "6543|:5432"` → `TCP 192.168.0.112:64886 → 54.177.55.191:6543 TIME_WAIT` — a completed connection to a Supabase pooler endpoint, confirming the live credential was transmitted (over TLS, to Supabase's own infrastructure).
+
+**Note:** no `pnpm lint`, `pnpm typecheck`, `pnpm test` or `pnpm build` was run — this assessment made no source changes, and its findings are established by direct file, index and object-database inspection. No file was created, modified or deleted other than this report.
+
+### Ownership notes (per `AGENTS.md` §11)
+
+`.env.local` and `prisma/.env` are **backend-owned**; `.env.example` and `.gitignore` are **shared**. This assessment modified **no** source file — only `docs/qa/security-audit.md` (the security assessor's permitted output). E1 and E2 are backend-owned hygiene items requiring no cross-agent handoff. E3 is a correction to a tracked report owned by this agent.

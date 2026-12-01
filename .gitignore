@@ -1,7 +1,7 @@
 node_modules
 .next
-.env
-.env.local
+.env*
+!.env.example
 dist
 build
 coverage
@@ -9,3 +9,5 @@ coverage
 *.tsbuildinfo
 opencode.json
 
+# temp probe scripts
+*.tmp.js
