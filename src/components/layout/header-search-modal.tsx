@@ -6,22 +6,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Search, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { StatusBadge } from "@/components/shared/status-badge";
+import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badge";
 import { formatCurrency } from "@/lib/format";
-import { sampleVehicles, vehicleListEntries } from "@/features/vehicles/mocks";
 
 // TODO(vehicles-search): replace client-side filtering over mock vehicle arrays
 // with a debounced server query / server action against src/features/vehicles/queries.ts
 // once the Supabase search endpoint and full-text index land.
 
-type SearchCatalogItem = {
+export type SearchCatalogItem = {
   slug: string;
   make: string;
   model: string;
   trim: string;
   year: number;
   price: number;
-  status: (typeof sampleVehicles)[number]["status"];
+  status: VehicleStatus;
   image: string;
   imageAlt: string;
   fuelType: string;
@@ -29,49 +28,15 @@ type SearchCatalogItem = {
   bodyType?: string;
 };
 
-const SEARCH_CATALOG: readonly SearchCatalogItem[] = (() => {
-  const map = new Map<string, SearchCatalogItem>();
-  for (const item of vehicleListEntries) {
-    map.set(item.slug, {
-      slug: item.slug,
-      make: item.make,
-      model: item.model,
-      trim: item.trim,
-      year: item.year,
-      price: item.price,
-      status: item.status,
-      image: item.image,
-      imageAlt: item.imageAlt,
-      fuelType: item.fuelType,
-      transmission: item.transmission,
-      bodyType: item.bodyType,
-    });
-  }
-  for (const item of sampleVehicles) {
-    if (!map.has(item.slug)) {
-      map.set(item.slug, {
-        slug: item.slug,
-        make: item.make,
-        model: item.model,
-        trim: item.trim,
-        year: item.year,
-        price: item.price,
-        status: item.status,
-        image: item.image,
-        imageAlt: item.imageAlt,
-        fuelType: item.fuelType,
-        transmission: item.transmission,
-      });
-    }
-  }
-  return Array.from(map.values());
-})();
+
 
 type HeaderSearchModalProps = {
   dark?: boolean;
+  catalog?: SearchCatalogItem[];
+  popular?: SearchCatalogItem[];
 };
 
-export function HeaderSearchModal({ dark = false }: HeaderSearchModalProps) {
+export function HeaderSearchModal({ dark = false, catalog = [], popular = [] }: HeaderSearchModalProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -101,9 +66,9 @@ export function HeaderSearchModal({ dark = false }: HeaderSearchModalProps) {
 
   const filteredVehicles = useMemo(() => {
     // TODO(vehicles-search): wire to server-side vehicle search query when backend is ready.
-    if (!trimmedQuery) return SEARCH_CATALOG.slice(0, 6);
+    if (!trimmedQuery) return (popular.length > 0 ? popular : catalog).slice(0, 6);
     const terms = trimmedQuery.toLowerCase().split(/\s+/).filter(Boolean);
-    return SEARCH_CATALOG.filter((vehicle) => {
+    return catalog.filter((vehicle) => {
       const haystack = [
         vehicle.make,
         vehicle.model,
@@ -117,7 +82,7 @@ export function HeaderSearchModal({ dark = false }: HeaderSearchModalProps) {
         .toLowerCase();
       return terms.every((term) => haystack.includes(term));
     });
-  }, [trimmedQuery]);
+  }, [trimmedQuery, catalog, popular]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

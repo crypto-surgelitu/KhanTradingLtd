@@ -36,12 +36,12 @@ type VehicleCardProps = {
 };
 
 const specItems = (vehicle: VehicleCardData) => [
-  { icon: Gauge, value: `${vehicle.mileageKm.toLocaleString("en-KE")} km`, label: "Mileage" },
+  { icon: Gauge, value: vehicle.mileageKm > 0 ? `${vehicle.mileageKm.toLocaleString("en-KE")} km` : "Not recorded", label: "Mileage" },
   { icon: Settings2, value: vehicle.transmission, label: "Transmission" },
   { icon: Fuel, value: vehicle.fuelType, label: "Fuel type" },
   vehicle.drive
     ? { icon: Car, value: vehicle.drive, label: "Drive" }
-    : { icon: Wrench, value: `${vehicle.engineCc.toLocaleString("en-KE")} cc`, label: "Engine size" },
+    : { icon: Wrench, value: vehicle.engineCc > 0 ? `${vehicle.engineCc.toLocaleString("en-KE")} cc` : "Not recorded", label: "Engine size" },
 ];
 
 // DESIGN.md Section 4 vehicle card: 4:3 media, status badge top-left, save
@@ -82,7 +82,7 @@ export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
           </p>
         </div>
         <p className="font-heading text-price tabular-nums">
-          {formatCurrency(vehicle.price)}
+          {vehicle.price > 0 ? formatCurrency(vehicle.price) : "Ask for price"}
         </p>
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-stone pt-3">
           {specItems(vehicle).map((spec) => (

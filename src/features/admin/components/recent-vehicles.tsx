@@ -1,12 +1,11 @@
 import Image from "next/image";
 import { AdminSectionHeader } from "@/features/admin/components/admin-section-header";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { recentVehicles } from "@/features/admin/mocks";
+import type { RecentVehicleData } from "@/lib/dashboard";
 
-// DESIGN.md Screen B recently added vehicles: showroom update cards with the
-// real photography from the approved export.
+// DESIGN.md Screen B recently added vehicles, fed by the newest DB rows.
 
-export function RecentVehicles() {
+export function RecentVehicles({ vehicles }: { vehicles: RecentVehicleData[] }) {
   return (
     <section aria-label="Recently added vehicles">
       <AdminSectionHeader
@@ -17,7 +16,7 @@ export function RecentVehicles() {
       />
 
       <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        {recentVehicles.map((vehicle) => (
+        {vehicles.map((vehicle) => (
           <li key={vehicle.title}>
             <article className="group h-full overflow-hidden rounded-md border border-stone bg-white">
               <div className="relative aspect-video overflow-hidden">

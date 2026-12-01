@@ -4,9 +4,14 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'media.[DOMAIN]', // Placeholder for Cloudflare R2
+        hostname: 'images.unsplash.com', // Seed data (Phase 3)
+      },
+      {
+        protocol: 'https',
+        hostname: 'media.[DOMAIN]', // Cloudflare R2 (Phase 5)
       },
     ],
   },
 };
+
 export default nextConfig;

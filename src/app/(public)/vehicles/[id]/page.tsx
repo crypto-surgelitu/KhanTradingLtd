@@ -148,18 +148,18 @@ export default async function VehicleDetailPage({
               />
             </div>
             <aside className="min-w-0 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1">
-              <VehiclePurchaseCard vehicleId={parsedId.data} />
+              <VehiclePurchaseCard vehicleId={parsedId.data} vehicle={vehicle} />
             </aside>
             <div className="flex min-w-0 flex-col gap-12 lg:col-span-8 lg:row-start-2">
-              <VehicleOverview />
-              <VehicleSpecs />
+              <VehicleOverview vehicle={vehicle} />
+              <VehicleSpecs vehicle={vehicle} />
               <VehicleEquipment />
               <VehicleDossier />
             </div>
           </div>
         </section>
 
-        <SimilarVehicles />
+        <SimilarVehicles currentSlug={parsedId.data} />
         <VehicleMobileConversionBar
           vehicleId={parsedId.data}
           price={vehicle.price}

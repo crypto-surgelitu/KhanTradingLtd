@@ -83,7 +83,7 @@ export type VehicleListResult = {
 // Mappers (DB -> UI)
 // ---------------------------------------------------------------------------
 
-function statusToUi(status: VehicleStatus): VehicleStatusUi {
+export function statusToUi(status: VehicleStatus): VehicleStatusUi {
   switch (status) {
     case 'RESERVED':
       return 'reserved';
@@ -97,7 +97,7 @@ function statusToUi(status: VehicleStatus): VehicleStatusUi {
   }
 }
 
-function fuelToDisplay(fuel: FuelType): string {
+export function fuelToDisplay(fuel: FuelType): string {
   switch (fuel) {
     case 'PETROL':
       return 'Petrol';
@@ -112,7 +112,7 @@ function fuelToDisplay(fuel: FuelType): string {
   }
 }
 
-function transmissionToDisplay(t: Transmission): string {
+export function transmissionToDisplay(t: Transmission): string {
   switch (t) {
     case 'MANUAL':
       return 'Manual';
@@ -215,7 +215,7 @@ function emptyResult(filters: VehicleListFilters): VehicleListResult {
 
 export async function getVehicles(
   filters: VehicleListFilters,
-  options?: { featured?: boolean; limit?: number },
+  options?: { featured?: boolean; limit?: number; excludeSlug?: string },
 ): Promise<VehicleListResult> {
   try {
     const where: Prisma.VehicleWhereInput = {};
@@ -317,6 +317,9 @@ export async function getVehicles(
     if (options?.featured) {
       where.featured = true;
     }
+    if (options?.excludeSlug) {
+      where.slug = { not: options.excludeSlug };
+    }
     const take = options?.limit ?? VEHICLE_LIST_PAGE_SIZE;
     const skip = options?.limit ? 0 : (filters.page - 1) * VEHICLE_LIST_PAGE_SIZE;
     const [rows, total] = await prisma.$transaction([
@@ -371,6 +374,8 @@ export type VehicleDetailData = {
   mileageKm: number;
   transmission: string;
   fuelType: string;
+  bodyTypeDisplay: string;
+  description: string | null;
 };
 
 function mapVehicleToDetail(v: Vehicle): VehicleDetailData {
@@ -387,7 +392,7 @@ function mapVehicleToDetail(v: Vehicle): VehicleDetailData {
   return {
     slug: v.slug,
     title,
-    reference: `KHS-${v.id.slice(-6)}`,
+    reference: `KHS-${v.slug.slice(0, 6).toUpperCase()}`,
     importLine: 'KHANS TRADING Ltd stock',
     verificationBar: {
       label: 'Verified and inspected by the KHANS TRADING Ltd team',
@@ -409,6 +414,8 @@ function mapVehicleToDetail(v: Vehicle): VehicleDetailData {
     mileageKm: v.mileage ?? 0,
     transmission: transmissionToDisplay(v.transmission),
     fuelType: fuelToDisplay(v.fuelType),
+    bodyTypeDisplay: bodyTypeToCategory(v.bodyType),
+    description: v.description,
   };
 }
 

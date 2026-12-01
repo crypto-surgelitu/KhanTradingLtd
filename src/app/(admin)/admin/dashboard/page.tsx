@@ -8,6 +8,7 @@ import { RecentVehicles } from "@/features/admin/components/recent-vehicles";
 import { ReservationAlert } from "@/features/admin/components/reservation-alert";
 import { TodayViewings } from "@/features/admin/components/today-viewings";
 import { requireStaff } from '../_auth';
+import { dashboardDateLabel, getArrivingSoon, getDashboardStats, getRecentEnquiries, getRecentVehicles, getTodayViewings } from "@/lib/dashboard";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -16,23 +17,30 @@ export const metadata: Metadata = {
 };
 
 // DESIGN.md Section 8 Admin Screen B — Dashboard. Server Component with the
-// shared admin shell (sidebar + top bar); all data is the labelled SAMPLE
-// mock in features/admin/mocks.ts. No data-fetching is wired yet.
+// shared admin shell; data is fetched from the live DB (src/lib/dashboard.ts).
 
 export default async function AdminDashboardPage() {
   await requireStaff();
 
+  const [stats, enquiries, vehicles, viewings, arriving] = await Promise.all([
+    getDashboardStats(),
+    getRecentEnquiries(5),
+    getRecentVehicles(4),
+    getTodayViewings(),
+    getArrivingSoon(3),
+  ]);
+
   return (
     <AdminShell current="/admin/dashboard">
       <div className="flex flex-col gap-8 pb-12">
-        <DashboardToolbar />
+        <DashboardToolbar dateLabel={dashboardDateLabel()} />
         <ReservationAlert />
-        <DashboardStats />
-        <RecentEnquiries />
-        <RecentVehicles />
+        <DashboardStats stats={stats} />
+        <RecentEnquiries rows={enquiries} />
+        <RecentVehicles vehicles={vehicles} />
         <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
-          <TodayViewings />
-          <ArrivingSoon />
+          <TodayViewings rows={viewings} />
+          <ArrivingSoon rows={arriving} />
         </div>
       </div>
     </AdminShell>

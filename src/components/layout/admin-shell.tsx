@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { dashboardUser } from "@/features/admin/mocks";
+
 
 // DESIGN.md Section 8 admin shell (built once here; the (admin) layout will
 // adopt it when the authenticated admin routes land). Left graphite sidebar
@@ -36,6 +36,11 @@ type AdminShellProps = {
   /** Top-bar primary action; defaults to "Add vehicle". */
   action?: React.ReactNode;
 };
+
+// Neutral signed-in identity placeholder until staff profiles land in the DB.
+const userInitials = "KH";
+const userName = "Staff member";
+const userRole = "KHANS TRADING Ltd";
 
 const navGroups = [
   {
@@ -104,14 +109,14 @@ function AdminSidebarNav({ current }: { current?: string }) {
           aria-hidden="true"
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-champagne font-body text-caption font-semibold text-ink"
         >
-          {dashboardUser.initials}
+          {userInitials}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-body text-small font-medium text-white">
-            {dashboardUser.name}
+            {userName}
           </p>
           <p className="truncate font-body text-caption text-mist">
-            {dashboardUser.role}
+            {userRole}
           </p>
         </div>
         <Link

@@ -334,3 +334,38 @@ Scope: `public/favicon.ico`, `public/apple-touch-icon.png`, `src/app/layout.tsx`
 **Verification:** `pnpm lint` → `next lint` ✔ "No ESLint warnings or errors" (exit 0); `pnpm typecheck` → `tsc --noEmit` clean (exit 0). Not run: `pnpm build`, browser QA.
 
 **Verdict: PASS WITH FINDINGS** — no CRITICAL/HIGH/MEDIUM; 4 LOW, none blocking.
+
+---
+
+## Contact CTA removal — 2026-12-01 (commit `f444dfe`)
+
+Read-only audit of "Remove contact immediate-assistance block": `src/app/(public)/contact/page.tsx` (modified) and `src/features/contact/components/contact-cta.tsx` (deleted). No source files were modified by this auditor.
+
+### Findings
+
+| # | Severity | File | Line(s) | Rule Violated | Description | Status |
+|---|----------|------|---------|---------------|-------------|--------|
+| 1 | LOW | src/app/(public)/contact/page.tsx:22; src/features/contact/components/contact-faq.tsx:31 | — | Design Tokens / Spacing (pre-existing) | Both sections use `py-12 sm:py-16` (48/64px) instead of DESIGN.md Section 3.3's section padding 56/72/96px. Pre-existing — this commit did not touch either line (diff shows only import/comment/CTA removal); logged now because the contact composition was in scope. | OPEN (pre-existing — not introduced by `f444dfe`) |
+| 2 | LOW | DESIGN.md Screen 5 vs src/app/(public)/contact/page.tsx | — | Design / Screen Specification (spec divergence) | DESIGN.md Screen 5 still specifies "Below: 4 quick FAQs **and a WhatsApp CTA**"; the removed "Immediate Assistance" band (WhatsApp + Call buttons) was that CTA, so the implementation now diverges from the written spec. The commit is owner-authored (TheDon) and the global WhatsApp float (DESIGN 5.3) plus the WhatsApp contact card remain, so the intent looks deliberate. `DESIGN.md` is owner-only per AGENTS.md Section 19 — updating the spec line is OUT OF SCOPE for the frontend agent. | OPEN (owner decision — DESIGN.md edit out of scope for agents) |
+
+### Verified clean (no issue)
+
+- **No leftover references (check 1):** repo-wide grep for `ContactCta`, `contact-cta`, "Immediate Assistance", "Prefer a direct conversation" → zero code matches; only historical mentions in `Edits.md` (changelog, not code). No barrel/index files exist in `src/features/contact/` (glob: exactly the 4 remaining component files). No test files exist anywhere in the repo (`tests/` empty; no `*.test.*`/`*.spec.*`), so no test imports break. The `ghostWhite` button variant used by the deleted component is still used by `about-cta.tsx:28`, `collection-panels.tsx:144`, `hero-section.tsx:70` — not orphaned.
+- **No spacing/layout gaps (check 2):** the CTA was a self-contained `<section>` with its own `py-12 sm:py-16` padding, so removing it leaves no orphaned margin. Composition stacks cleanly: hero (`py-16 sm:py-24`, `border-b border-graphite`) → ivory form+details section (`bg-ivory py-12 sm:py-16`, page.tsx:22-27) → white FAQ section (`bg-white py-12 sm:py-16`, contact-faq.tsx:31) → footer. No double-padding, no empty wrapper, no dead `<div>`/`<section>`.
+- **Design tokens (check 3):** page.tsx contains only token classes (`bg-ivory`, `py-12`, `sm:py-16`, `max-w-7xl`, `grid-cols-1`, `gap-8`, `lg:gap-12`, `px-4 sm:px-6 lg:px-8`, `lg:grid-cols-2`); grep for arbitrary values (`[…]`) and hex colours in the contact page and all four remaining contact components → zero matches. The pre-removal `bg-graphite`/champagne band left with the deleted file.
+- **Semantic HTML / headings (check 4):** page returns a fragment of three `<section>`s; the single `<main>` landmark comes from `(public)/layout.tsx:23` (no nested landmark). Heading order is valid: `h1` "Contact Us" (contact-hero.tsx:41) → `h2` "Send us a message" (contact-form.tsx:22) → `h3` map block (contact-details.tsx:93) → `h2` "Quick FAQs" (contact-faq.tsx:37) → `h3` per question (contact-faq.tsx:51) — no skipped levels, one `h1` per page. `<form noValidate>` with visible `<label htmlFor>` on every field, `aria-invalid`/`aria-describedby` error wiring on the phone field, zero-JS `<details>/<summary>` accordions, `aria-hidden` icons with `strokeWidth={1.5}` all intact.
+- **Dead code / comments (check 5):** the section-list comment (page.tsx:13-15) was updated to "Sections: hero, form + contact cards and map block, quick FAQs." and matches the actual composition exactly. The deleted file's comment went with it; no commented-out code, no unused imports remain (targeted `npx eslint` on the page + 4 contact components: exit 0, no warnings).
+- **Routing/metadata (check 6):** `export const metadata` (title/description) byte-identical before and after the commit (diff confirms only import line, comment lines, and `<ContactCta />` changed). Route file path untouched; no redirects, links or nav entries pointed at the removed block.
+
+### Verification
+
+- Targeted `npx eslint "src/app/(public)/contact/page.tsx" "src/features/contact/components/*.tsx"` → exit 0, clean.
+- `pnpm lint` → passes ("no errors"; 1 pre-existing `react-hooks/exhaustive-deps` warning in `header-search-modal.tsx` — out of this change's scope).
+- `pnpm typecheck` → clean (`tsc --noEmit` exit 0).
+- `pnpm test` → not run this pass: repo has no unit test files (known, per 2026-11-30 log).
+- Not run: `pnpm build`, browser/breakpoint QA (no visual change beyond removing a bottom band; static composition review only).
+- **Concurrency note:** during this audit another agent was actively editing the working tree (23 modified/untracked files, e.g. `vehicle-dossier.tsx`, `vehicles/[id]/page.tsx`, new `src/lib/dashboard.ts`). Transient lint/typecheck failures observed mid-run came from those in-progress edits (e.g. `TS2741` missing `vehicle` prop, `TS2459` unexported helpers in `src/lib/dashboard.ts`) and cleared on the final runs above. None involved the contact files or commit `f444dfe`; those out-of-scope files are the other agent's lane per AGENTS.md Section 4.
+
+### Verdict
+
+**PASS.** No CRITICAL or HIGH findings. The removal is clean: zero dangling references, no layout gaps, token-only classes, semantic structure and heading order intact, comment accurate, metadata/routing untouched. The 2 LOW rows above are pre-existing spacing and an owner-owned spec line — neither blocks the change.

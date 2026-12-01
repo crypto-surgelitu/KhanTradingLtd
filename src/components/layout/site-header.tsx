@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Heart, MessageCircle } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
-import { HeaderSearchModal } from "@/components/layout/header-search-modal";
+import { HeaderSearchModal, type SearchCatalogItem } from "@/components/layout/header-search-modal";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
 
@@ -25,9 +25,11 @@ const navLinks = [
 // every other public screen.
 type SiteHeaderProps = {
   variant?: "dark" | "light";
+  catalog?: SearchCatalogItem[];
+  popular?: SearchCatalogItem[];
 };
 
-export function SiteHeader({ variant = "dark" }: SiteHeaderProps = {}) {
+export function SiteHeader({ variant = "dark", catalog, popular }: SiteHeaderProps = {}) {
   const pathname = usePathname();
   const dark = variant === "dark";
   const { savedCount } = useSavedVehicles();
@@ -85,7 +87,7 @@ export function SiteHeader({ variant = "dark" }: SiteHeaderProps = {}) {
 
         {/* Actions: search + saved + menu (5.1). */}
         <div className="ml-auto flex flex-none items-center gap-3 lg:ml-0">
-          <HeaderSearchModal dark={dark} />
+          <HeaderSearchModal dark={dark} catalog={catalog} popular={popular} />
           <Link
             href="/saved-vehicles"
             aria-label={`Saved vehicles, ${savedCount} saved`}

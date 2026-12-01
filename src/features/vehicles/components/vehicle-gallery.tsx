@@ -8,7 +8,7 @@ import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badg
 import { useToast } from "@/components/shared/toast-provider";
 import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
 import { cn } from "@/lib/utils";
-import type { VehicleDetailImage } from "@/features/vehicles/detail-mocks";
+import type { VehicleDetailImage } from "@/lib/vehicles";
 
 // DESIGN.md Screen 3 gallery: one large media area with an overlay badge
 // stack, save and fullscreen controls, a photo counter, and a thumbnail strip.

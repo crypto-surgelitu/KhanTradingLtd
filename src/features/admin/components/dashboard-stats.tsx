@@ -1,19 +1,19 @@
 import { ArrowUp, Car, Handshake, Store, Target, Warehouse } from "lucide-react";
-import { dashboardStats, type DashboardStat } from "@/features/admin/mocks";
+import type { DashboardStatData } from "@/lib/dashboard";
 
-// DESIGN.md Screen B stat cards (sample numbers per Section 0.7).
+// DESIGN.md Screen B stat cards, fed by real DB counts.
 
-const statIcons: Record<DashboardStat["icon"], React.ElementType> = {
+const statIcons: Record<DashboardStatData["icon"], React.ElementType> = {
   warehouse: Warehouse,
   store: Store,
   handshake: Handshake,
   target: Target,
 };
 
-export function DashboardStats() {
+export function DashboardStats({ stats }: { stats: DashboardStatData[] }) {
   return (
     <section aria-label="Key statistics" className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-      {dashboardStats.map((stat) => {
+      {stats.map((stat) => {
         const Icon = statIcons[stat.icon] ?? Car;
         return (
           <article

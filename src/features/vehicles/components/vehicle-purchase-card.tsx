@@ -1,29 +1,54 @@
 import Link from "next/link";
-import { Banknote, BookmarkPlus, CalendarDays, MessageCircle, Phone } from "lucide-react";
+import { Banknote, BookmarkPlus, CalendarDays, Cog, Fuel, Gauge, MessageCircle, Phone, Calendar, BadgeCheck, FileText, ShieldCheck } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { siteConfig } from "@/config/site";
 import { buttonVariants } from "@/components/ui/button";
-import { vehicleDetailMock } from "@/features/vehicles/detail-mocks";
+import type { VehicleDetailData } from "@/lib/vehicles";
 import { VehicleFinanceOptions } from "@/features/vehicles/components/vehicle-finance-options";
 import { VehicleQuickActions } from "@/features/vehicles/components/vehicle-quick-actions";
 
-// DESIGN.md Screen 3 right column: status, price and the primary actions. The
-// export pins it under the header on desktop; on mobile it stacks below the
-// gallery (page grid order). Contact targets come from src/config/site.ts.
+// DESIGN.md Screen 3 right column: status, price and the primary actions.
+// Data comes from the DB row; the finance estimate and trust points are
+// generic design copy (no invented vehicle facts).
 
-type VehiclePurchaseCardProps = { vehicleId: string };
+type VehiclePurchaseCardProps = { vehicleId: string; vehicle: VehicleDetailData };
 
-export function VehiclePurchaseCard({ vehicleId }: VehiclePurchaseCardProps) {
-  const vehicle = vehicleDetailMock;
+const statusTone = (status: string) =>
+  status === "in_stock"
+    ? { bg: "bg-success/10", text: "text-success", dot: "bg-success" }
+    : status === "reserved"
+      ? { bg: "bg-warning/10", text: "text-warning", dot: "bg-warning" }
+      : status === "incoming"
+        ? { bg: "bg-info/10", text: "text-info", dot: "bg-info" }
+        : { bg: "bg-stone", text: "text-slate", dot: "bg-mist" };
+
+export function VehiclePurchaseCard({ vehicleId, vehicle }: VehiclePurchaseCardProps) {
+  const tone = statusTone(vehicle.gallery.status);
+
+  const quickSpecs = [
+    { icon: Calendar, label: "Year", value: String(vehicle.year) },
+    {
+      icon: Gauge,
+      label: "Mileage",
+      value: vehicle.mileageKm > 0 ? `${vehicle.mileageKm.toLocaleString("en-KE")} km` : "Not recorded",
+    },
+    { icon: Fuel, label: "Fuel", value: vehicle.fuelType },
+    { icon: Cog, label: "Gearbox", value: vehicle.transmission },
+  ];
+
+  const trustPoints = [
+    { icon: BadgeCheck, text: "Inspection report available from the team" },
+    { icon: FileText, text: "Full documentation support" },
+    { icon: ShieldCheck, text: "Transparent pricing and history" },
+  ];
 
   return (
     <div className="flex flex-col gap-6 rounded-md border border-stone bg-white p-6 shadow-md lg:sticky lg:top-24">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
-          {/* Mock data is a single in-stock vehicle; tone follows the sample. */}
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 font-body text-caption text-success">
-            <span aria-hidden="true" className="size-2 rounded-full bg-success" />
-            {vehicle.statusLine}
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-body text-caption ${tone.bg} ${tone.text}`}>
+            <span aria-hidden="true" className={`size-2 rounded-full ${tone.dot}`} />
+            {vehicle.gallery.statusLine}
           </span>
           <span className="font-body text-caption text-mist">REF: {vehicle.reference}</span>
         </div>
@@ -35,26 +60,30 @@ export function VehiclePurchaseCard({ vehicleId }: VehiclePurchaseCardProps) {
       <div className="flex flex-col rounded-sm bg-white p-3">
         <div className="flex items-baseline justify-between gap-3">
           <p className="font-heading text-h2 font-semibold tabular-nums lg:text-h2-lg">
-            {formatCurrency(vehicle.price)}
+            {vehicle.price > 0 ? formatCurrency(vehicle.price) : "Ask for price"}
           </p>
           <span className="font-body text-caption text-mist">{vehicle.priceNote}</span>
         </div>
         <div className="mt-2 flex items-center justify-between gap-3 border-t border-stone pt-2">
           <p className="flex items-center gap-1.5 font-body text-caption text-graphite">
             <Banknote aria-hidden="true" className="size-4 text-champagne" strokeWidth={1.5} />
-            Or from <span className="font-medium text-ink">{vehicle.monthlyFrom}</span>
+            Finance estimate <span className="font-medium text-ink">on request</span>
           </p>
           <VehicleFinanceOptions
-            label={vehicle.finance.label}
-            title={vehicle.finance.title}
-            lines={vehicle.finance.lines}
-            footnote={vehicle.finance.footnote}
+            label="Finance"
+            title="Financing options"
+            lines={[
+              "Bank or Sacco financing subject to approval",
+              "Flexible deposit arrangements",
+              "The team follows up within one business day",
+            ]}
+            footnote="Estimates are indicative and subject to financier approval."
           />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2 rounded-sm bg-ivory p-3">
-        {vehicle.quickSpecs.map((spec) => (
+        {quickSpecs.map((spec) => (
           <div key={spec.label} className="flex items-center gap-2.5 rounded-sm bg-white p-2">
             <spec.icon aria-hidden="true" className="size-5 shrink-0 text-champagne" strokeWidth={1.5} />
             <div className="flex flex-col">
@@ -71,14 +100,14 @@ export function VehiclePurchaseCard({ vehicleId }: VehiclePurchaseCardProps) {
           className={buttonVariants({ variant: "primary" }) + " w-full gap-2"}
         >
           <BookmarkPlus aria-hidden="true" className="size-5 text-champagne" strokeWidth={1.5} />
-          {vehicle.reserveLabel}
+          Reserve this vehicle
         </Link>
         <Link
           href={`/vehicles/${vehicleId}/book`}
           className={buttonVariants({ variant: "secondary" }) + " w-full gap-2"}
         >
           <CalendarDays aria-hidden="true" className="size-5" strokeWidth={1.5} />
-          {vehicle.viewingLabel}
+          Book a viewing
         </Link>
       </div>
 
@@ -104,7 +133,7 @@ export function VehiclePurchaseCard({ vehicleId }: VehiclePurchaseCardProps) {
       <VehicleQuickActions vehicleId={vehicleId} />
 
       <ul className="flex flex-col gap-2 rounded-sm bg-ivory p-3.5">
-        {vehicle.trustPoints.map((point) => (
+        {trustPoints.map((point) => (
           <li key={point.text} className="flex items-center gap-2 font-body text-caption text-slate">
             <point.icon aria-hidden="true" className="size-4 shrink-0 text-champagne-dark" strokeWidth={1.5} />
             {point.text}

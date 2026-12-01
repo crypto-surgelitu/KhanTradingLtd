@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ListPlus, MessageCircle, PlusCircle } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { dashboardDateLabel } from "@/features/admin/mocks";
+
 
 // DESIGN.md Screen B dashboard heading block: location caption, H1, welcome
 // copy, date-range chips and the quick actions.
 
-export function DashboardToolbar() {
+export function DashboardToolbar({ dateLabel }: { dateLabel: string }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -17,8 +17,7 @@ export function DashboardToolbar() {
           </p>
           <h1 className="font-heading text-h1 lg:text-h1-lg">Dashboard</h1>
           <p className="max-w-2xl font-body text-body text-slate">
-            Welcome back, Alex. Here is an overview of inventory, active deals,
-            and showroom traffic today.
+            An overview of inventory, active deals, and showroom traffic today.
           </p>
         </div>
 
@@ -28,7 +27,7 @@ export function DashboardToolbar() {
             aria-current="true"
             className="min-h-11 rounded-full bg-ink px-4 font-body text-small font-medium text-white"
           >
-            {dashboardDateLabel}
+            {dateLabel}
           </button>
           <button
             type="button"
