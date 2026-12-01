@@ -4,8 +4,8 @@ import { useFormState, useFormStatus } from 'react-dom';
 import { AlertCircle, ArrowRight, Loader2, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PasswordInput } from '@/components/shared/password-input';
-import { signInAction } from './actions';
-import { initialLoginState } from './state';
+import { signInAction } from './login-actions';
+import { initialLoginState } from './login-state';
 
 const inputClasses =
   'h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';

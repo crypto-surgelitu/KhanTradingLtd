@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { staffLoginPath } from "@/server/security/staff-gate";
 
 
 // DESIGN.md Section 8 admin shell (built once here; the (admin) layout will
@@ -120,7 +121,7 @@ function AdminSidebarNav({ current }: { current?: string }) {
           </p>
         </div>
         <Link
-          href="/admin/login"
+          href={staffLoginPath()}
           aria-label="Log out"
           className="flex size-11 items-center justify-center rounded-sm text-mist transition-colors hover:text-white"
         >

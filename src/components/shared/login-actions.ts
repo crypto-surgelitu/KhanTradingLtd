@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import type { LoginState } from './state';
+import type { LoginState } from './login-state';
 
 const loginSchema = z.object({
   email: z.string().trim().email(),

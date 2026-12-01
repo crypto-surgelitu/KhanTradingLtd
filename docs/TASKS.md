@@ -4,6 +4,13 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+NEEDS-BACKEND: Fix `_auth.ts` login redirect to the hidden staff path (Phase 3d leftover)
+Screen / component: `src/app/(admin)/admin/_auth.ts`, `requireRole()` — line 35 `redirect('/admin/login')`
+Data needed: none
+Actions needed: replace `redirect('/admin/login')` with `redirect(staffLoginPath())`, importing `staffLoginPath` from `@/server/security/staff-gate` (NOT raw `process.env.STAFF_LOGIN_PATH` — AGENTS.md Section 7). The frontend agent could not apply this: its edit permissions are file-level and reject non-router filenames under `src/app/**` (the NEEDS-FRONTEND item assigned this edit to frontend, but the enforced sandbox envelope does not allow it).
+Permissions: all staff roles — the redirect fires for unauthenticated `/admin/*` visitors
+Until ready: unauthenticated `/admin/*` still redirects to `/admin/login`, which the middleware 404s (deliberate in Phase 3d) — staff must navigate to `STAFF_LOGIN_PATH` (`/staff/login` per `.env.local`) directly. No UI placeholder needed.
+
 BACKEND-READY: Phase 3d auth hardening — hidden login route, server PIN gate, rate limits
 Functions: `POST /api/staff-gate` `{ pin }` → verifies `STAFF_GATE_PIN` with a constant-time comparison (SHA-256 digest + timingSafeEqual), sets `staff_gate_verified=true` cookie (HttpOnly, Secure in prod, SameSite=Lax, Path=<STAFF_LOGIN_PATH>, Max-Age 600s); responses 200 / 400 VALIDATION / 401 INVALID_PIN (generic) / 429 RATE_LIMITED + Retry-After (5 attempts / 10 min / IP, sliding window) / 503 NOT_CONFIGURED (fail closed when the PIN env is unset). `checkRateLimit(key, {limit, windowMs})` + `getClientIp(request)` in `src/server/security/rate-limit.ts`; `constantTimeEqual` in `src/server/security/constant-time.ts`; unit tests in `src/server/security/security.test.ts`
 Schemas changed: `src/lib/env.ts` + `STAFF_LOGIN_PATH` (single segment, default `/staff-access`), + `STAFF_GATE_PIN` (optional 4–64 chars; empty = unset)
