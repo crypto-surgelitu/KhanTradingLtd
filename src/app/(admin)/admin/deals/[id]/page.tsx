@@ -28,7 +28,9 @@ import {
 import { AdminShell } from "@/components/layout/admin-shell";
 import { DealHeaderActions } from "@/features/admin/components/deal-header-actions";
 import { DealNoteForm } from "@/features/admin/components/deal-note-form";
+import { CancelDealConfirm } from "@/features/deals/components/cancel-deal-confirm";
 import { MoveDealStageForm } from "@/features/deals/components/move-deal-stage-form";
+import { RecordPaymentForm } from "@/features/deals/components/record-payment-form";
 import { DEAL_STAGES } from "@/features/deals/schemas";
 import { getDealById } from "@/features/deals/queries";
 import { requireStaff } from '../../_auth';
@@ -48,7 +50,10 @@ export const metadata: Metadata = {
 // and timeline are honest empty arrays until the payments/updates tables
 // land (docs/TASKS.md) and render simple "No data yet." states below. The
 // header's "Move to Next Stage" links ?move=stage, which renders the
-// MoveDealStageForm panel (Phase B2 — wired to moveDealStage).
+// MoveDealStageForm panel (Phase B2 — wired to moveDealStage), and the
+// header's hold / cancel / record-payment controls render their panels or
+// call putDealOnHold directly (Phase B4 — wired to the remaining deal
+// actions).
 
 const metricTone: Record<string, string> = {
   ink: "text-ink",
@@ -105,7 +110,13 @@ export default async function AdminDealDetailPage({
   );
   const currentStage = DEAL_STAGES[activeIndex];
 
+  // getDealById folds the hold flag into its display status
+  // ("<stage> (On hold)") — derive the boolean back out for the toggle.
+  const onHold = deal.status.includes("(On hold)");
+
   const showMoveForm = searchParams.move === "stage";
+  const showPaymentForm = searchParams.record === "payment";
+  const showCancelConfirm = searchParams.cancel === "deal";
 
   // getDealById formats money as "KSh 14,800,000", while the metric strip
   // renders its own "KSh" label above a bare figure (the mock contract).
@@ -155,13 +166,19 @@ export default async function AdminDealDetailPage({
               <span className="font-body text-caption text-slate">{deal.created}</span>
             </div>
 
-            <DealHeaderActions dealId={params.id} />
+            <DealHeaderActions dealId={params.id} onHold={onHold} />
           </div>
         </section>
 
         {showMoveForm ? (
           <MoveDealStageForm dealId={params.id} currentStage={currentStage} />
         ) : null}
+
+        {showPaymentForm ? (
+          <RecordPaymentForm dealId={params.id} balanceLabel={deal.ledgerTotals.remaining} />
+        ) : null}
+
+        {showCancelConfirm ? <CancelDealConfirm dealId={params.id} /> : null}
 
         {/* Key metrics strip and pipeline stage indicator */}
         <section aria-label="Deal summary" className="rounded-md bg-white p-6 shadow-sm">

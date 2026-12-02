@@ -5,7 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle, ChevronDown, Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { SearchPicker } from "@/components/shared/search-picker";
 import { createDeal } from "@/features/deals/actions";
+import {
+  searchCustomerOptions,
+  searchVehicleOptions,
+} from "@/features/deals/components/picker-search-actions";
 import { DEAL_STAGES, DEAL_TYPES } from "@/features/deals/schemas";
 
 // DESIGN.md Section 8 Admin Screen G — "New Deal" create form, toggled by the
@@ -15,10 +20,10 @@ import { DEAL_STAGES, DEAL_TYPES } from "@/features/deals/schemas";
 // not survive FormData key collapse, so the payload is built explicitly.
 // Typed errors map `error.message` to the banner and `error.fieldErrors`
 // inline (Phase 4b pattern). Field classes are the admin ones from
-// add-vehicle-form.tsx. customerId / vehicleId are plain text inputs for now
-// (a searchable picker is owner-scoped UI — docs/TASKS.md); vehicleId accepts
-// the primary key or the listing slug, which is exactly what createDeal
-// resolves.
+// add-vehicle-form.tsx. customerId / vehicleId are typeahead pickers over
+// the Phase B3 search contracts (name/phone/email and make/model/trim/year);
+// the selected record id travels in a hidden input, and an empty selection
+// surfaces the schema's "Select a customer / vehicle." error inline.
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -234,48 +239,50 @@ export function CreateDealForm() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="flex flex-col gap-2">
               <label htmlFor="deal-customer-id" className={labelClasses}>
-                Customer ID
+                Customer
                 <span aria-hidden="true" className="text-danger"> *</span>
               </label>
-              <input
+              <SearchPicker
                 id="deal-customer-id"
                 name="customerId"
-                type="text"
                 required
-                aria-invalid={fieldErrors.customerId?.length ? true : undefined}
-                aria-describedby={
+                placeholder="Search by name, phone or email"
+                search={searchCustomerOptions}
+                className={fieldClass("customerId", fieldErrors)}
+                ariaInvalid={fieldErrors.customerId?.length ? true : undefined}
+                ariaDescribedBy={
                   fieldErrors.customerId?.length
                     ? "deal-customer-id-error"
                     : "deal-customer-id-hint"
                 }
-                className={fieldClass("customerId", fieldErrors)}
               />
               <p id="deal-customer-id-hint" className="font-body text-caption text-mist">
-                The customer record id from the Customers directory.
+                Type at least 2 characters, then pick a customer.
               </p>
               {renderFieldErrors(fieldErrors.customerId, "deal-customer-id-error")}
             </div>
 
             <div className="flex flex-col gap-2">
               <label htmlFor="deal-vehicle-id" className={labelClasses}>
-                Vehicle ID or slug
+                Vehicle
                 <span aria-hidden="true" className="text-danger"> *</span>
               </label>
-              <input
+              <SearchPicker
                 id="deal-vehicle-id"
                 name="vehicleId"
-                type="text"
                 required
-                aria-invalid={fieldErrors.vehicleId?.length ? true : undefined}
-                aria-describedby={
+                placeholder="Search by make, model or year"
+                search={searchVehicleOptions}
+                className={fieldClass("vehicleId", fieldErrors)}
+                ariaInvalid={fieldErrors.vehicleId?.length ? true : undefined}
+                ariaDescribedBy={
                   fieldErrors.vehicleId?.length
                     ? "deal-vehicle-id-error"
                     : "deal-vehicle-id-hint"
                 }
-                className={fieldClass("vehicleId", fieldErrors)}
               />
               <p id="deal-vehicle-id-hint" className="font-body text-caption text-mist">
-                The vehicle primary key or listing slug.
+                Type at least 2 characters, then pick a vehicle.
               </p>
               {renderFieldErrors(fieldErrors.vehicleId, "deal-vehicle-id-error")}
             </div>
