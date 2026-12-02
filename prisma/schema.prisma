@@ -13,15 +13,16 @@ datasource db {
 // until migrations are established.
 
 model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
+  id             String         @id @default(cuid())
+  email          String         @unique
   name           String?
-  role           Role      @default(CUSTOMER)
+  role           Role           @default(CUSTOMER)
   hashedPassword String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
   savedVehicles  SavedVehicle[]
   bookings       Booking[]
+  assignedDeals  Deal[]
 
   @@map("users")
 }
@@ -33,33 +34,34 @@ enum Role {
 }
 
 model Vehicle {
-  id           String        @id @default(cuid())
-  slug         String        @unique
+  id           String         @id @default(cuid())
+  slug         String         @unique
   make         String
   model        String
   trim         String?
   year         Int
-  price        Decimal?      @db.Decimal(14, 2)
+  price        Decimal?       @db.Decimal(14, 2)
   mileage      Int?
   fuelType     FuelType
   transmission Transmission
   bodyType     BodyType
-  status       VehicleStatus @default(AVAILABLE)
-  featured     Boolean       @default(false)
+  status       VehicleStatus  @default(AVAILABLE)
+  featured     Boolean        @default(false)
   description  String?
   images       String[]
-  vin          String?       @unique
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  vin          String?        @unique
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
   savedBy      SavedVehicle[]
   bookings     Booking[]
   enquiries    Enquiry[]
+  deals        Deal[]
+
   @@index([make, model])
   @@index([status])
   @@index([featured])
   @@index([bodyType])
   @@index([year])
-
   @@map("vehicles")
 }
 
@@ -102,9 +104,9 @@ model SavedVehicle {
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
   @@unique([userId, vehicleId])
   @@index([vehicleId])
-
   @@map("saved_vehicles")
 }
 
@@ -121,10 +123,10 @@ model Booking {
   createdAt     DateTime      @default(now())
   user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   vehicle       Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+
   @@index([userId])
   @@index([vehicleId])
   @@index([status])
-
   @@map("bookings")
 }
 
@@ -145,10 +147,10 @@ model Enquiry {
   status    EnquiryStatus @default(NEW)
   createdAt DateTime      @default(now())
   vehicle   Vehicle?      @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+
   @@index([vehicleId])
   @@index([status])
   @@index([createdAt])
-
   @@map("enquiries")
 }
 
@@ -171,8 +173,8 @@ model SellSubmission {
   description  String?
   status       SellStatus @default(NEW)
   createdAt    DateTime   @default(now())
-  @@index([status])
 
+  @@index([status])
   @@map("sell_submissions")
 }
 
@@ -182,4 +184,73 @@ enum SellStatus {
   OFFER_MADE
   ACCEPTED
   REJECTED
+}
+
+enum CustomerSource {
+  WEBSITE
+  SHOWROOM
+  REFERRAL
+  WHATSAPP
+  SOURCING
+}
+
+enum DealType {
+  LOCAL_STOCK
+  IMPORT
+}
+
+enum DealStage {
+  ENQUIRY_RECEIVED
+  VEHICLE_RESERVED
+  DOCUMENTS_SUBMITTED
+  PAYMENT_FINANCING
+  OWNERSHIP_INSURANCE
+  FINAL_INSPECTION
+  COMPLETED
+}
+
+model Customer {
+  id                String          @id @default(cuid())
+  name              String
+  email             String?
+  phone             String
+  kraPin            String?
+  vip               Boolean         @default(false)
+  source            CustomerSource?
+  notificationPrefs String[]        @default([])
+  tags              String[]        @default([])
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  deletedAt         DateTime?
+  deals             Deal[]
+
+  @@index([email])
+  @@index([name])
+  @@map("customers")
+}
+
+model Deal {
+  id               String    @id @default(cuid())
+  reference        String?   @unique
+  customerId       String
+  vehicleId        String
+  type             DealType  @default(LOCAL_STOCK)
+  stage            DealStage @default(ENQUIRY_RECEIVED)
+  assignedToUserId String?
+  agreedPrice      Decimal?  @db.Decimal(14, 2)
+  depositPaid      Decimal   @default(0) @db.Decimal(14, 2)
+  balanceDue       Decimal   @default(0) @db.Decimal(14, 2)
+  onHold           Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  customer         Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  vehicle          Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  assignedToUser   User?     @relation(fields: [assignedToUserId], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([vehicleId])
+  @@index([stage])
+  @@index([assignedToUserId])
+  @@map("deals")
 }

@@ -1,36 +1,33 @@
 import 'server-only';
 
 import { z } from 'zod';
+import type { CustomerSource, Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { formatCurrency } from '@/lib/format';
 import type { CustomerRow } from '@/features/admin/mocks';
 import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
 
-// Phase 7a — customer directory queries (DESIGN.md Section 8, Admin Screen J).
-// The row shape mirrors `customerRows` in `src/features/admin/mocks.ts`
-// EXACTLY (imported as `CustomerRow`), and `CustomerStat` below carries the
-// same field names as the mock's `customersStats` export (an `as const`
-// literal with no named type, so the interface is defined here field-for-field
-// with the same value unions).
-//
-// SCHEMA GAP (verified against prisma/schema.prisma, the ORM view of the live
-// database, 2026-12-02): there is **no `customers` table**. The live tables
-// are `users`, `vehicles`, `saved_vehicles`, `bookings`, `enquiries` and
-// `sell_submissions` (docs/DATABASE.md Section 2); `users` holds staff auth
-// accounts, and `enquiries` holds leads — neither is the DESIGN.md Section 7
-// Customer entity (contact, source, tags, purchase history). Creating the
-// customers table is a schema change that needs an owner-approved migration
-// (AGENTS.md Sections 1.7 and 8), which is not part of this task — so until
-// that lands, these functions return the directory's honest empty shape and
-// zero stats. Enquiry contacts are NOT relabelled as customers: that would
-// fabricate a directory, and the mock's names, phones, KRA values and KSh
-// figures are SAMPLE design content that must never be reproduced.
+// Phase 7b — real customer directory queries (DESIGN.md Section 8, Admin
+// Screen J). The row shape mirrors `customerRows` in
+// `src/features/admin/mocks.ts` EXACTLY (imported as `CustomerRow`), and
+// `CustomerStat` below carries the same field names as the mock's
+// `customersStats` export (an `as const` literal with no named type, so the
+// interface is defined here field-for-field with the same value unions). The
+// mock's names, phones, KRA values and KSh figures are SAMPLE design content
+// and are never reproduced — every value below comes from the live
+// `customers` table.
 //
 // Every function validates its own caller with checkStaff (AGENTS.md
-// Section 8: the admin layout guard is never the only check) and degrades to
-// an honest zero/empty state for non-staff callers.
+// Section 8: the admin layout guard is never the only check). If the
+// customers/deals migration has not been applied yet (docs/TASKS.md) or the
+// database is unreachable, the Prisma calls fail into the honest empty
+// directory / zero stats below — never a crash, never invented data.
 
 export const customersDirectoryParamsSchema = z.object({
   search: z.string().trim().max(200).optional(),
-  source: z.string().trim().max(100).optional(),
+  source: z
+    .enum(['WEBSITE', 'SHOWROOM', 'REFERRAL', 'WHATSAPP', 'SOURCING'])
+    .optional(),
   tag: z.string().trim().max(100).optional(),
 });
 
@@ -57,11 +54,75 @@ export type CustomerStat = {
   note: string;
 };
 
+const SOURCE_ICON: Record<CustomerSource, CustomerRow['sourceIcon']> = {
+  WEBSITE: 'globe',
+  SHOWROOM: 'store',
+  REFERRAL: 'users',
+  WHATSAPP: 'message',
+  SOURCING: 'plane',
+};
+
+const SOURCE_LABEL: Record<CustomerSource, string> = {
+  WEBSITE: 'Website',
+  SHOWROOM: 'Showroom walk-in',
+  REFERRAL: 'Referral',
+  WHATSAPP: 'WhatsApp concierge',
+  SOURCING: 'Sourcing request',
+};
+
+const CUSTOMER_DEALS_INCLUDE = {
+  deals: { where: { deletedAt: null }, select: { agreedPrice: true } },
+} as const;
+
+type CustomerWithDeals = Prisma.CustomerGetPayload<{
+  include: typeof CUSTOMER_DEALS_INCLUDE;
+}>;
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+function mapCustomerRow(customer: CustomerWithDeals): CustomerRow {
+  const dealCount = customer.deals.length;
+  const lifetime = customer.deals.reduce(
+    (sum, deal) => sum + Number(deal.agreedPrice ?? 0),
+    0,
+  );
+
+  return {
+    id: customer.id,
+    initials: initials(customer.name),
+    name: customer.name,
+    vip: customer.vip,
+    email: customer.email ?? '',
+    phone: customer.phone,
+    sourceIcon: SOURCE_ICON[customer.source ?? 'WEBSITE'],
+    source: SOURCE_LABEL[customer.source ?? 'WEBSITE'],
+    // No activity-log table exists yet, so activity columns stay honest
+    // placeholders rather than the mock's fabricated interactions.
+    activityDate: '—',
+    activity: dealCount === 0 ? 'No activity yet' : 'Deal pipeline active',
+    deals:
+      dealCount === 0
+        ? '— None'
+        : `${dealCount} Deal${dealCount === 1 ? '' : 's'}`,
+    dealsNote: dealCount === 0 ? '—' : 'Active pipeline',
+    value: lifetime === 0 ? '—' : formatCurrency(lifetime),
+    tags: customer.tags,
+  };
+}
+
 /**
  * Paginated customer directory — rows shaped exactly like `customerRows` in
- * `src/features/admin/mocks.ts`. Honest empty result until the `customers`
- * table exists (schema gap above); `filters` follows the admin directory
- * toolbar vocabulary (`search`, `source`, `tag`).
+ * `src/features/admin/mocks.ts`, read from the live `customers` table.
+ * `filters` follows the admin directory toolbar vocabulary: `search` (name /
+ * email / phone), `source` (CustomerSource enum) and `tag` (exact match on
+ * the tags array).
  */
 export async function getCustomersDirectory(
   filters: unknown = {},
@@ -85,15 +146,51 @@ export async function getCustomersDirectory(
   const parsed = customersDirectoryParamsSchema.safeParse(filters);
   if (!parsed.success) return empty();
 
-  // No customers table yet — the directory stays honestly empty until the
-  // owner-approved migration lands (see the schema gap note above).
-  return empty();
+  const where: Prisma.CustomerWhereInput = { deletedAt: null };
+
+  if (parsed.data.search) {
+    where.OR = [
+      { name: { contains: parsed.data.search, mode: 'insensitive' } },
+      { email: { contains: parsed.data.search, mode: 'insensitive' } },
+      { phone: { contains: parsed.data.search } },
+    ];
+  }
+  if (parsed.data.source) {
+    where.source = parsed.data.source;
+  }
+  if (parsed.data.tag) {
+    where.tags = { has: parsed.data.tag };
+  }
+
+  try {
+    const [rows, total] = await Promise.all([
+      prisma.customer.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+        include: CUSTOMER_DEALS_INCLUDE,
+      }),
+      prisma.customer.count({ where }),
+    ]);
+
+    const pageCount = Math.max(1, Math.ceil(total / safeLimit));
+
+    return {
+      items: rows.map(mapCustomerRow),
+      total,
+      page: Math.min(safePage, pageCount),
+      limit: safeLimit,
+      pageCount,
+    };
+  } catch {
+    return empty();
+  }
 }
 
-// The four directory summary cards with the same labels and icons as
-// `customersStats` in the mocks; every figure is an honest zero while the
-// customers table is missing (the mock's "184 clients", "+12 this mo." etc.
-// are SAMPLE design content).
+// Honest zeros used when the database (or the customers table, pre-migration)
+// is unavailable. The mock's "184 clients", "+12 this mo." etc. are SAMPLE
+// design content.
 const ZERO_CUSTOMER_STATS: CustomerStat[] = [
   {
     label: 'Total Clients',
@@ -131,11 +228,64 @@ const ZERO_CUSTOMER_STATS: CustomerStat[] = [
 
 /**
  * The customer directory summary strip — same four cards, field names and
- * value unions as `customersStats` in `src/features/admin/mocks.ts`. Honest
- * zeros until the customers table exists.
+ * value unions as `customersStats` in `src/features/admin/mocks.ts`, with
+ * live counts: total customers, VIP customers, open deals (every stage except
+ * COMPLETED) and real enquiry rows.
  */
 export async function getCustomerStats(): Promise<CustomerStat[]> {
   const staff = await checkStaff(STAFF_ROLES);
   if (!staff.ok) return [];
-  return ZERO_CUSTOMER_STATS;
+
+  try {
+    const [total, vip, openDeals, enquiries] = await Promise.all([
+      prisma.customer.count({ where: { deletedAt: null } }),
+      prisma.customer.count({ where: { deletedAt: null, vip: true } }),
+      prisma.deal.count({
+        where: { deletedAt: null, stage: { not: 'COMPLETED' } },
+      }),
+      prisma.enquiry.count(),
+    ]);
+
+    const annotation = (count: number): string =>
+      count === 0 ? 'No records' : 'Live count';
+    const note = (count: number): string =>
+      count === 0 ? 'No records yet.' : 'From the live database.';
+
+    return [
+      {
+        label: 'Total Clients',
+        icon: 'users',
+        value: String(total),
+        annotation: annotation(total),
+        annotationTone: 'muted',
+        note: note(total),
+      },
+      {
+        label: 'Active Deals Pipeline',
+        icon: 'handshake',
+        value: String(openDeals),
+        annotation: annotation(openDeals),
+        annotationTone: 'muted',
+        note: note(openDeals),
+      },
+      {
+        label: 'VIP & Repeat Buyers',
+        icon: 'badge',
+        value: String(vip),
+        annotation: annotation(vip),
+        annotationTone: 'muted',
+        note: note(vip),
+      },
+      {
+        label: 'Sourcing & Enquiries',
+        icon: 'compass',
+        value: String(enquiries),
+        annotation: annotation(enquiries),
+        annotationTone: 'muted',
+        note: note(enquiries),
+      },
+    ];
+  } catch {
+    return ZERO_CUSTOMER_STATS;
+  }
 }

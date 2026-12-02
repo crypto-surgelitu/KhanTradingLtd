@@ -9,8 +9,8 @@ currently *not* in this repository. The live database was introspected into
 HIGH-severity gap recorded in `docs/TASKS.md` ("`supabase/migrations/` and
 `supabase/seed.sql` are both empty while the live database holds 25 vehicle
 rows") and it is the reason the `veh_001`-vs-`cuid` mismatch reached a shipped
-validator. Nothing in this file is invented: it describes what Phase 5a added
-and what can be verified.
+validator. Nothing in this file is invented: it describes what Phase 5a added,
+what Phase 7b added, and what can be verified.
 
 ---
 
@@ -79,12 +79,20 @@ running it is a remote-database change that needs the owner's approval
 
 ## 2. Table access (verified 2026-12-02 against the live project)
 
-- **Six tables exist:** `users`, `vehicles`, `saved_vehicles`, `bookings`,
-  `enquiries`, `sell_submissions`. Verified with
+- **Six tables exist in the live database:** `users`, `vehicles`,
+  `saved_vehicles`, `bookings`, `enquiries`, `sell_submissions`. Verified with
   `information_schema.tables` on the live project. Nothing else from
   DESIGN.md Section 7 (deals, documents, payments, financing, customers,
   viewings, vehicle requests, cost items, shipments, data requests, updates)
   exists yet.
+- **The repository schema is ahead of the live database (Phase 7b):**
+  `prisma/schema.prisma` now models `Customer` (`customers`) and `Deal`
+  (`deals`) plus their enums, and `supabase/migrations/
+  20261202220500_add_customers_and_deals.sql` creates them. **Not applied
+  yet** — owner approval required (Section 3 log). Until it is applied, the
+  Phase 7b queries in `src/features/deals/queries.ts` and
+  `src/features/customers/queries.ts` degrade to their honest empty states
+  (the Prisma calls fail and are caught).
 - **RLS is enabled on all six and there are zero policies on any of them**
   (verified with `pg_class.relrowsecurity` / `pg_policies`). With RLS on and no
   policy, the `anon` and `authenticated` Supabase paths are default-deny: the
@@ -113,4 +121,5 @@ running it is a remote-database change that needs the owner's approval
 
 | Date | File | Change | Applied |
 |---|---|---|---|
+| 2026-12-02 | `20261202220500_add_customers_and_deals.sql` | Creates `customers` and `deals` tables, `CustomerSource` / `DealType` / `DealStage` enums, FK + lookup indexes, RLS enabled on both (zero policies = default deny). Soft-delete `deletedAt` columns on both. | No — pending owner approval |
 | 2026-12-02 | `20261202121500_storage_buckets_and_policies.sql` | Creates `vehicle-photos` (public) and `client-documents` (private) buckets and their RLS policies | No — pending owner approval |

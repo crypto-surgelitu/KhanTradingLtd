@@ -1,63 +1,155 @@
 import 'server-only';
 
-import type { DealColumn, DealsStatCard } from '@/features/admin/mocks';
+import type { DealStage, Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { formatCurrency } from '@/lib/format';
+import type { DealCard, DealColumn, DealsStatCard } from '@/features/admin/mocks';
 import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
 
-// Phase 7a — deals pipeline queries (DESIGN.md Section 8, Admin Screen G).
+// Phase 7b — real deals pipeline queries (DESIGN.md Section 8, Admin Screen G).
 // Return shapes mirror `dealsBoard` and `dealsStatCards` in
 // `src/features/admin/mocks.ts` EXACTLY (same field names, same types) so the
 // frontend can swap the mock imports for these functions without touching a
-// component.
-//
-// SCHEMA GAP (verified against prisma/schema.prisma, the ORM view of the live
-// database, 2026-12-02): there is **no `deals` table** — and no documents,
-// payments or financing tables either, all of which DESIGN.md Section 7 models
-// as part of the purchase pipeline. The live tables are `users`, `vehicles`,
-// `saved_vehicles`, `bookings`, `enquiries` and `sell_submissions`
-// (docs/DATABASE.md Section 2). Creating the deal tables is a schema change
-// that needs an owner-approved migration (AGENTS.md Sections 1.7 and 8), which
-// is not part of this task — so until that lands, these functions return the
-// pipeline's honest empty shape: every stage column present with zero cards,
-// every stat at zero. Nothing here is invented: the mock's client names,
-// references and KSh figures are SAMPLE design content and are deliberately
-// not reproduced.
+// component. The mock's client names, references and KSh figures are SAMPLE
+// design content and are never reproduced — every value below comes from the
+// live `deals` table.
 //
 // Every function validates its own caller with checkStaff (AGENTS.md
-// Section 8: the admin layout guard is never the only check) and degrades to
-// an honest zero/empty state for non-staff callers.
+// Section 8: the admin layout guard is never the only check). If the
+// customers/deals migration has not been applied yet (docs/TASKS.md) or the
+// database is unreachable, the Prisma calls fail into the honest empty board
+// / zero stats below — never a crash, never invented data.
 
 // The seven local-stock pipeline stages from DESIGN.md Section 7.1, with the
-// same column ids and titles the mock board uses (stage names are editable in
-// Admin Settings per the design; this list is the mock contract until then).
-const DEAL_STAGE_COLUMNS: readonly Omit<DealColumn, 'cards'>[] = [
-  { id: 'enquiry-received', title: 'Enquiry Received', count: '0', portfolioValue: 'KSh 0' },
-  { id: 'vehicle-reserved', title: 'Vehicle Reserved', count: '0', portfolioValue: 'KSh 0' },
-  { id: 'documents-submitted', title: 'Documents Submitted', count: '0', portfolioValue: 'KSh 0' },
-  { id: 'payment-financing', title: 'Payment / Financing', count: '0', portfolioValue: 'KSh 0' },
-  { id: 'ownership-insurance', title: 'Ownership & Insurance', count: '0', portfolioValue: 'KSh 0' },
-  { id: 'final-inspection', title: 'Final Inspection', count: '0', portfolioValue: 'KSh 0' },
-  { id: 'completed', title: 'Completed', count: '0', portfolioValue: 'KSh 0' },
+// same column ids and titles the mock board uses. Stage names are editable in
+// Admin Settings per the design; this list is the mock contract until that
+// settings feature lands.
+const DEAL_STAGES: readonly { id: string; title: string; stage: DealStage }[] = [
+  { id: 'enquiry-received', title: 'Enquiry Received', stage: 'ENQUIRY_RECEIVED' },
+  { id: 'vehicle-reserved', title: 'Vehicle Reserved', stage: 'VEHICLE_RESERVED' },
+  { id: 'documents-submitted', title: 'Documents Submitted', stage: 'DOCUMENTS_SUBMITTED' },
+  { id: 'payment-financing', title: 'Payment / Financing', stage: 'PAYMENT_FINANCING' },
+  { id: 'ownership-insurance', title: 'Ownership & Insurance', stage: 'OWNERSHIP_INSURANCE' },
+  { id: 'final-inspection', title: 'Final Inspection', stage: 'FINAL_INSPECTION' },
+  { id: 'completed', title: 'Completed', stage: 'COMPLETED' },
 ];
 
+const DEAL_INCLUDE = {
+  customer: { select: { id: true, name: true } },
+  vehicle: { select: { year: true, make: true, model: true, trim: true, images: true } },
+} as const;
+
+type DealWithRelations = Prisma.DealGetPayload<{ include: typeof DEAL_INCLUDE }>;
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+function daysSince(iso: Date): number {
+  return Math.max(1, Math.round((Date.now() - iso.getTime()) / 86400000));
+}
+
+function money(value: Prisma.Decimal | null | undefined): string {
+  return value === null || value === undefined ? 'KSh 0' : formatCurrency(Number(value));
+}
+
+function mapDealCard(deal: DealWithRelations): DealCard {
+  const title =
+    `${deal.vehicle.year} ${deal.vehicle.make} ${deal.vehicle.model}` +
+    (deal.vehicle.trim ? ` ${deal.vehicle.trim}` : '');
+
+  return {
+    id: deal.id,
+    ref: `Ref #${deal.reference ?? deal.id}`,
+    ...(deal.type === 'IMPORT' ? { chip: 'Import order', chipTone: 'info' as const } : {}),
+    title,
+    client: `Client: ${deal.customer?.name ?? '—'}`,
+    price:
+      deal.agreedPrice === null
+        ? 'Ask for price'
+        : formatCurrency(Number(deal.agreedPrice)),
+    // No stage-change log exists yet, so the honest elapsed-time figure is
+    // days in the pipeline (createdAt), not days in the current stage.
+    stageNote: `${daysSince(deal.createdAt)}d in pipeline`,
+    meta1:
+      Number(deal.depositPaid) > 0
+        ? `Deposit ${formatCurrency(Number(deal.depositPaid))}`
+        : 'No deposit yet',
+    meta2:
+      Number(deal.balanceDue) > 0
+        ? `Balance ${formatCurrency(Number(deal.balanceDue))}`
+        : 'Fully settled',
+    avatar: deal.customer ? initials(deal.customer.name) : '—',
+    image: deal.vehicle.images[0] ?? '',
+    imageAlt: title,
+  };
+}
+
 function emptyBoard(): DealColumn[] {
-  return DEAL_STAGE_COLUMNS.map((column) => ({ ...column, cards: [] }));
+  return DEAL_STAGES.map((column) => ({
+    id: column.id,
+    title: column.title,
+    count: '0',
+    portfolioValue: 'KSh 0',
+    cards: [],
+  }));
 }
 
 /**
  * The deals board grouped by stage — shape `DealColumn[]` from `dealsBoard`
- * in `src/features/admin/mocks.ts`. Returns the seven stage columns with zero
- * cards until the `deals` table exists (schema gap above).
+ * in `src/features/admin/mocks.ts`. Real `deals` rows grouped on `stage` in
+ * the DESIGN.md Section 7.1 order.
  */
 export async function getDealsPipeline(): Promise<DealColumn[]> {
   const staff = await checkStaff(STAFF_ROLES);
   if (!staff.ok) return [];
-  return emptyBoard();
+
+  try {
+    const deals = await prisma.deal.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      include: DEAL_INCLUDE,
+    });
+
+    const cardsByStage = new Map<DealStage, DealCard[]>(
+      DEAL_STAGES.map(({ stage }) => [stage, []]),
+    );
+    const totalByStage = new Map<DealStage, number>(
+      DEAL_STAGES.map(({ stage }) => [stage, 0]),
+    );
+
+    for (const deal of deals) {
+      cardsByStage.get(deal.stage)?.push(mapDealCard(deal));
+      totalByStage.set(
+        deal.stage,
+        (totalByStage.get(deal.stage) ?? 0) + Number(deal.agreedPrice ?? 0),
+      );
+    }
+
+    return DEAL_STAGES.map(({ id, title, stage }) => {
+      const cards = cardsByStage.get(stage) ?? [];
+      const total = totalByStage.get(stage) ?? 0;
+      return {
+        id,
+        title,
+        count: String(cards.length),
+        portfolioValue: total === 0 ? 'KSh 0' : formatCurrency(total),
+        cards,
+      };
+    });
+  } catch {
+    return emptyBoard();
+  }
 }
 
-// Zero cards with the same labels, icons and secondary captions as
-// `dealsStatCards` in the mocks; every figure is an honest zero while the
-// deal tables are missing (the mock's "24 open deals", "+3 vs last mo" etc.
-// are SAMPLE design content).
+// Honest zeros used when the database (or the deals table, pre-migration) is
+// unavailable. The mock's "24 open deals", "+3 vs last mo" etc. are SAMPLE
+// design content.
 const ZERO_DEALS_STATS: DealsStatCard[] = [
   {
     icon: 'layers',
@@ -83,11 +175,72 @@ const ZERO_DEALS_STATS: DealsStatCard[] = [
 
 /**
  * The pipeline summary strip — shape `DealsStatCard[]` from
- * `dealsStatCards` in `src/features/admin/mocks.ts`. Honest zeros until the
- * deal tables exist.
+ * `dealsStatCards` in `src/features/admin/mocks.ts`. Real counts and KES sums
+ * from the `deals` table: open deals = every stage except COMPLETED; awaiting
+ * documents / payment = the DESIGN.md Section 7.1 stages of those names.
  */
 export async function getDealsStats(): Promise<DealsStatCard[]> {
   const staff = await checkStaff(STAFF_ROLES);
   if (!staff.ok) return [];
-  return ZERO_DEALS_STATS;
+
+  try {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [open, openVolume, awaitingDocs, awaitingPayment, pendingSettlement, completed] =
+      await Promise.all([
+        prisma.deal.count({
+          where: { deletedAt: null, stage: { not: 'COMPLETED' } },
+        }),
+        prisma.deal.aggregate({
+          where: { deletedAt: null, stage: { not: 'COMPLETED' } },
+          _sum: { agreedPrice: true },
+        }),
+        prisma.deal.count({
+          where: { deletedAt: null, stage: 'DOCUMENTS_SUBMITTED' },
+        }),
+        prisma.deal.count({
+          where: { deletedAt: null, stage: 'PAYMENT_FINANCING' },
+        }),
+        prisma.deal.aggregate({
+          where: { deletedAt: null, stage: 'PAYMENT_FINANCING' },
+          _sum: { balanceDue: true },
+        }),
+        prisma.deal.count({
+          where: {
+            deletedAt: null,
+            stage: 'COMPLETED',
+            updatedAt: { gte: monthStart },
+          },
+        }),
+      ]);
+
+    return [
+      {
+        icon: 'layers',
+        primary: { label: 'Open Deals', value: String(open), note: 'deals' },
+        secondary: { label: 'Portfolio Volume', value: money(openVolume._sum.agreedPrice) },
+      },
+      {
+        icon: 'assignment_late',
+        primary: { label: 'Awaiting Documents', value: String(awaitingDocs) },
+        secondary: {
+          label: 'KRA / NTSA Logbooks',
+          value: awaitingDocs === 0 ? 'No records' : `${awaitingDocs} in stage`,
+        },
+      },
+      {
+        icon: 'wallet',
+        primary: { label: 'Awaiting Payment', value: String(awaitingPayment), note: 'deals' },
+        secondary: { label: 'Pending Settlement', value: money(pendingSettlement._sum.balanceDue) },
+      },
+      {
+        icon: 'task',
+        primary: { label: 'Completed this Month', value: String(completed) },
+        secondary: { label: 'Handover Satisfaction', value: 'No records' },
+      },
+    ];
+  } catch {
+    return ZERO_DEALS_STATS;
+  }
 }
