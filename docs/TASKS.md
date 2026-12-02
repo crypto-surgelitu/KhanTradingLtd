@@ -4,6 +4,17 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase C1 — public saved vehicles (authenticated) + compare flagged frontend-only
+Functions:
+  `src/features/vehicles/actions.ts` (NEW, `'use server'`) — `saveVehicle(vehicleId) -> ActionResult<{ saved: boolean }>` and `unsaveVehicle(vehicleId) -> ActionResult<{ unsaved: boolean }>`. Auth is read with `createClient()` from `@/lib/supabase/server` — `requireAuth()` is NOT used because it `redirect()`s; a missing user returns `{ code: 'UNAUTHORIZED', message: 'Please log in to save vehicles.' }`. Both resolve the vehicle **slug OR primary key** (the detail page carries the slug), validate with `recordId`, and are idempotent: a duplicate save (unique userId+vehicleId pair → P2002) still returns success; unsave uses `deleteMany` so removing an unsaved vehicle succeeds. User-safe INTERNAL on DB failure.
+  `src/features/vehicles/queries.ts` (NEW, `server-only`) — `getSavedVehicles() -> SavedVehicleEntry[]`: `prisma.savedVehicle.findMany({ where: { userId: authUid }, orderBy: { createdAt: 'desc' }, include: { vehicle: true } })` mapped to a plain serialisable DTO (`savedAt` ISO + `vehicleId`, `slug`, `title`, `year`, `make`, `model`, `price` (0 = ask for price), `status` (UI vocab), `image`, `imageAlt`, `mileageKm`, `transmission`, `fuelType`) — no Prisma Decimal/Date rows cross the RSC boundary (Phase 3 precedent). `[]` for anonymous callers or DB failure. The mock's richer card fields (modelLine, metaNote, stockNumber, thumb, engineCc, compareLabel, isNewArrival) have no columns yet and stay frontend-side.
+  **Compare is FRONTEND-ONLY (flagged):** there is no `Compare` table in the schema and none is created — per the Phase C1 contract the comparison selection is handled purely in the frontend with local storage. No backend logic was added for it.
+  KNOWN GAP (flagged): there is no public signup flow and the app `users` table is only provisioned for staff; `SavedVehicle.userId` stores the Supabase auth uid with an FK to `users(id)`, so saves only persist once a matching users row exists for the uid. Anonymous visitors get UNAUTHORIZED; signed-in users without a users row get a safe INTERNAL error. Account provisioning is an owner decision (no auto-creation was added behind the caller's back).
+Schemas changed: none. Migrations: none.
+Docs updated: docs/TASKS.md. docs/API.md still pending its consolidated pass.
+Breaking changes: none. No UI changes; the saved screen stays on its mock until wiring.
+Until wired: the saved-vehicles page can call `getSavedVehicles()` (server component) and the save/unsave buttons can call the two actions; both stay honest-empty for anonymous visitors until accounts land.
+
 BACKEND-READY: Phase B3 — picker search queries + remaining deal actions
 Functions:
   `searchCustomers(query) -> { id, label }[]` (NEW in `src/features/customers/queries.ts`) — label "Name · Phone", matches name/email/phone (insensitive), newest first, cap 10, staff-checked, degrades `[]`. Zod-validated query (1–200 chars; empty/invalid → `[]`).
