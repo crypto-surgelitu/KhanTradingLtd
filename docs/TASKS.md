@@ -4,6 +4,18 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 7a — deals pipeline & customer directory query contracts (honest-empty pending schema)
+Functions (new feature folders per AGENTS.md Section 5):
+  `src/features/deals/queries.ts` — `getDealsPipeline() -> DealColumn[]` and `getDealsStats() -> DealsStatCard[]`, both importing the mock types from `src/features/admin/mocks.ts` so the shapes are single-sourced. `getDealsPipeline()` returns the seven DESIGN.md Section 7.1 local-stock stage columns (same ids/titles as `dealsBoard`) with `count: "0"`, `portfolioValue: "KSh 0"` and zero cards; `getDealsStats()` returns the four `dealsStatCards` cards with the same labels/icons/secondary captions and honest zero values.
+  `src/features/customers/queries.ts` — `getCustomersDirectory(filters?, page = 1, limit = 10) -> { items: CustomerRow[], total, page, limit, pageCount }` and `getCustomerStats() -> CustomerStat[]`. `CustomerRow` is imported from the mocks; `CustomerStat` is defined locally because the mock's `customersStats` is an `as const` literal with no named type — field names and unions copied exactly (`icon: "users" | "handshake" | "badge" | "compass"`, `annotationTone: "success" | "muted"`). Filters validated with `customersDirectoryParamsSchema` (search/source/tag); page clamped 1+, limit clamped 1–100.
+  Both files: `server-only`, `checkStaff(STAFF_ROLES)` in every function, degrade to `[]`/zero for non-staff callers — same pattern as Phase 6.
+Schemas changed: none. **This phase ships query contracts, NOT data**: `prisma/schema.prisma` (the ORM view of the live DB) has no `deals` or `customers` table — the live tables are `users`, `vehicles`, `saved_vehicles`, `bookings`, `enquiries`, `sell_submissions` (docs/DATABASE.md Section 2). Enquiry contacts were deliberately NOT relabelled as customers and booking/enquiry statuses were NOT mapped onto deal stages — that would fabricate a pipeline (AGENTS.md Section 2). Until the migration lands, every function returns its honest empty shape.
+Migrations: none.
+Docs updated: docs/TASKS.md (this entry). docs/API.md still pending its own pass (outside recent task commit lists).
+Breaking changes: none — `src/features/admin/mocks.ts` is untouched and still drives the admin deals/customers screens.
+**Owner action (required before "real" Phase 7b data):** approve a migration creating the DESIGN.md Section 7 `customers` and `deals` tables (with documents, payments, financing following) — then the placeholder returns in both files are replaced by the real Prisma reads (pipeline grouped by stage, stats via counts) without touching the shapes.
+Until wired: frontend may already swap the mock imports for these functions and will see honest empty states; the deals/customers screens keep their labelled SAMPLE mock content for design review until the migration lands.
+
 BACKEND-READY: Phase 6a — real admin dashboard and inventory queries
 Functions (all in `src/features/admin/queries.ts`, `server-only`, caller-checked with `checkStaff(STAFF_ROLES)`; every function degrades to an honest zero/empty state for non-staff callers or a database failure — no invented figures, no internal errors leaked):
   `getDashboardStats() -> DashboardStat[]` — the four stat cards (Total vehicles / In stock / Reserved / Sold this month) as real counts from `vehicles` (AVAILABLE / RESERVED / SOLD with `updatedAt` this calendar month). Same field names, types and icon values as `dashboardStats` in `src/features/admin/mocks.ts`.
