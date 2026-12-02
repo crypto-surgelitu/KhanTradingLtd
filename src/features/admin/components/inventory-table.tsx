@@ -2,18 +2,19 @@ import Image from "next/image";
 import { MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { inventoryRows } from "@/features/admin/mocks";
+import type { InventoryRow } from "@/features/admin/mocks";
 
 // DESIGN.md Screen C inventory table: checkbox, thumbnail, vehicle
 // specification, price & duty, status, featured toggle, date added and the
 // actions menu trigger. The table scrolls horizontally on small screens.
+// Rows are real inventory from getAdminInventory (shapes: InventoryRow).
 
-export function InventoryTable() {
+export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
   return (
     <form className="overflow-x-auto rounded-md border border-stone bg-white">
       {/* TODO(KHANS TRADING Ltd / backend): bulk actions (Mark as sold,
           Feature, Delete) submit here once the inventory actions land —
-          see docs/TASKS.md. Row state is the designed SAMPLE selection. */}
+          see docs/TASKS.md. Selection state is uncontrolled until then. */}
       <table className="w-full min-w-4xl text-left">
         <thead>
           <tr className="border-b border-stone">
@@ -41,7 +42,7 @@ export function InventoryTable() {
           </tr>
         </thead>
         <tbody>
-          {inventoryRows.map((row) => (
+          {rows.map((row) => (
             <tr
               key={row.id}
               className={cn(

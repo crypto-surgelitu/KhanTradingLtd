@@ -8,7 +8,12 @@ import { RecentVehicles } from "@/features/admin/components/recent-vehicles";
 import { ReservationAlert } from "@/features/admin/components/reservation-alert";
 import { TodayViewings } from "@/features/admin/components/today-viewings";
 import { requireStaff } from '../_auth';
-import { dashboardDateLabel, getArrivingSoon, getDashboardStats, getRecentEnquiries, getRecentVehicles, getTodayViewings } from "@/lib/dashboard";
+import { getDashboardStats, getRecentEnquiries, getTodayViewings } from "@/features/admin/queries";
+// MOCK-BACKEND SWAP PENDING: getRecentVehicles / getArrivingSoon are not in
+// src/features/admin/queries.ts yet (Phase 6a covers stats, enquiries,
+// viewings and inventory only), so they stay on the Phase 3c queries until
+// the backend delivers matching functions — see docs/TASKS.md.
+import { dashboardDateLabel, getArrivingSoon, getRecentVehicles } from "@/lib/dashboard";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -17,7 +22,9 @@ export const metadata: Metadata = {
 };
 
 // DESIGN.md Section 8 Admin Screen B — Dashboard. Server Component with the
-// shared admin shell; data is fetched from the live DB (src/lib/dashboard.ts).
+// shared admin shell; stats, enquiries and viewings come from the Phase 6a
+// admin queries (src/features/admin/queries.ts), the remaining sections from
+// the Phase 3c queries (src/lib/dashboard.ts) until their replacements land.
 
 export default async function AdminDashboardPage() {
   await requireStaff();
