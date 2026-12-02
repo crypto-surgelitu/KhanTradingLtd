@@ -4,6 +4,16 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 8a — real viewings query + honest shipments contract
+Functions:
+  `src/features/viewings/queries.ts` — `getViewingsAgenda(startDate, endDate) -> ViewingEvent[]` reads `prisma.booking` in the range (EAT-safe: day/hour/time all derived in Africa/Nairobi because the server may run on UTC), includes the vehicle, and maps each row field-for-field to the mock's `ViewingEvent`: `day` (mon..sun EAT key), `hour` ("09:00" slot, matching `viewingsHours`), `time` (EAT clock), `status`/`statusTone` from BookingStatus (CONFIRMED→success, PENDING→warning "Requested", COMPLETED→muted, CANCELLED→danger), `vehicle` from year/make/model, `client` from customerName, `avatar` from initials. Dates validated with `z.coerce.date()`; an inverted range returns `[]`. `getViewingsStats(startDate, endDate) -> { label, value }[]` returns the mock's four `viewingsStats` cards with real counts over the range (total, confirmed, pending, completion rate); the first card keeps the mock's "Today's Bookings:" label only when the range really is today (EAT), otherwise it reads "Bookings:" so the figure never lies. Honest zeros on empty ranges.
+  `src/features/shipments/queries.ts` — `getShipmentPipeline() -> ShipmentColumn[]` returns `[]` and `getShipmentStats() -> ShipmentStat[]` returns four honest zero cards with the mock's exact labels/icons/bars. **NEEDS-BACKEND: shipments table (DESIGN.md Section 7.2)** — no `Shipment` model and no vessel/ETA/carrier/stage columns exist; nothing is faked from `vehicles` (PENDING is an inventory state, not a shipment record). The return types are imported from the mocks, so the swap-in point is ready when the table lands.
+  Both files: `server-only`, `checkStaff(STAFF_ROLES)` first, degrade to `[]`/zero on non-staff or DB failure — the Phase 6/7 pattern.
+Schemas changed: none. Migrations: none.
+Docs updated: docs/TASKS.md. docs/API.md still pending its consolidated pass.
+Breaking changes: none. No UI changes; the admin viewings/shipments screens remain on the mocks until wiring.
+Until wired: `getViewingsAgenda`/`getViewingsStats` can drive the calendar today; the shipments screen swaps to `getShipmentPipeline`/`getShipmentStats` and will render the honest empty board until the owner approves a shipments migration.
+
 NEEDS-BACKEND: Deal & customer detail queries + data for the create/move/edit action forms (Phase 7d follow-up)
 Screen / component: Admin Deal Detail (`/admin/deals/[id]`), Admin Customer Detail (`/admin/customers/[id]`), and the "New Deal", "Add Customer", "Move to Next Stage" and "Edit" actions on Screens G and J.
 Data needed: `getDealById(id)` (deal with stage, customer, vehicle — the detail screen and `moveDealStage` need the real id + current stage) and `getCustomerDetail(id)` (profile + activity). Neither exists in `src/features/deals/queries.ts` / `src/features/customers/queries.ts` today, so both detail pages cannot leave the labelled mocks. For `createDeal`, the form also needs small searchable customer/vehicle pickers (e.g. `searchCustomers(q)` / `searchVehicles(q)`) — `createDeal` requires real `customerId` + `vehicleId` and no such list contract exists.
