@@ -4,16 +4,23 @@ import { useState } from "react";
 import { ShipmentBoard } from "@/features/admin/components/shipment-board";
 import { ShipmentListTable } from "@/features/admin/components/shipment-list-table";
 import { ShipmentToolbar } from "@/features/admin/components/shipment-toolbar";
-import { shipmentSelectedCardId } from "@/features/admin/mocks";
+import type { ShipmentColumn, ShipmentListRow } from "@/features/admin/mocks";
 
 // Client leaf owning the interactive state of the shipments workspace
 // (DESIGN.md Section 8, Admin Screen M): Board / List view switch, the
-// "Delayed Only" quick filter and the selected shipment card. Selection is
-// visual only until the shipment query lands (docs/TASKS.md).
+// "Delayed Only" quick filter and the selected shipment card. Board columns
+// and list rows come from the page (getShipmentPipeline — honest empty until
+// the shipments table lands, docs/TASKS.md); selection is visual only.
 
-export function ShipmentExplorer() {
+export function ShipmentExplorer({
+  columns,
+  listRows,
+}: {
+  columns: ShipmentColumn[];
+  listRows: ShipmentListRow[];
+}) {
   const [view, setView] = useState<"board" | "list">("board");
-  const [selectedId, setSelectedId] = useState<string>(shipmentSelectedCardId);
+  const [selectedId, setSelectedId] = useState<string>("");
   const [delayedOnly, setDelayedOnly] = useState(false);
 
   return (
@@ -25,9 +32,9 @@ export function ShipmentExplorer() {
         onDelayedToggle={() => setDelayedOnly((value) => !value)}
       />
       {view === "board" ? (
-        <ShipmentBoard selectedId={selectedId} onSelect={setSelectedId} />
+        <ShipmentBoard columns={columns} selectedId={selectedId} onSelect={setSelectedId} />
       ) : (
-        <ShipmentListTable />
+        <ShipmentListTable rows={listRows} />
       )}
     </div>
   );

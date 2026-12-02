@@ -2,18 +2,19 @@ import Image from "next/image";
 import { Check, Clock, FileText, Gavel, Pin, Receipt, Ship, Warehouse } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  shipmentBoard,
   type ShipmentCard,
   type ShipmentCardIcon,
   type ShipmentChipTone,
+  type ShipmentColumn,
   type ShipmentFooter,
   type ShipmentTextTone,
 } from "@/features/admin/mocks";
 
 // The 7-stage shipments board (DESIGN.md Section 7.2 stages) from the Stitch
-// export: horizontally scrollable stage columns with shipment cards. Rendered
-// inside the ShipmentExplorer client leaf; card selection is visual only until
-// the shipment query lands (docs/TASKS.md).
+// export: horizontally scrollable stage columns with shipment cards. Columns
+// are real pipeline data from getShipmentPipeline (honest empty until the
+// shipments table lands, docs/TASKS.md); rendered inside the ShipmentExplorer
+// client leaf, where card selection is visual only.
 
 const cardIcons: Record<ShipmentCardIcon, React.ElementType> = {
   pin: Pin,
@@ -53,6 +54,7 @@ const dotTones = {
 } as const;
 
 type ShipmentBoardProps = {
+  columns: ShipmentColumn[];
   selectedId: string;
   onSelect: (id: string) => void;
 };
@@ -162,12 +164,12 @@ function ShipmentBoardCard({
   );
 }
 
-export function ShipmentBoard({ selectedId, onSelect }: ShipmentBoardProps) {
+export function ShipmentBoard({ columns, selectedId, onSelect }: ShipmentBoardProps) {
   return (
     <section aria-label="Shipments pipeline board" className="min-w-0 overflow-x-auto pb-6">
       <h2 className="sr-only">Shipments pipeline board</h2>
       <div className="flex w-max min-w-full items-start gap-3">
-        {shipmentBoard.map((column) => (
+        {columns.map((column) => (
           <div key={column.stage} className="flex w-72 shrink-0 flex-col gap-3">
             <div className="flex items-center justify-between rounded-sm bg-stone/60 px-2 py-1.5">
               <span className="flex items-center gap-2">

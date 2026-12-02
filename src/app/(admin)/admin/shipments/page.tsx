@@ -6,6 +6,7 @@ import { ShipmentDetailDrawer } from "@/features/admin/components/shipment-detai
 import { ShipmentExplorer } from "@/features/admin/components/shipment-explorer";
 import { ShipmentStats } from "@/features/admin/components/shipment-stats";
 import { shipmentFilterOptions } from "@/features/admin/mocks";
+import { getShipmentPipeline, getShipmentStats } from "@/features/shipments/queries";
 import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
@@ -19,11 +20,18 @@ export const metadata: Metadata = {
 // shared admin shell: breadcrumb + live-feed strip, the Maritime Pipeline
 // header with manifest actions, the KPI strip, then the interactive board /
 // list workspace beside the sticky shipment detail drawer. Board stage names
-// follow DESIGN.md Section 7.2. Data is the labelled SAMPLE mock in
-// features/admin/mocks.ts; stage actions land with the backend (docs/TASKS.md).
+// follow DESIGN.md Section 7.2. Pipeline and stats come from
+// src/features/shipments/queries.ts (staff-checked per AGENTS.md Section 8) —
+// honest empty until the shipments table lands (docs/TASKS.md); stage actions
+// land with the shipment actions.
 
 export default async function AdminShipmentsPage() {
   await requireStaff();
+
+  const [columns, stats] = await Promise.all([
+    getShipmentPipeline(),
+    getShipmentStats(),
+  ]);
 
   return (
     <AdminShell current="/admin/shipments">
@@ -92,10 +100,12 @@ export default async function AdminShipmentsPage() {
         </div>
       </div>
 
-      <ShipmentStats />
+      <ShipmentStats stats={stats} />
 
       <div className="flex flex-col gap-8 pb-14 sm:pb-18 lg:pb-24 xl:flex-row">
-        <ShipmentExplorer />
+        {/* The list view has no backend contract yet (docs/TASKS.md) — it
+            shows the pipeline honestly empty rather than the SAMPLE rows. */}
+        <ShipmentExplorer columns={columns} listRows={[]} />
         <ShipmentDetailDrawer />
       </div>
     </AdminShell>

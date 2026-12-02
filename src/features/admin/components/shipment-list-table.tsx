@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { shipmentListRows, type StatusTone } from "@/features/admin/mocks";
+import { type ShipmentListRow, type StatusTone } from "@/features/admin/mocks";
 
 // The List view of the shipments workspace (DESIGN.md Section 8, Admin Screen
 // M): a semantic table of the pipeline with expandable shipment rows. The
@@ -16,7 +16,7 @@ const statusTones: Record<StatusTone, string> = {
   muted: "bg-stone text-slate",
 };
 
-export function ShipmentListTable() {
+export function ShipmentListTable({ rows }: { rows: ShipmentListRow[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   return (
@@ -53,7 +53,7 @@ export function ShipmentListTable() {
             </tr>
           </thead>
           <tbody className="divide-y divide-stone">
-            {shipmentListRows.map((row) => {
+            {rows.map((row) => {
               const expanded = expandedId === row.id;
               return (
                 <Fragment key={row.id}>

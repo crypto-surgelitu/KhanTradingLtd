@@ -1,7 +1,5 @@
 import { cn } from "@/lib/utils";
 import {
-  viewingsDays,
-  viewingsEvents,
   viewingsHours,
   viewingsLegend,
   type ViewingEvent,
@@ -9,9 +7,11 @@ import {
 
 // DESIGN.md Screen I calendar grid: hour rows across the week columns with
 // the booking blocks, plus a vertical agenda on mobile (task allowance).
-// Semantic grid roles per the task; block placement is the export's SAMPLE
-// week. Interactivity (range navigation, detail focus) lands with the
-// viewings queries.
+// Semantic grid roles per the task; blocks are real bookings from
+// getViewingsAgenda, placed on the real EAT week columns. Interactivity
+// (range navigation, detail focus) lands with the viewings actions.
+
+export type ViewingDay = { key: string; label: string; num: string; today: boolean };
 
 const toneStyles: Record<ViewingEvent["statusTone"], string> = {
   success: "bg-success/10 text-success border-success/30",
@@ -49,17 +49,25 @@ function EventBlock({ event }: { event: ViewingEvent }) {
   );
 }
 
-export function ViewingsCalendar() {
+export function ViewingsCalendar({
+  events,
+  days,
+  rangeLabel,
+}: {
+  events: ViewingEvent[];
+  days: ViewingDay[];
+  rangeLabel: string;
+}) {
   return (
     <section aria-label="Weekly viewings calendar">
       {/* Desktop week grid */}
       <div className="hidden overflow-x-auto rounded-md border border-stone bg-white md:block">
-        <div role="grid" aria-label="Week of Nov 25 to Dec 01, 2024" className="min-w-4xl">
+        <div role="grid" aria-label={`Week of ${rangeLabel}`} className="min-w-4xl">
           <div role="row" className="grid grid-cols-8 border-b border-stone bg-ivory">
             <div role="columnheader" className="px-3 py-2 font-body text-caption uppercase text-slate">
               Time / EAT
             </div>
-            {viewingsDays.map((day) => (
+            {days.map((day) => (
               <div
                 key={day.key}
                 role="columnheader"
@@ -78,8 +86,8 @@ export function ViewingsCalendar() {
               <div role="rowheader" className="px-3 py-2 font-body text-caption text-mist">
                 {hour}
               </div>
-              {viewingsDays.map((day) => {
-                const cellEvents = viewingsEvents.filter(
+              {days.map((day) => {
+                const cellEvents = events.filter(
                   (event) => event.day === day.key && event.hour === hour,
                 );
                 return (
@@ -106,7 +114,7 @@ export function ViewingsCalendar() {
 
       {/* Mobile vertical agenda */}
       <ul className="flex flex-col gap-3 md:hidden">
-        {viewingsEvents.map((event) => (
+        {events.map((event) => (
           <li key={event.id} className="rounded-md border border-stone bg-white p-3">
             <EventBlock event={event} />
           </li>

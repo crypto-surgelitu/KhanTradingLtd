@@ -1,23 +1,36 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Filter, Settings, Timer } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { viewingsStats, viewingsToolbarOptions } from "@/features/admin/mocks";
+import { viewingsToolbarOptions } from "@/features/admin/mocks";
+import type { ViewingsStat } from "@/features/viewings/queries";
 
-// DESIGN.md Screen I scheduling header: today's stats, the section heading,
-// view switcher, range navigation and the concierge/status/type filters.
-// Controls are presentational native elements — TODO(KHANS TRADING Ltd /
-// backend): wire to the viewings list query (docs/TASKS.md).
+// DESIGN.md Screen I scheduling header: the range's stats, the section
+// heading, view switcher, range navigation and the concierge/status/type
+// filters. The stats strip and range label are real data from
+// getViewingsStats / the page's EAT week window; the controls stay
+// presentational native elements — TODO(KHANS TRADING Ltd / backend): wire to
+// the viewings list query (docs/TASKS.md).
+// TODO(backend): real filter options — the concierge/status/type labels in
+// viewingsToolbarOptions (staff names included) are SAMPLE mock values; the
+// viewings queries provide no staff list or filter counts, so the labels are
+// deliberately left untouched (never fabricated).
 
 const selectClasses =
   "h-11 w-full appearance-none rounded-sm border border-stone bg-white px-3 font-body text-small text-ink shadow-sm transition-colors hover:border-slate/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 const views = ["Day", "Week", "Month", "List"] as const;
 
-export function ViewingsToolbar() {
+export function ViewingsToolbar({
+  stats,
+  rangeLabel,
+}: {
+  stats: ViewingsStat[];
+  rangeLabel: string;
+}) {
   return (
     <div className="flex flex-col gap-6 pb-8">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-stone bg-white p-4">
-        {viewingsStats.map((stat) => (
+        {stats.map((stat) => (
           <p key={stat.label} className="flex items-center gap-2 font-body text-small text-slate">
             {stat.label}
             <span className="font-heading text-h3 tabular-nums text-ink">{stat.value}</span>
@@ -89,7 +102,7 @@ export function ViewingsToolbar() {
             <ChevronRight aria-hidden="true" className="size-5" strokeWidth={1.5} />
           </button>
           <p className="font-body text-small font-medium text-ink">
-            {viewingsToolbarOptions.range}
+            {rangeLabel}
           </p>
           <p className="font-body text-caption text-slate">
             {viewingsToolbarOptions.timezone}

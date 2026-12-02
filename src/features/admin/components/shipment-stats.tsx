@@ -1,6 +1,6 @@
 import { Anchor, Clock, History, Receipt, Ship, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { shipmentStats, type ShipmentStat } from "@/features/admin/mocks";
+import { type ShipmentStat } from "@/features/admin/mocks";
 
 // DESIGN.md Section 8 Admin Screen M KPI strip (SAMPLE numbers, Section 0.7):
 // four white metric cards, each with a 2px accent bar on top, an icon chip and
@@ -40,13 +40,13 @@ const leadTones: Record<ShipmentStat["leadTone"], string> = {
   "champagne-dark": "text-champagne-dark",
 };
 
-export function ShipmentStats() {
+export function ShipmentStats({ stats }: { stats: ShipmentStat[] }) {
   return (
     <section
       aria-label="Shipment pipeline summary"
       className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
     >
-      {shipmentStats.map((stat) => {
+      {stats.map((stat) => {
         const Icon = statIcons[stat.icon];
         const LeadIcon = stat.leadIcon ? leadIcons[stat.leadIcon] : null;
         return (
