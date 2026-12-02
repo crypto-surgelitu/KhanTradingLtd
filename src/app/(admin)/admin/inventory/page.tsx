@@ -21,12 +21,12 @@ export const metadata: Metadata = {
 export default async function AdminInventoryPage() {
   await requireStaff();
 
-  const { items, total, page, pageCount, limit } = await getAdminInventory();
+  const { items, total, page, pageCount, limit, summary } = await getAdminInventory();
 
   return (
     <AdminShell current="/admin/inventory">
       <section aria-label="Inventory" className="flex flex-col gap-6 pb-12">
-        <InventoryToolbar />
+        <InventoryToolbar summary={summary} />
         <InventoryBulkBar />
         <InventoryTable rows={items} />
         <InventoryPagination

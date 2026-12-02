@@ -8,12 +8,13 @@ import { RecentVehicles } from "@/features/admin/components/recent-vehicles";
 import { ReservationAlert } from "@/features/admin/components/reservation-alert";
 import { TodayViewings } from "@/features/admin/components/today-viewings";
 import { requireStaff } from '../_auth';
-import { getDashboardStats, getRecentEnquiries, getTodayViewings } from "@/features/admin/queries";
-// MOCK-BACKEND SWAP PENDING: getRecentVehicles / getArrivingSoon are not in
-// src/features/admin/queries.ts yet (Phase 6a covers stats, enquiries,
-// viewings and inventory only), so they stay on the Phase 3c queries until
-// the backend delivers matching functions — see docs/TASKS.md.
-import { dashboardDateLabel, getArrivingSoon, getRecentVehicles } from "@/lib/dashboard";
+import {
+  getArrivingSoon,
+  getDashboardStats,
+  getRecentEnquiries,
+  getRecentVehicles,
+  getTodayViewings,
+} from "@/features/admin/queries";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -22,12 +23,18 @@ export const metadata: Metadata = {
 };
 
 // DESIGN.md Section 8 Admin Screen B — Dashboard. Server Component with the
-// shared admin shell; stats, enquiries and viewings come from the Phase 6a
-// admin queries (src/features/admin/queries.ts), the remaining sections from
-// the Phase 3c queries (src/lib/dashboard.ts) until their replacements land.
+// shared admin shell; all data comes from the admin queries in
+// src/features/admin/queries.ts (staff-checked per AGENTS.md Section 8).
 
 export default async function AdminDashboardPage() {
   await requireStaff();
+
+  // Display formatting only (frontend-owned); no backend counterpart.
+  const dateLabel = new Date().toLocaleDateString('en-KE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  });
 
   const [stats, enquiries, vehicles, viewings, arriving] = await Promise.all([
     getDashboardStats(),
@@ -40,7 +47,7 @@ export default async function AdminDashboardPage() {
   return (
     <AdminShell current="/admin/dashboard">
       <div className="flex flex-col gap-8 pb-12">
-        <DashboardToolbar dateLabel={dashboardDateLabel()} />
+        <DashboardToolbar dateLabel={dateLabel} />
         <ReservationAlert />
         <DashboardStats stats={stats} />
         <RecentEnquiries rows={enquiries} />

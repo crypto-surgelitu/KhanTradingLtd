@@ -5,17 +5,23 @@ import {
   inventoryMakeOptions,
   inventorySortOptions,
   inventoryStatusOptions,
-  inventorySummary,
 } from "@/features/admin/mocks";
+import type { AdminInventorySummary } from "@/features/admin/queries";
 
-// DESIGN.md Screen C inventory header and filter toolbar. Filters are
-// presentational form controls for now — TODO(KHANS TRADING Ltd / backend):
-// wire to the inventory list query contract in docs/TASKS.md.
+// DESIGN.md Screen C inventory header and filter toolbar. The summary line is
+// live data from getAdminInventory; the filter controls stay presentational
+// form controls for now — TODO(KHANS TRADING Ltd / backend): wire to the
+// inventory list query contract in docs/TASKS.md.
+// TODO(backend): real filter counts — the "(N)" counts embedded in the
+// inventoryStatusOptions / inventoryMakeOptions labels below are SAMPLE mock
+// values; AdminInventorySummary carries no per-filter counts, so the labels
+// are deliberately left untouched (never fabricated) until the backend
+// provides them.
 
 const selectClasses =
   "h-11 w-full appearance-none rounded-sm border border-stone bg-white px-3 font-body text-small text-ink shadow-sm transition-colors hover:border-slate/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
-export function InventoryToolbar() {
+export function InventoryToolbar({ summary }: { summary: AdminInventorySummary }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -25,13 +31,13 @@ export function InventoryToolbar() {
           </p>
           <h1 className="font-heading text-h1 lg:text-h1-lg">Inventory</h1>
           <p className="flex flex-wrap items-center gap-2 font-body text-small text-slate">
-            <span>{inventorySummary.total}</span>
+            <span>{summary.total}</span>
             <span aria-hidden="true">•</span>
-            <span>{inventorySummary.inStock}</span>
+            <span>{summary.inStock}</span>
             <span aria-hidden="true">•</span>
-            <span>{inventorySummary.reserved}</span>
+            <span>{summary.reserved}</span>
             <span aria-hidden="true">•</span>
-            <span>{inventorySummary.soldThisMonth}</span>
+            <span>{summary.soldThisMonth}</span>
           </p>
         </div>
 
@@ -66,7 +72,7 @@ export function InventoryToolbar() {
             className={`${selectClasses} pl-10`}
           />
           <span className="ml-3 whitespace-nowrap font-body text-caption text-slate">
-            {inventorySummary.searchHint}
+            {summary.searchHint}
           </span>
         </div>
 
