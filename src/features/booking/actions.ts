@@ -10,6 +10,7 @@ import {
 } from '@/server/action-contract';
 import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
 import { checkRateLimit, getClientIp } from '@/server/security/rate-limit';
+import { verifyCaptcha } from '@/server/security/turnstile-guard';
 import { isRecordNotFoundError } from '@/server/prisma-errors';
 import { recordId } from '@/server/validation';
 import {
@@ -70,11 +71,24 @@ export async function submitBooking(
     };
   }
 
+  // Bot protection before any database work (AGENTS.md Section 8). Skips
+  // itself with one warning when TURNSTILE_SECRET_KEY is unset.
+  const captcha = await verifyCaptcha(parsed.data.turnstileToken, ip);
+
+  if (!captcha.ok) {
+    return { ok: false, error: captcha.error };
+  }
+
   try {
-    // `vehicleId` is a required foreign key. Check first so a stale listing
-    // returns a field error instead of a foreign-key exception.
-    const vehicle = await prisma.vehicle.findUnique({
-      where: { id: parsed.data.vehicleId },
+    // `vehicleId` arrives from `/vehicles/[id]/book`, where the route param is
+    // the vehicle SLUG (`toyota-land-cruiser-300-2023`), while
+    // `Booking.vehicleId` is the primary key (`veh_001`). Resolve either form
+    // and write the real key. Check first so a stale listing returns a field
+    // error instead of a foreign-key exception.
+    const vehicle = await prisma.vehicle.findFirst({
+      where: {
+        OR: [{ id: parsed.data.vehicleId }, { slug: parsed.data.vehicleId }],
+      },
       select: { id: true, status: true },
     });
 
@@ -104,7 +118,7 @@ export async function submitBooking(
 
     const created = await prisma.booking.create({
       data: {
-        vehicleId: parsed.data.vehicleId,
+        vehicleId: vehicle.id,
         customerName: parsed.data.name,
         customerEmail: parsed.data.email,
         customerPhone: parsed.data.phone,

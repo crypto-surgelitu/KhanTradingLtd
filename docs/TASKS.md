@@ -4,6 +4,49 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 5a — booking slug fix, storage buckets, Turnstile, uploadPhoto
+Functions:
+  `submitBooking(input) -> ActionResult<{ id }>` and `submitEnquiry(input) -> ActionResult<{ id }>` now resolve a vehicle **slug OR primary key** (`findFirst({ where: { OR: [{ id }, { slug }] } })`) and write the resolved PK. The slug bug is fixed: `/vehicles/[id]/book` and the detail page carry `toyota-land-cruiser-300-2023`, while the FK stores `veh_001`, so before this change every booking and every vehicle-linked enquiry failed with "That vehicle is no longer listed." No caller change needed — keep sending `params.id`.
+  `uploadPhoto(input) -> ActionResult<{ bucket, path, kind, url }>` — NEW, `src/features/documents/actions.ts`. Staff only (`checkStaff(STAFF_ROLES)` + 30 uploads/min per user). Accepts `FormData` (`file`, `purpose`) or `{ file: File, purpose }`. `purpose` is **required**: `vehicle_photo` → public `vehicle-photos` bucket, permanent public URL; `client_document` → private `client-documents` bucket, 5-minute signed URL. Validates size (≤ 8 MB), magic-byte signature (JPEG/PNG/WebP, + PDF for documents only), and that the declared MIME type does not contradict the signature. Errors come back as `VALIDATION` with `fieldErrors.file` (message is user-safe).
+  `verifyCaptcha(token, remoteIp) -> { ok: true } | { ok: false, error }` — INTERNAL, `src/server/security/turnstile-guard.ts`, called by all three public actions after their rate limits and before any DB work. `verifyTurnstileResponse(...)` in `src/server/security/turnstile.ts` is the pure, unit-tested verifier.
+Schemas changed: `enquiryInputSchema`, `sellSubmissionInputSchema`, `bookingInputSchema` each gained an **optional** `turnstileToken: string`. `vehicleId` on the booking and enquiry schemas is now documented as "slug or PK". All three remain `.strict()`.
+Migrations: `supabase/migrations/20261202121500_storage_buckets_and_policies.sql` — creates `vehicle-photos` (public) + `client-documents` (private) buckets, file-size and MIME limits, and `storage.objects` policies (public read for vehicle photos; staff-only read/write for client documents; no anon policy at all on client documents). **Not applied to the live project** — that is a remote-database change and needs owner approval.
+Docs updated: docs/API.md (Phase 5a section), docs/DATABASE.md (created — buckets, policies, migration log), docs/TASKS.md
+Breaking changes: none for callers. Note: `src/lib/env.ts` had **zero importers** and would have thrown on load because it required R2/Brevo/`NEXT_PUBLIC_SITE_URL` variables that `.env.local` does not define. It now requires only the three Supabase variables and treats every not-yet-wired integration (R2, Brevo, Sentry, tracker secret, `NEXT_PUBLIC_SITE_URL`, Turnstile) as optional. That was the prerequisite for reading env through `src/lib/env.ts` as AGENTS.md Section 7 requires.
+Verification: `pnpm lint` clean, `pnpm typecheck` clean, `pnpm test --run` 59/59 pass (21 new: 9 Turnstile, 12 upload validation), `pnpm build` green (all routes compiled).
+
+**Owner action before launch (release blocker):** set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in the deployed environment. Values are already named in `.env.example`. **Order matters:** with the secret set and no widget rendered, every public form submission is rejected.
+
+**Owner action:** approve applying `20261202121500_storage_buckets_and_policies.sql` to the live project (`supabase db push`, gated as `ask` in `opencode.json`).
+
+**Post-audit (backend-auditor, 2026-12-02, single run per owner instruction — 0 CRITICAL / 5 HIGH):**
+
+| # | Finding | Disposition |
+|---|---|---|
+| H1 | Bot protection ships **disabled**: with no `TURNSTILE_SECRET_KEY` the guard skips verification, and the warning is stdout-only per process. | **Accepted risk, owner decision needed.** Skipping when keys are absent is the owner's explicit Phase 5a instruction (development must not break). Hardened in scope: if `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set while the secret is not (widget live, server cannot verify), the guard now **fails closed** with a distinct message instead of reporting success. Revisit before launch — see the owner action above. |
+| H2 | The 8 MB limit is **unreachable**: Next 14 caps a server-action body at 1 MB, so 1–8 MB files fail in the framework before `uploadPhoto` runs. | **Escalated — out of envelope.** Fix is `experimental.serverActions.bodySizeLimit` in `next.config.mjs` (shared file, AGENTS.md Section 4) or moving uploads to an `/api/uploads` route handler (AGENTS.md Section 8 already designates route handlers for uploads). Owner/shared decision. Recorded in `docs/API.md`. |
+| H3 | `env.ts` runs a load-time `parse` on the public conversion path; a template-copied checkout (`.env.example` ships `SUPABASE_SERVICE_ROLE_KEY=` empty) would 500 all three forms at import. | **Fixed in scope.** The schema is still strict, but it now **throws only when `NODE_ENV=production`** (fail fast where a bad config would ship) and warns + falls back to a relaxed parse in development, so a partially configured checkout still boots. |
+| H4 | The public/private split is a caller-supplied string: an ID scan uploaded as `purpose: 'vehicle_photo'` lands in the public bucket with a permanent URL; no audit row, no delete path, no `deal_id` linkage. | **Partly fixed, partly escalated.** Added `deletePhoto` (strict path pattern + bucket-prefix match) so a mis-upload is no longer permanent. Audit trail and record linkage need tables that do not exist — escalated below. |
+| H5 | No access trail for the first PII blob store: no `audit_log` table, no `AuditLog` model. | **Escalated — needs an owner decision + migration.** AGENTS.md Section 8 requires audit rows for document approve/reject and customer data access; the six existing tables do not include any audit or document table. Cheapest before the migration is applied. |
+
+**Open HIGH (owner decision): audit trail for stored documents.** Recommended shape: `documents` (id, deal/vehicle FK, type, status, storage_path, uploaded_by, uploaded_at, deleted_at) plus `audit_log` (actor, action, entity, entity_id, before, after, at), both written in the same transaction as the Storage call. Until then, `uploadPhoto`/`deletePhoto` are staff-guarded but unaudited.
+
+NEEDS-FRONTEND: Cloudflare Turnstile widget on the three public forms (Phase 5b)
+Screen / component: `src/features/contact/components/contact-form.tsx`, `src/features/trade-in/components/trade-in-form.tsx`, `src/features/booking/components/booking-form.tsx`
+Data needed: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (read it in the client leaf from `process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY` — that is the one place a `NEXT_PUBLIC_` value may be read directly; the module-level `env` object is server-only)
+Actions needed: render the widget (script `https://challenges.cloudflare.com/turnstile/v0/api.js`, explicit rendering recommended so the token can be reset after a failed submit), then pass the token as `turnstileToken` on each action call — the widget's own field is `cf-turnstile-response`, and the input schemas are `.strict()`, so map it explicitly. Reset the widget after every failure and after success. With no site key configured, render nothing and send no `turnstileToken` (the backend skips verification when `TURNSTILE_SECRET_KEY` is unset). Surface `fieldErrors.turnstileToken` in the existing `role="alert"` banner.
+Permissions: public
+Until ready: the backend skips verification and logs one `[turnstile]` warning per process. **Do not set `TURNSTILE_SECRET_KEY` in any environment until this lands.**
+
+NEEDS-FRONTEND: Vehicle photo / client document upload UI (Phase 5b)
+Screen / component: `src/app/(admin)/admin/add-vehicle/page.tsx` + `src/features/admin/components/add-vehicle-form.tsx` (photo card), and Admin Screen H deal detail (documents checklist)
+Data needed: none read; the action is `uploadPhoto` (above)
+Actions needed: an `<input type="file">` per slot, calling `uploadPhoto({ file, purpose: 'vehicle_photo' })` for inventory and `uploadPhoto({ file, purpose: 'client_document' })` for deal documents. Show the returned `url` (public URL or 5-minute signed URL — re-request on expiry, do not re-upload). Render `error.fieldErrors.file` inline. 44px touch targets, `accept` attributes matching the allow-list (`image/jpeg,image/png,image/webp` / add `application/pdf`).
+Permissions: staff (all roles)
+Until ready: no upload control is wired anywhere; the trade-in photos input is still unwired by design (docs/TASKS.md Phase 4b note).
+
+---
+
 BACKEND-READY: Phase 4a — Lead capture write/read layer (enquiry, sell, booking)
 Functions:
   `submitEnquiry(input) -> ActionResult<{ id }>` — `src/features/contact/actions.ts`; Zod `enquiryInputSchema` in `src/features/contact/schemas.ts`; writes `enquiries`.

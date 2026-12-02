@@ -89,6 +89,22 @@ const consentSchema = z.preprocess(
   }),
 );
 
+// Cloudflare Turnstile token (AGENTS.md Section 8). Optional in the type
+// because the widget ships in Phase 5b: whether a token is actually required
+// is decided at runtime by src/server/security/turnstile-guard.ts, based on
+// whether TURNSTILE_SECRET_KEY is configured. The widget emits
+// `cf-turnstile-response`; the caller maps it to this key explicitly, because
+// this schema is `.strict()` and would reject the raw widget field name.
+const turnstileTokenSchema = z.preprocess(
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z
+    .string()
+    .trim()
+    .max(4096, 'Please refresh the page and try again.')
+    .optional(),
+);
+
 // `.strict()` is load-bearing here: the sell form submits intent_type,
 // trade_target, transmission, fuel, condition, logbook_status, expected_price,
 // contact_method and a photos file input, none of which have columns. Zod strips
@@ -105,6 +121,7 @@ export const sellSubmissionInputSchema = z
     mileage: mileageSchema,
     description: descriptionSchema,
     consent: consentSchema,
+    turnstileToken: turnstileTokenSchema,
   })
   .strict();
 

@@ -54,6 +54,22 @@ const consentSchema = z.preprocess(
   }),
 );
 
+// Cloudflare Turnstile token (AGENTS.md Section 8). Optional in the type
+// because the widget ships in Phase 5b: whether a token is actually required
+// is decided at runtime by src/server/security/turnstile-guard.ts, based on
+// whether TURNSTILE_SECRET_KEY is configured. The widget emits
+// `cf-turnstile-response`; the caller maps it to this key explicitly, because
+// this schema is `.strict()` and would reject the raw widget field name.
+const turnstileTokenSchema = z.preprocess(
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z
+    .string()
+    .trim()
+    .max(4096, 'Please refresh the page and try again.')
+    .optional(),
+);
+
 const optionalVehicleIdSchema = z.preprocess(
   (value) =>
     typeof value === 'string' && value.trim() === '' ? undefined : value,
@@ -70,8 +86,11 @@ export const enquiryInputSchema = z
     email: emailSchema,
     phone: phoneSchema,
     message: messageSchema,
+    // The contact form is reached from a vehicle page, which passes the route
+    // slug; the action resolves slug or PK (docs/TASKS.md, Phase 4b).
     vehicleId: optionalVehicleIdSchema,
     consent: consentSchema,
+    turnstileToken: turnstileTokenSchema,
   })
   .strict();
 

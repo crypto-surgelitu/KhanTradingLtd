@@ -10,6 +10,7 @@ import {
 } from '@/server/action-contract';
 import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
 import { checkRateLimit, getClientIp } from '@/server/security/rate-limit';
+import { verifyCaptcha } from '@/server/security/turnstile-guard';
 import { isRecordNotFoundError } from '@/server/prisma-errors';
 import { recordId } from '@/server/validation';
 import {
@@ -71,6 +72,14 @@ export async function submitSellSubmission(
       ok: false,
       error: { code: 'RATE_LIMITED', message: RATE_LIMITED_MESSAGE },
     };
+  }
+
+  // Bot protection before the write (AGENTS.md Section 8). Skips itself with
+  // one warning when TURNSTILE_SECRET_KEY is unset.
+  const captcha = await verifyCaptcha(parsed.data.turnstileToken, ip);
+
+  if (!captcha.ok) {
+    return { ok: false, error: captcha.error };
   }
 
   try {

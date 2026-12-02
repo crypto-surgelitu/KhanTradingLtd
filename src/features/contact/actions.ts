@@ -10,6 +10,7 @@ import {
 } from '@/server/action-contract';
 import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
 import { checkRateLimit, getClientIp } from '@/server/security/rate-limit';
+import { verifyCaptcha } from '@/server/security/turnstile-guard';
 import { isRecordNotFoundError } from '@/server/prisma-errors';
 import { recordId } from '@/server/validation';
 import {
@@ -79,12 +80,25 @@ export async function submitEnquiry(
     };
   }
 
+  // Bot protection before any database work (AGENTS.md Section 8). Skips
+  // itself with one warning when TURNSTILE_SECRET_KEY is unset.
+  const captcha = await verifyCaptcha(parsed.data.turnstileToken, ip);
+
+  if (!captcha.ok) {
+    return { ok: false, error: captcha.error };
+  }
+
   try {
+    let vehicleId: string | null = null;
+
     // A stale link or a tampered payload must fail with a field error, not a
-    // foreign-key exception.
+    // foreign-key exception. The value can be the route SLUG (the vehicle
+    // detail page passes its own param) or the primary key, so resolve both.
     if (parsed.data.vehicleId) {
-      const vehicle = await prisma.vehicle.findUnique({
-        where: { id: parsed.data.vehicleId },
+      const vehicle = await prisma.vehicle.findFirst({
+        where: {
+          OR: [{ id: parsed.data.vehicleId }, { slug: parsed.data.vehicleId }],
+        },
         select: { id: true },
       });
 
@@ -100,6 +114,8 @@ export async function submitEnquiry(
           },
         };
       }
+
+      vehicleId = vehicle.id;
     }
 
     const created = await prisma.enquiry.create({
@@ -108,7 +124,7 @@ export async function submitEnquiry(
         email: parsed.data.email,
         phone: parsed.data.phone,
         message: parsed.data.message,
-        ...(parsed.data.vehicleId ? { vehicleId: parsed.data.vehicleId } : {}),
+        ...(vehicleId ? { vehicleId } : {}),
       },
       select: { id: true },
     });

@@ -212,5 +212,101 @@ signed-in user, so trusting it would allow self-promotion to `owner`.
 
 ### Not implemented yet (tracked in `docs/TASKS.md`)
 
-Cloudflare Turnstile verification on the three public actions, and the
-schema gaps that prevent some form fields from being stored.
+The Turnstile **widget** on the three public forms (the server-side
+verification landed in Phase 5a, below), the upload UI, and the schema gaps
+that prevent some form fields from being stored.
+
+---
+
+## Phase 5a — bot protection, storage and uploads
+
+### Cloudflare Turnstile on the public forms
+
+`src/server/security/turnstile.ts` (pure verification) and
+`src/server/security/turnstile-guard.ts` (environment-aware gate).
+
+- Every public write action (`submitEnquiry`, `submitSellSubmission`,
+  `submitBooking`) calls `verifyCaptcha(token, ip)` after its rate limits and
+  **before** any database work.
+- **Input contract:** an optional `turnstileToken` key on each input schema
+  (`src/features/contact/schemas.ts`, `src/features/trade-in/schemas.ts`,
+  `src/features/booking/schemas.ts`). The widget renders its own field named
+  `cf-turnstile-response`; map it explicitly to `turnstileToken` — the
+  schemas are `.strict()` and reject the raw widget field name.
+- **Configuration:** `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY`, both optional in `src/lib/env.ts`:
+  - **no keys at all** → one `[turnstile][SECURITY]` warning per process and
+    verification is **skipped**, so development and CI keep working (owner
+    instruction for Phase 5a; the missing key is a tracked release blocker);
+  - **site key set, secret missing** → every protected form **fails closed**
+    with `INTERNAL`. A rendered widget the server cannot verify must never
+    report success;
+  - **secret set** → missing or rejected token returns `VALIDATION` with
+    `fieldErrors.turnstileToken`; Cloudflare unreachable / non-2xx / timeout
+    returns `INTERNAL` (fail closed: the control is never bypassed during an
+    outage).
+- **Verification call:** `POST https://challenges.cloudflare.com/turnstile/v0/siteverify`,
+  5-second timeout, `remoteip` sent only when it is a plausible IP.
+- **Secret handling:** server-only, read exclusively inside `src/server/**`,
+  never in a `NEXT_PUBLIC_` variable, never logged.
+
+**Deployment order:** do not set `TURNSTILE_SECRET_KEY` in an environment
+until the widget is rendered on all three forms (Phase 5b), or every public
+form submission will be rejected.
+
+### `uploadPhoto(input)` — `src/features/documents/actions.ts`
+
+Staff-only upload entry point for files this repository owns.
+
+- **Input:** `FormData` with `file` + `purpose`, or `{ file: File; purpose }`.
+- **`purpose` is required:** `vehicle_photo` (public `vehicle-photos` bucket)
+  or `client_document` (private `client-documents` bucket). It is not
+  defaulted, because defaulting to the public bucket would publish whatever
+  the caller forgot to label.
+- **Validation before a byte is stored** (`src/server/storage/file-validation.ts`):
+  non-empty, ≤ 8 MB, signature sniffed from magic bytes (JPEG / PNG / WebP,
+  plus PDF for client documents only), and the browser-supplied MIME type must
+  neither contradict the signature nor sit outside the allow-list. An SVG or
+  HTML file renamed to `.png` is rejected.
+- **Object naming:** generated server-side
+  (`vehicles|client-documents/YYYY/MM/<uuid>.<ext>`); the uploader's filename
+  is never used.
+- **Result:** `ActionResult<{ bucket, path, kind, url }>`. `url` is the
+  permanent public URL for vehicle photography and a **5-minute signed URL**
+  for client documents (`null` if signing failed after a successful upload —
+  request a fresh one rather than re-uploading).
+- **Guards:** `checkStaff(STAFF_ROLES)` on every call plus a per-user limit of
+  30 uploads / minute. The service-role Storage client is confined to
+  `src/server/storage/photo-uploads.ts` (AGENTS.md Section 8).
+- **Not wired to UI yet** — Phase 5b adds the file input and progress state.
+
+**Known transport limit (open HIGH, `docs/TASKS.md`):** Next 14's default
+server-action body limit is **1 MB**. Files between 1 MB and the 8 MB business
+limit are rejected by the framework before this action runs, so the visitor
+gets the framework error rather than `Choose a file smaller than 8 MB.` The fix
+is `experimental.serverActions.bodySizeLimit` in `next.config.mjs` (shared
+file — needs a handoff/approval) or an `/api/uploads` route handler, which
+AGENTS.md Section 8 already designates for uploads.
+
+### `deletePhoto(input)` — `src/features/documents/actions.ts`
+
+Staff-only removal of a file stored by `uploadPhoto`, so a document
+accidentally published to the public bucket is not permanent.
+
+- **Input:** `{ path, purpose }` (or `FormData` with the same field names).
+- **`path` is matched against the exact generator shape**
+  (`vehicles|client-documents/YYYY/MM/<uuid>.<ext>`) and must sit under the
+  prefix for the given `purpose`, so the action cannot delete arbitrary
+  objects in the bucket or cross buckets.
+- **Result:** `ActionResult<{ path }>`. Idempotent — a missing object succeeds.
+- **Gap:** there is still no audit trail; no `audit_log` table exists yet
+  (`docs/TASKS.md`, open HIGH).
+
+### Vehicle lookup accepts a slug or a primary key
+
+`submitBooking` and `submitEnquiry` resolve `vehicleId` with
+`findFirst({ where: { OR: [{ id }, { slug }] } })` and write the resolved
+primary key. `/vehicles/[id]/book` and the vehicle detail page carry the route
+**slug** (`toyota-land-cruiser-300-2023`), while the foreign key stores
+`veh_001`-style ids; before Phase 5a every booking and every vehicle-linked
+enquiry failed with "That vehicle is no longer listed."
