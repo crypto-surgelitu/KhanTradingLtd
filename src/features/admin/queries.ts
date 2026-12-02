@@ -557,3 +557,50 @@ export async function getAdminInventory(
     return empty();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Picker search (Phase B3)
+// ---------------------------------------------------------------------------
+
+const vehicleSearchQuerySchema = z.string().trim().min(1).max(200);
+
+/**
+ * Lightweight vehicle picker search for admin forms — `{ id, label }[]`
+ * where the label is "Year Make Model". Matches make, model or trim
+ * (insensitive) and a 4-digit query also matches the year, newest first,
+ * capped at 10. Staff-checked; degrades to `[]`.
+ */
+export async function searchVehicles(
+  query: string,
+): Promise<{ id: string; label: string }[]> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return [];
+
+  const parsed = vehicleSearchQuerySchema.safeParse(query);
+  if (!parsed.success) return [];
+
+  const isYear = /^\d{4}$/.test(parsed.data);
+
+  try {
+    const rows = await prisma.vehicle.findMany({
+      where: {
+        OR: [
+          { make: { contains: parsed.data, mode: 'insensitive' } },
+          { model: { contains: parsed.data, mode: 'insensitive' } },
+          { trim: { contains: parsed.data, mode: 'insensitive' } },
+          ...(isYear ? [{ year: Number(parsed.data) }] : []),
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      select: { id: true, year: true, make: true, model: true },
+    });
+
+    return rows.map((vehicle) => ({
+      id: vehicle.id,
+      label: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+    }));
+  } catch {
+    return [];
+  }
+}

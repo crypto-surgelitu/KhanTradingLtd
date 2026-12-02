@@ -397,3 +397,47 @@ export async function getCustomerById(
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Picker search (Phase B3)
+// ---------------------------------------------------------------------------
+
+const customerSearchQuerySchema = z.string().trim().min(1).max(200);
+
+/**
+ * Lightweight customer picker search for admin forms — `{ id, label }[]`
+ * where the label is "Name · Phone". Matches name, email or phone
+ * (insensitive), newest first, capped at 10. Staff-checked; degrades to `[]`.
+ */
+export async function searchCustomers(
+  query: string,
+): Promise<{ id: string; label: string }[]> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return [];
+
+  const parsed = customerSearchQuerySchema.safeParse(query);
+  if (!parsed.success) return [];
+
+  try {
+    const rows = await prisma.customer.findMany({
+      where: {
+        deletedAt: null,
+        OR: [
+          { name: { contains: parsed.data, mode: 'insensitive' } },
+          { email: { contains: parsed.data, mode: 'insensitive' } },
+          { phone: { contains: parsed.data } },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      select: { id: true, name: true, phone: true },
+    });
+
+    return rows.map((customer) => ({
+      id: customer.id,
+      label: `${customer.name} · ${customer.phone}`,
+    }));
+  } catch {
+    return [];
+  }
+}

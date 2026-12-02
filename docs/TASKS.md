@@ -4,6 +4,19 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase B3 — picker search queries + remaining deal actions
+Functions:
+  `searchCustomers(query) -> { id, label }[]` (NEW in `src/features/customers/queries.ts`) — label "Name · Phone", matches name/email/phone (insensitive), newest first, cap 10, staff-checked, degrades `[]`. Zod-validated query (1–200 chars; empty/invalid → `[]`).
+  `searchVehicles(query) -> { id, label }[]` (NEW in `src/features/admin/queries.ts`) — label "Year Make Model", matches make/model/trim (insensitive) and a 4-digit query also matches the year, newest first, cap 10, staff-checked, degrades `[]`.
+  `putDealOnHold(id, onHold) -> ActionResult<{ id, onHold }>` (NEW in `src/features/deals/actions.ts`) — sets the hold flag without moving the stage; checkbox "on"/"true" values normalised before the boolean check (form-action safe); P2025 → NOT_FOUND.
+  `cancelDeal(id) -> ActionResult<{ id, stage, onHold }>` (NEW) — sets `stage: COMPLETED` + `onHold: true` because the schema has no CANCELLED enum (Phase B3 contract). **FLAGGED:** getDealsStats/getDealsPipeline count COMPLETED rows, so a cancelled deal currently lands in the completed numbers; the right fix is a CANCELLED stage (or cancelledAt column) in a future migration, after which stats/pipeline should exclude onHold rows.
+  `recordPayment(id, amount) -> ActionResult<{ id }>` (NEW) — one atomic update: `depositPaid` increment + `balanceDue` decrement; separator-tolerant amount ("2,500,000" ok), positive, ≤ 999,999,999,999; amounts above the outstanding balance are rejected with an `amount` field error so the balance can never go negative.
+  All: `checkStaff(STAFF_ROLES)` first, Zod-validated, standard `ActionResult`, user-safe INTERNAL on DB failure — the Phase 7c pattern. Admin-only Zod schemas live locally in `actions.ts` (the task's git list excludes `deals/schemas.ts`; same precedent as the enquiry id schema).
+Schemas changed: none (local only). Migrations: none.
+Docs updated: docs/TASKS.md. docs/API.md still pending its consolidated pass.
+Breaking changes: none. No UI changes.
+Until wired: the Phase B1 create-deal form can hook the pickers (`searchCustomers`/`searchVehicles` feed the customer/vehicle selects — they currently take raw ids) and the deal detail can wire Put on hold / Cancel / Record payment.
+
 DONE 2026-12-03 (frontend, Phase B2): Move-Deal-Stage and Edit-Customer forms built and wired to the Phase 7c write actions
 Screen / component: Admin Deal Detail (`/admin/deals/[id]`, Admin Screen H) and Admin Customer Detail (`/admin/customers/[id]`, Admin Screen J).
   NEW `src/features/deals/components/move-deal-stage-form.tsx` — the Section 8 stage-change step: a `<select>` of the 7 `DEAL_STAGES` (labels = the board's DESIGN.md Section 7.1 titles, values = the exact enums) pre-set to the deal's current stage, plus an optional note `<textarea>`; submits `moveDealStage(dealId, stage, note)` — the note is still passed even though the Phase 7c contract validates but does not persist it. The current-stage enum is derived on the page from `getDealById`'s seven stage steps (index-aligned with `DEAL_STAGES`, the `active` one is current — the contract returns no raw enum). NEW `src/features/customers/components/edit-customer-form.tsx` — prefilled from `getCustomerById` (name, phone, email, KRA PIN, VIP, source, notification prefs, comma-joined tags) and submits `updateCustomer(id, fullEditedObject)`. Both follow the Phase B1 pattern exactly: `error.message` -> `role="alert"` banner (+ non-inline field messages), `error.fieldErrors` -> inline `aria-invalid`/`aria-describedby`/`border-danger`, `role="status"` success card, `router.refresh()`.
