@@ -2,11 +2,11 @@ import { MessageCircle, Phone } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { AdminSectionHeader } from "@/features/admin/components/admin-section-header";
 import { AdminStatusPill } from "@/features/admin/components/admin-status-pill";
-import type { RecentEnquiryData } from "@/lib/dashboard";
+import type { EnquiryRow } from "@/features/admin/mocks";
 
 // DESIGN.md Screen B recent enquiries, fed by the newest DB rows.
 
-export function RecentEnquiries({ rows }: { rows: RecentEnquiryData[] }) {
+export function RecentEnquiries({ rows }: { rows: EnquiryRow[] }) {
   return (
     <section aria-label="Recent enquiries">
       <AdminSectionHeader

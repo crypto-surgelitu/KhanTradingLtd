@@ -1,11 +1,11 @@
 import Image from "next/image";
 import { AdminSectionHeader } from "@/features/admin/components/admin-section-header";
 import { StatusBadge } from "@/components/shared/status-badge";
-import type { RecentVehicleData } from "@/lib/dashboard";
+import type { RecentVehicle } from "@/features/admin/mocks";
 
 // DESIGN.md Screen B recently added vehicles, fed by the newest DB rows.
 
-export function RecentVehicles({ vehicles }: { vehicles: RecentVehicleData[] }) {
+export function RecentVehicles({ vehicles }: { vehicles: RecentVehicle[] }) {
   return (
     <section aria-label="Recently added vehicles">
       <AdminSectionHeader

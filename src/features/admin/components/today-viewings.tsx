@@ -2,11 +2,11 @@ import { CalendarClock, CheckCircle, MessageCircle, Phone } from "lucide-react";
 import { AdminSectionHeader } from "@/features/admin/components/admin-section-header";
 import { AdminStatusPill } from "@/features/admin/components/admin-status-pill";
 import { siteConfig } from "@/config/site";
-import type { ViewingData } from "@/lib/dashboard";
+import type { ViewingRow } from "@/features/admin/mocks";
 
 // DESIGN.md Screen B today's viewings agenda, fed by today's DB bookings.
 
-export function TodayViewings({ rows }: { rows: ViewingData[] }) {
+export function TodayViewings({ rows }: { rows: ViewingRow[] }) {
   return (
     <section aria-label="Today's viewings">
       <AdminSectionHeader

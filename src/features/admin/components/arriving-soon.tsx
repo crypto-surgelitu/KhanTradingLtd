@@ -2,12 +2,12 @@ import Link from "next/link";
 import { ArrowRight, Ship } from "lucide-react";
 import { AdminSectionHeader } from "@/features/admin/components/admin-section-header";
 import { AdminStatusPill } from "@/features/admin/components/admin-status-pill";
-import type { ShipmentData } from "@/lib/dashboard";
+import type { ShipmentRow } from "@/features/admin/mocks";
 
 // DESIGN.md Screen B "Arriving Soon" feed, fed by vehicles with status
 // PENDING (incoming stock).
 
-export function ArrivingSoon({ rows }: { rows: ShipmentData[] }) {
+export function ArrivingSoon({ rows }: { rows: ShipmentRow[] }) {
   return (
     <section aria-label="Arriving soon">
       <AdminSectionHeader
