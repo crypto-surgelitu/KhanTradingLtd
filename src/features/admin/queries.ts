@@ -1,0 +1,463 @@
+import 'server-only';
+
+import { z } from 'zod';
+import type {
+  Booking,
+  BookingStatus,
+  Enquiry,
+  EnquiryStatus,
+  Prisma,
+  Vehicle,
+  VehicleStatus as DbVehicleStatus,
+} from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { formatCurrency } from '@/lib/format';
+import {
+  fuelToDisplay,
+  statusToUi,
+  transmissionToDisplay,
+} from '@/lib/vehicles';
+import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
+import type {
+  DashboardStat,
+  EnquiryRow,
+  InventoryRow,
+  StatusTone,
+  ViewingRow,
+} from './mocks';
+
+// Phase 6a — real admin dashboard and inventory queries (DESIGN.md Section 8,
+// Admin Screens B and C). The return shapes below mirror
+// `src/features/admin/mocks.ts` EXACTLY (same field names, same types) so the
+// frontend can swap `import { dashboardStats } from './mocks'` for
+// `await getDashboardStats()` without touching a component. Sample values in
+// the mocks (names, phone numbers, "Target 112%", duty notes) are design
+// content and are intentionally NOT reproduced: every value here comes from
+// the live tables, and anything the schema cannot hold degrades to an honest
+// label instead of a made-up number.
+//
+// Every function validates its own caller with checkStaff (AGENTS.md Section 8:
+// the admin layout guard is never the only check) and degrades to an honest
+// zero/empty state when the caller is not staff or the database is
+// unreachable — no invented figures, no internal errors leaked.
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
+function relativeTime(iso: Date): string {
+  const minutes = Math.max(1, Math.round((Date.now() - iso.getTime()) / 60000));
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+function shortDate(iso: Date): string {
+  return iso.toLocaleDateString('en-KE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** Nairobi (EAT) day window — the server may run on UTC (Vercel). */
+function eatDayWindow(now: Date): { start: Date; end: Date } {
+  const day = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Nairobi',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  return {
+    start: new Date(`${day}T00:00:00.000+03:00`),
+    end: new Date(`${day}T23:59:59.999+03:00`),
+  };
+}
+
+function monthStart(now: Date): Date {
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard (Admin Screen B) — shape: DashboardStat[] from admin mocks
+// ---------------------------------------------------------------------------
+
+/**
+ * The four dashboard stat cards (Total vehicles, In stock, Reserved, Sold
+ * this month) — real counts from the `vehicles` table, same field names and
+ * types as `dashboardStats` in `src/features/admin/mocks.ts`.
+ */
+export async function getDashboardStats(): Promise<DashboardStat[]> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return [];
+
+  try {
+    const now = new Date();
+    const [total, inStock, reserved, soldThisMonth] = await Promise.all([
+      prisma.vehicle.count(),
+      prisma.vehicle.count({ where: { status: 'AVAILABLE' } }),
+      prisma.vehicle.count({ where: { status: 'RESERVED' } }),
+      prisma.vehicle.count({
+        where: { status: 'SOLD', updatedAt: { gte: monthStart(now) } },
+      }),
+    ]);
+
+    return [
+      {
+        label: 'Total vehicles',
+        caption: 'Garage',
+        icon: 'warehouse',
+        value: String(total),
+        note: 'Across all statuses',
+      },
+      {
+        label: 'In stock',
+        caption: 'Showroom',
+        icon: 'store',
+        value: String(inStock),
+        note: 'Available in the showroom',
+      },
+      {
+        label: 'Reserved',
+        caption: 'Commitments',
+        icon: 'handshake',
+        value: String(reserved),
+        note: 'Awaiting documentation / deposit',
+      },
+      {
+        label: 'Sold this month',
+        caption: 'Sales',
+        icon: 'target',
+        value: String(soldThisMonth),
+        note: 'This calendar month',
+      },
+    ];
+  } catch {
+    return [];
+  }
+}
+
+const ENQUIRY_STATUS_LABEL: Record<EnquiryStatus, string> = {
+  NEW: 'New',
+  CONTACTED: 'Contacted',
+  RESOLVED: 'Resolved',
+  ARCHIVED: 'Archived',
+};
+
+const ENQUIRY_STATUS_TONE: Record<EnquiryStatus, StatusTone> = {
+  NEW: 'info',
+  CONTACTED: 'muted',
+  RESOLVED: 'success',
+  ARCHIVED: 'muted',
+};
+
+function mapEnquiryRow(enquiry: Enquiry & {
+  vehicle: { year: number; make: string; model: string } | null;
+}): EnquiryRow {
+  return {
+    initials: initials(enquiry.name),
+    name: enquiry.name,
+    vehicle: enquiry.vehicle
+      ? `${enquiry.vehicle.year} ${enquiry.vehicle.make} ${enquiry.vehicle.model}`
+      : 'General enquiry',
+    timeline: relativeTime(enquiry.createdAt),
+    note: enquiry.phone,
+    status: ENQUIRY_STATUS_LABEL[enquiry.status],
+    statusTone: ENQUIRY_STATUS_TONE[enquiry.status],
+    action: enquiry.status === 'NEW' ? 'Convert' : 'Follow-up',
+  };
+}
+
+/**
+ * The latest enquiries for the dashboard strip — shape `EnquiryRow[]` from
+ * `recentEnquiries` in `src/features/admin/mocks.ts`.
+ */
+export async function getRecentEnquiries(limit = 5): Promise<EnquiryRow[]> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return [];
+
+  const take = Math.min(Math.max(Math.trunc(limit) || 5, 1), 50);
+
+  try {
+    const rows = await prisma.enquiry.findMany({
+      orderBy: { createdAt: 'desc' },
+      take,
+      include: {
+        vehicle: { select: { year: true, make: true, model: true } },
+      },
+    });
+    return rows.map(mapEnquiryRow);
+  } catch {
+    return [];
+  }
+}
+
+const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
+  PENDING: 'Requested',
+  CONFIRMED: 'Confirmed',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+};
+
+const BOOKING_STATUS_TONE: Record<BookingStatus, StatusTone> = {
+  PENDING: 'warning',
+  CONFIRMED: 'success',
+  COMPLETED: 'ink',
+  CANCELLED: 'muted',
+};
+
+function mapViewingRow(booking: Booking & {
+  vehicle: { year: number; make: string; model: string };
+}): ViewingRow {
+  return {
+    time: booking.date.toLocaleTimeString('en-KE', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+    title: `Viewing: ${booking.vehicle.year} ${booking.vehicle.make} ${booking.vehicle.model}`,
+    client: booking.customerName,
+    staff: '',
+    note: booking.notes ?? '',
+    status: BOOKING_STATUS_LABEL[booking.status],
+    statusTone: BOOKING_STATUS_TONE[booking.status],
+    action: booking.status === 'PENDING' ? 'Confirm now' : undefined,
+  };
+}
+
+/**
+ * Bookings for today (Nairobi/EAT calendar day) — shape `ViewingRow[]` from
+ * `todayViewings` in `src/features/admin/mocks.ts`. The `bookings` table has
+ * no assigned-staff column, so `staff` is honestly empty until the schema
+ * gap closes.
+ */
+export async function getTodayViewings(): Promise<ViewingRow[]> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return [];
+
+  try {
+    const { start, end } = eatDayWindow(new Date());
+    const rows = await prisma.booking.findMany({
+      where: { date: { gte: start, lte: end } },
+      orderBy: { date: 'asc' },
+      include: {
+        vehicle: { select: { year: true, make: true, model: true } },
+      },
+    });
+    return rows.map(mapViewingRow);
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Inventory (Admin Screen C) — shapes: InventoryRow[], inventorySummary keys
+// ---------------------------------------------------------------------------
+
+export const adminInventoryFiltersSchema = z.object({
+  search: z.string().trim().max(200).optional(),
+  status: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.enum(['in_stock', 'reserved', 'sold', 'incoming']).optional(),
+  ),
+  make: z.string().trim().max(100).optional(),
+  sort: z
+    .enum(['date-desc', 'price-desc', 'price-asc', 'mileage-asc', 'year-desc'])
+    .catch('date-desc'),
+});
+
+export type AdminInventoryFilters = z.infer<typeof adminInventoryFiltersSchema>;
+
+/** Same field names as `inventorySummary` in `src/features/admin/mocks.ts`. */
+export type AdminInventorySummary = {
+  total: string;
+  inStock: string;
+  reserved: string;
+  soldThisMonth: string;
+  searchHint: string;
+};
+
+export type AdminInventoryResult = {
+  items: InventoryRow[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+  summary: AdminInventorySummary;
+};
+
+const UI_STATUS_TO_DB: Record<
+  NonNullable<AdminInventoryFilters['status']>,
+  DbVehicleStatus
+> = {
+  in_stock: 'AVAILABLE',
+  reserved: 'RESERVED',
+  sold: 'SOLD',
+  incoming: 'PENDING',
+};
+
+const DUTY_NOTE_BY_STATUS: Record<DbVehicleStatus, string> = {
+  AVAILABLE: 'Listed',
+  RESERVED: 'Reserved — deposit held',
+  SOLD: 'Sold',
+  PENDING: 'Incoming — awaiting arrival',
+};
+
+function countLabel(
+  count: number,
+  singular: string,
+  plural: string = `${singular}s`,
+): string {
+  const value = count.toLocaleString('en-KE');
+  return `${value} ${count === 1 ? singular : plural}`;
+}
+
+function mapInventoryRow(vehicle: Vehicle): InventoryRow {
+  const mileageLabel =
+    vehicle.mileage === null
+      ? 'Mileage not recorded'
+      : `${vehicle.mileage.toLocaleString('en-KE')} km`;
+
+  return {
+    id: vehicle.id,
+    title:
+      `${vehicle.year} ${vehicle.make} ${vehicle.model}` +
+      (vehicle.trim ? ` ${vehicle.trim}` : ''),
+    specs: `${fuelToDisplay(vehicle.fuelType)} • ${transmissionToDisplay(vehicle.transmission)} • ${mileageLabel}`,
+    // The schema has a VIN column but no registration number column, so the
+    // mock's "[Reg: ...]" slot carries the VIN (or an honest gap label).
+    reg: vehicle.vin ? `[VIN: ${vehicle.vin}]` : '[VIN not recorded]',
+    price:
+      vehicle.price === null
+        ? 'Ask for price'
+        : formatCurrency(Number(vehicle.price)),
+    dutyNote: DUTY_NOTE_BY_STATUS[vehicle.status],
+    status: statusToUi(vehicle.status),
+    dateAdded: shortDate(vehicle.createdAt),
+    addedAgo: relativeTime(vehicle.createdAt),
+    featured: vehicle.featured,
+    image: vehicle.images[0] ?? '',
+    imageAlt: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+  };
+}
+
+/**
+ * Paginated admin inventory — rows shaped exactly like `inventoryRows` in
+ * `src/features/admin/mocks.ts`, plus a summary shaped like the mock's
+ * `inventorySummary` and pagination metadata. `filters` follows the admin
+ * inventory toolbar vocabulary (status/sort values from
+ * `inventoryStatusOptions` / `inventorySortOptions`).
+ */
+export async function getAdminInventory(
+  filters: unknown = {},
+  page = 1,
+  limit = 8,
+): Promise<AdminInventoryResult> {
+  const safePage = Math.max(1, Math.trunc(page) || 1);
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 8, 1), 50);
+
+  const empty = (): AdminInventoryResult => ({
+    items: [],
+    total: 0,
+    page: safePage,
+    limit: safeLimit,
+    pageCount: 1,
+    summary: {
+      total: '0 vehicles total',
+      inStock: '0 in stock',
+      reserved: '0 reserved',
+      soldThisMonth: '0 sold this month',
+      searchHint: '0 matches',
+    },
+  });
+
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return empty();
+
+  const parsed = adminInventoryFiltersSchema.safeParse(filters);
+  if (!parsed.success) return empty();
+
+  const { search, status, make, sort } = parsed.data;
+
+  const where: Prisma.VehicleWhereInput = {};
+  if (search) {
+    where.OR = [
+      { make: { contains: search, mode: 'insensitive' } },
+      { model: { contains: search, mode: 'insensitive' } },
+      { trim: { contains: search, mode: 'insensitive' } },
+      { slug: { contains: search, mode: 'insensitive' } },
+      { vin: { contains: search, mode: 'insensitive' } },
+    ];
+  }
+  if (status) where.status = UI_STATUS_TO_DB[status];
+  if (make) where.make = { equals: make, mode: 'insensitive' };
+
+  const orderBy: Prisma.VehicleOrderByWithRelationInput[] = [];
+  switch (sort) {
+    case 'price-desc':
+      orderBy.push({ price: { sort: 'desc', nulls: 'last' } });
+      break;
+    case 'price-asc':
+      orderBy.push({ price: { sort: 'asc', nulls: 'last' } });
+      break;
+    case 'mileage-asc':
+      orderBy.push({ mileage: { sort: 'asc', nulls: 'last' } });
+      break;
+    case 'year-desc':
+      orderBy.push({ year: 'desc' });
+      break;
+    case 'date-desc':
+    default:
+      orderBy.push({ createdAt: 'desc' });
+  }
+
+  try {
+    const now = new Date();
+    const soldMonth = monthStart(now);
+    // Independent reads (rows + counts): a transaction would hold a pooled
+    // connection across five round-trips on a slow pooler for a consistency
+    // guarantee an admin list does not need.
+    const [rows, total, inStock, reserved, soldThisMonth] = await Promise.all([
+      prisma.vehicle.findMany({
+        where,
+        orderBy,
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+      }),
+      prisma.vehicle.count({ where }),
+      prisma.vehicle.count({ where: { status: 'AVAILABLE' } }),
+      prisma.vehicle.count({ where: { status: 'RESERVED' } }),
+      prisma.vehicle.count({
+        where: { status: 'SOLD', updatedAt: { gte: soldMonth } },
+      }),
+    ]);
+
+    const pageCount = Math.max(1, Math.ceil(total / safeLimit));
+
+    return {
+      items: rows.map(mapInventoryRow),
+      total,
+      page: Math.min(safePage, pageCount),
+      limit: safeLimit,
+      pageCount,
+      summary: {
+        total: `${countLabel(total, 'vehicle')} total`,
+        inStock: `${inStock.toLocaleString('en-KE')} in stock`,
+        reserved: `${reserved.toLocaleString('en-KE')} reserved`,
+        soldThisMonth: `${soldThisMonth.toLocaleString('en-KE')} sold this month`,
+        searchHint: countLabel(total, 'match', 'matches'),
+      },
+    };
+  } catch {
+    return empty();
+  }
+}
