@@ -4,6 +4,17 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 7c — deal & customer write actions
+Functions:
+  `src/features/deals/actions.ts` — `createDeal(input) -> ActionResult<{ id }>` and `moveDealStage(id, stage, note?) -> ActionResult<{ id, stage }>`. `createDeal` accepts a plain object or FormData (`toActionInput`), resolves `vehicleId` as slug OR primary key, rejects missing customers/vehicles with field errors (and vehicles already SOLD), creates the deal with defaults (LOCAL_STOCK / ENQUIRY_RECEIVED / deposit 0 / balance 0), and maps the unique-`reference` Prisma P2002 to a `CONFLICT` error. `moveDealStage` validates via `moveDealStageSchema` and updates the stage; P2025 → `NOT_FOUND`. **The `note` parameter is validated but NOT persisted** — the `deals` table has no stage-note column and the audit/updates tables do not exist yet; it stays in the contract so callers do not change when the schema lands (the audit-log write and client notification AGENTS.md Section 8 requires for stage changes land with those tables — tracked gap).
+  `src/features/customers/actions.ts` — `createCustomer(input) -> ActionResult<{ id }>` and `updateCustomer(id, input) -> ActionResult<{ id }>`. Phone is normalised (Kenyan format, like the public forms); KRA PIN format-checked (`A########Z` style); tags/notification channels bounded. `updateCustomer` is `createCustomerSchema.partial().strict()` with a refine rejecting empty payloads (the object-level message is surfaced, not lost in generic copy). P2025 → `NOT_FOUND`.
+  All four: `'use server'`, `checkStaff(STAFF_ROLES)` first, user-safe errors only, degrade to INTERNAL (never crash) while the Phase 7b migration is unapplied.
+Schemas changed: NEW `src/features/deals/schemas.ts` (`createDealSchema`, `moveDealStageSchema`, `DEAL_TYPES`, `DEAL_STAGES`) and `src/features/customers/schemas.ts` (`createCustomerSchema`, `updateCustomerSchema`, `CUSTOMER_SOURCES`, `NOTIFICATION_CHANNELS`). Money inputs accept separators ("7,850,000") like the shipped public forms. All schemas `.strict()`.
+Migrations: none (schema unchanged — the task marks prisma/schema.prisma read-only this phase).
+Docs updated: docs/TASKS.md. docs/API.md still pending its pass (deferred across recent task lists — fold in the Phase 7a–7c surface when the migration is applied).
+Breaking changes: none. No UI changes; the admin deals/customers screens remain on the mocks until wiring.
+Until wired: the admin deal/customer screens can call these directly (Server Actions — usable in `<form action>`); create-deal needs the customer and vehicle selects to pass real ids.
+
 BACKEND-READY: Phase 7b — Customer & Deal schema + real queries wired
 Schema (prisma/schema.prisma, matching the live DB's introspected style — snake_case tables, camelCase columns, PascalCase enums):
   NEW `Customer` (`@@map("customers")`): id, name (required), email?, phone (required), kraPin?, vip (default false), source `CustomerSource?` (WEBSITE | SHOWROOM | REFERRAL | WHATSAPP | SOURCING), notificationPrefs String[], tags String[], createdAt, updatedAt, deletedAt (soft delete per AGENTS.md Section 8).
