@@ -56,6 +56,8 @@ NEEDS-FRONTEND (Phase 4b): Wire the lead-capture actions and admin queries
 
 **1. Public forms — call the actions.** All three accept a plain object OR `FormData`, so either call style works. `consent` must be `true` (the existing `ConsentGate` already renders `name="consent"`, which arrives as `"on"` and is normalised). Each returns the typed result; render `error.message` and `error.fieldErrors` verbatim (both are user-safe).
 
+> **DONE (2026-12-02, Phase 4b — public forms):** `contact-form.tsx` → `submitEnquiry`, `trade-in-form.tsx` → `submitSellSubmission`, `booking-form.tsx` → `submitBooking`, each with the explicit field mapping below. All three render `error.message` in a `role="alert"` banner, `error.fieldErrors` inline per input (verbatim, with `aria-invalid`/`aria-describedby`), non-inline keys (`consent`, `vehicleId`, `date`) in the same banner, a pending state that blocks double submission, and a `role="status"` confirmation article on `ok: true`. The trade-in form now carries `name="consent"` with submit gating until checked (closing the Phase 4a HIGH above — the consent line markup already existed, only the binding was missing) and `noValidate` so the backend's Zod messages are the ones shown. Booking resolves its day-of-month chip + slot into an offset-aware `+03:00` ISO string and takes `vehicleId` from `useParams()` on `/vehicles/[id]/book`. Still NOT sent by design (no columns — gaps table above): contact free-text `vehicle`/`interest`; trade-in `intent_type`, `trade_target`, `transmission`, `fuel`, `condition`, `logbook_status`, `expected_price`, `photos` (**photo upload remains unwired — no upload UI was invented**), `contact_method`; booking `session_type`. Items 2–5 below remain open.
+
 **The input schemas are `.strict()`.** Sending a key the action does not model returns `VALIDATION` with a message naming it — it is never silently dropped. Map fields explicitly exactly as in the snippets below; do not spread the whole form state.
 
 ```tsx
@@ -170,6 +172,16 @@ const enquiryRows: EnquiriesTableRow[] = enquiries.ok
 ```
 
 **5. Still mocked, not covered by Phase 4a:** `enquiryListRows`, `reservationListRows` and `vehicleRequestRows` in `enquiries-mocks.ts` (reservations and vehicle requests have no tables yet), and the whole viewings calendar. Sell/trade-in submissions have no admin screen in DESIGN.md — decide where they belong before wiring a UI.
+
+---
+
+NEEDS-BACKEND (Phase 4b follow-up): `submitBooking` receives the route slug, not a vehicle PK
+
+Screen / component: `src/features/booking/components/booking-form.tsx` (wired 2026-12-02) → `submitBooking` in `src/features/booking/actions.ts`
+Data needed: `/vehicles/[id]/book` carries the vehicle **slug** — the detail page resolves `params.id` with `getVehicleBySlug` (`prisma.vehicle.findUnique({ where: { slug } })`), and `VehiclePurchaseCard` builds `/vehicles/${vehicleId}/book` from that same validated slug. The action instead does `findUnique({ where: { id } })` against `veh_001`-style PKs.
+Actions needed: make the vehicle lookup resolve `slug OR id` (for example `findFirst({ where: { OR: [{ id }, { slug }] } })`), keeping the existing "no longer listed" / "has been sold" field errors. The same change would future-proof `submitEnquiry`'s optional `vehicleId`.
+Permissions: backend owns `src/features/booking/actions.ts`.
+Until ready: the form sends `params.id` (the slug), so **every booking submit fails with "That vehicle is no longer listed."** — frontend-audit HIGH, 2026-12-02 (`docs/qa/frontend-audit.md`; the row could not be added to `docs/qa/outstanding-findings.md` — permission denied for the frontend agent, so this entry is the record). Alternative frontend fix, needing files outside the Phase 4b stage list: expose the PK on `VehicleDetailData` in `src/lib/vehicles.ts` (unowned/shared → Section 11 handoff), resolve the slug in `src/app/(public)/vehicles/[id]/book/page.tsx` and pass it to `<BookingForm vehicleId>`. The same latent mismatch sits in `reserve-form.tsx` once it is wired.
 
 ---
 

@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   ArrowLeftRight,
   ArrowRight,
   Armchair,
   Banknote,
+  CheckCircle,
   Gauge,
   Image as ImageIcon,
   Lock,
@@ -14,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { submitSellSubmission } from "@/features/trade-in/actions";
 import {
   tradeInLogbookStatuses,
   tradeInMakes,
@@ -26,9 +29,12 @@ import {
 } from "@/features/trade-in/mocks";
 
 // DESIGN.md Section 6, Screen 9 — Sell or Trade In valuation form. All form
-// interactivity lives in this single client leaf. The form is presentational
-// for now: TODO(trade-in) marks where the backend submission wiring goes
-// (features/trade-in actions + Zod schema once the contract lands).
+// interactivity lives in this single client leaf. Submit calls
+// submitSellSubmission (features/trade-in/actions.ts) with an explicitly
+// mapped payload: the input schema is `.strict()` and the form collects more
+// than the table can hold (intent, transmission, fuel, condition, logbook
+// status, expected price, photos, contact method), so those inputs stay in the
+// UI and are never sent — the gaps are recorded in docs/TASKS.md.
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm outline-none placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -40,6 +46,27 @@ const intentCardClasses =
 
 const chipClasses =
   "flex-1 cursor-pointer rounded-sm border border-stone bg-white px-3 py-2.5 text-center font-body text-button transition-colors has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white";
+
+// Schema fields annotated inline; any other backend field error (consent) is
+// surfaced in the banner so no message is lost.
+const INLINE_FIELDS = ["name", "email", "phone", "vehicleMake", "vehicleModel", "vehicleYear", "mileage"];
+
+type FieldErrors = Record<string, string[]>;
+
+// Renders every backend message for a field verbatim; the first one carries
+// the id the input's aria-describedby points at.
+function renderFieldErrors(messages: string[] | undefined, id: string) {
+  if (!messages || messages.length === 0) return null;
+  return messages.map((message, index) => (
+    <p
+      key={`${id}-${index}`}
+      id={index === 0 ? id : `${id}-${index}`}
+      className="mt-2 font-body text-small text-danger"
+    >
+      {message}
+    </p>
+  ));
+}
 
 const uploadIcons: Record<TradeInUploadIcon, typeof ImageIcon> = {
   image: ImageIcon,
@@ -86,17 +113,97 @@ function OptionList({ options, placeholderValue = "" }: { options: TradeInOption
 export function TradeInForm() {
   const [intent, setIntent] = useState<"cash" | "trade">("cash");
   const [uploads, setUploads] = useState<TradeInUpload[]>(tradeInUploads);
+  const [agreed, setAgreed] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [confirmationId, setConfirmationId] = useState("");
+
+  const extraMessages = Object.entries(fieldErrors)
+    .filter(([key]) => !INLINE_FIELDS.includes(key))
+    .flatMap(([, messages]) => messages)
+    .filter((message) => message !== formError);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !agreed) return;
+    const data = new FormData(event.currentTarget);
+
+    setPending(true);
+    setFormError("");
+    setFieldErrors({});
+
+    try {
+      // Explicit mapping only: the schema is `.strict()`, so sending the whole
+      // form would return VALIDATION naming every no-column input, and a
+      // permissive schema would silently drop the seller's data.
+      const result = await submitSellSubmission({
+        name: String(data.get("owner_name") ?? ""),
+        email: String(data.get("owner_email") ?? ""),
+        phone: String(data.get("owner_phone") ?? ""),
+        vehicleMake: String(data.get("make") ?? ""),
+        vehicleModel: String(data.get("model") ?? ""),
+        vehicleYear: String(data.get("year") ?? ""),
+        mileage: String(data.get("mileage_km") ?? ""),
+        consent: data.get("consent") === "on",
+        // Not sent (no columns): intent_type, trade_target, transmission,
+        // fuel, condition, logbook_status, expected_price, photos,
+        // contact_method. description has no input on this form.
+      });
+
+      if (!result.ok) {
+        setFieldErrors(result.error.fieldErrors ?? {});
+        setFormError(result.error.message);
+      } else {
+        setConfirmationId(result.data.id);
+      }
+    } catch {
+      // The action maps its own failures to safe copy; a rejection here is a
+      // transport failure.
+      setFormError("We could not submit your valuation request. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (confirmationId) {
+    return (
+      <article
+        role="status"
+        className="flex items-start gap-3 rounded-lg border border-stone/10 bg-white p-6 shadow-sm"
+      >
+        <CheckCircle
+          aria-hidden="true"
+          className="size-6 shrink-0 text-success"
+          strokeWidth={1.5}
+        />
+        <div className="flex flex-col gap-1">
+          <p className="font-body text-eyebrow uppercase text-slate">
+            Valuation Request Received
+          </p>
+          <p className="font-body text-small text-slate">
+            Thank you. Our team will review your vehicle details and respond
+            within 24 business hours.
+          </p>
+        </div>
+      </article>
+    );
+  }
 
   return (
-    <form
-      className="space-y-10"
-      onSubmit={(event) => {
-        event.preventDefault();
-        // TODO(trade-in): wire the valuation request submission to the backend
-        // server action (features/trade-in/actions.ts, Zod-validated) once the
-        // contract lands. No submission logic on purpose.
-      }}
-    >
+    <form className="space-y-10" noValidate onSubmit={handleSubmit}>
+      {formError ? (
+        <div role="alert" className="flex items-start gap-2 rounded-sm bg-danger/10 p-3">
+          <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-danger" strokeWidth={1.5} />
+          <div className="flex flex-col gap-1">
+            <p className="font-body text-small text-danger">{formError}</p>
+            {extraMessages.map((message) => (
+              <p key={message} className="font-body text-small text-danger">{message}</p>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {/* Section A — Intent & Trade Preference */}
       <section aria-labelledby="trade-section-a">
         <SectionBar id="trade-section-a" title="Section A: Intent & Trade Preference" hint="Step 1 of 4" />
@@ -157,26 +264,65 @@ export function TradeInForm() {
         <div className="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
             <label className={labelClasses} htmlFor="veh-make">Make *</label>
-            <select id="veh-make" name="make" required defaultValue="" className={`${inputClasses} cursor-pointer`}>
+            <select
+              id="veh-make"
+              name="make"
+              required
+              defaultValue=""
+              aria-invalid={fieldErrors.vehicleMake?.length ? true : undefined}
+              aria-describedby={fieldErrors.vehicleMake?.length ? "veh-make-error" : undefined}
+              className={`${inputClasses} cursor-pointer${fieldErrors.vehicleMake?.length ? " border-danger" : ""}`}
+            >
               <OptionList options={tradeInMakes} />
             </select>
+            {renderFieldErrors(fieldErrors.vehicleMake, "veh-make-error")}
           </div>
           <div>
             <label className={labelClasses} htmlFor="veh-model">Model &amp; Trim *</label>
-            <input id="veh-model" name="model" type="text" required placeholder="e.g. Land Cruiser Prado TX-L" className={inputClasses} />
+            <input
+              id="veh-model"
+              name="model"
+              type="text"
+              required
+              placeholder="e.g. Land Cruiser Prado TX-L"
+              aria-invalid={fieldErrors.vehicleModel?.length ? true : undefined}
+              aria-describedby={fieldErrors.vehicleModel?.length ? "veh-model-error" : undefined}
+              className={`${inputClasses}${fieldErrors.vehicleModel?.length ? " border-danger" : ""}`}
+            />
+            {renderFieldErrors(fieldErrors.vehicleModel, "veh-model-error")}
           </div>
           <div>
             <label className={labelClasses} htmlFor="veh-year">Year of Manufacture *</label>
-            <select id="veh-year" name="year" required defaultValue="" className={`${inputClasses} cursor-pointer`}>
+            <select
+              id="veh-year"
+              name="year"
+              required
+              defaultValue=""
+              aria-invalid={fieldErrors.vehicleYear?.length ? true : undefined}
+              aria-describedby={fieldErrors.vehicleYear?.length ? "veh-year-error" : undefined}
+              className={`${inputClasses} cursor-pointer${fieldErrors.vehicleYear?.length ? " border-danger" : ""}`}
+            >
               <OptionList options={tradeInYears} />
             </select>
+            {renderFieldErrors(fieldErrors.vehicleYear, "veh-year-error")}
           </div>
           <div>
             <label className={labelClasses} htmlFor="veh-mileage">Verified Mileage (km) *</label>
             <div className="relative">
-              <input id="veh-mileage" name="mileage_km" type="text" required inputMode="numeric" placeholder="44,500" className={`${inputClasses} pr-12`} />
+              <input
+                id="veh-mileage"
+                name="mileage_km"
+                type="text"
+                required
+                inputMode="numeric"
+                placeholder="44,500"
+                aria-invalid={fieldErrors.mileage?.length ? true : undefined}
+                aria-describedby={fieldErrors.mileage?.length ? "veh-mileage-error" : undefined}
+                className={`${inputClasses} pr-12${fieldErrors.mileage?.length ? " border-danger" : ""}`}
+              />
               <span className="pointer-events-none absolute right-4 top-3 font-body text-caption text-slate">KM</span>
             </div>
+            {renderFieldErrors(fieldErrors.mileage, "veh-mileage-error")}
           </div>
         </div>
         <div className="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -347,15 +493,45 @@ export function TradeInForm() {
         <div className="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className={labelClasses} htmlFor="owner-name">Full Name *</label>
-            <input id="owner-name" name="owner_name" type="text" required placeholder="David Kariuki" className={inputClasses} />
+            <input
+              id="owner-name"
+              name="owner_name"
+              type="text"
+              required
+              placeholder="David Kariuki"
+              aria-invalid={fieldErrors.name?.length ? true : undefined}
+              aria-describedby={fieldErrors.name?.length ? "owner-name-error" : undefined}
+              className={`${inputClasses}${fieldErrors.name?.length ? " border-danger" : ""}`}
+            />
+            {renderFieldErrors(fieldErrors.name, "owner-name-error")}
           </div>
           <div>
             <label className={labelClasses} htmlFor="owner-phone">Phone Number *</label>
-            <input id="owner-phone" name="owner_phone" type="tel" required placeholder="+254 700 000 000" className={inputClasses} />
+            <input
+              id="owner-phone"
+              name="owner_phone"
+              type="tel"
+              required
+              placeholder="+254 700 000 000"
+              aria-invalid={fieldErrors.phone?.length ? true : undefined}
+              aria-describedby={fieldErrors.phone?.length ? "owner-phone-error" : undefined}
+              className={`${inputClasses}${fieldErrors.phone?.length ? " border-danger" : ""}`}
+            />
+            {renderFieldErrors(fieldErrors.phone, "owner-phone-error")}
           </div>
           <div>
             <label className={labelClasses} htmlFor="owner-email">Email Address *</label>
-            <input id="owner-email" name="owner_email" type="email" required placeholder="david.kariuki@domain.com" className={inputClasses} />
+            <input
+              id="owner-email"
+              name="owner_email"
+              type="email"
+              required
+              placeholder="david.kariuki@domain.com"
+              aria-invalid={fieldErrors.email?.length ? true : undefined}
+              aria-describedby={fieldErrors.email?.length ? "owner-email-error" : undefined}
+              className={`${inputClasses}${fieldErrors.email?.length ? " border-danger" : ""}`}
+            />
+            {renderFieldErrors(fieldErrors.email, "owner-email-error")}
           </div>
         </div>
         <fieldset className="border-0 p-0">
@@ -380,7 +556,17 @@ export function TradeInForm() {
       {/* Consent & Submission */}
       <div className="space-y-6 pt-4">
         <label className="flex cursor-pointer select-none items-start gap-3">
-          <input type="checkbox" required className="mt-1 size-4 rounded-sm border-stone accent-ink" />
+          <input
+            id="trade-consent"
+            name="consent"
+            type="checkbox"
+            required
+            checked={agreed}
+            onChange={(event) => setAgreed(event.target.checked)}
+            aria-invalid={fieldErrors.consent?.length ? true : undefined}
+            aria-describedby={fieldErrors.consent?.length ? "trade-consent-error" : undefined}
+            className="mt-1 size-4 rounded-sm border-stone accent-ink"
+          />
           <span className="font-body text-small text-slate">
             I agree to the processing of my details as described in the{" "}
             <Link
@@ -392,10 +578,12 @@ export function TradeInForm() {
             .
           </span>
         </label>
+        {renderFieldErrors(fieldErrors.consent, "trade-consent-error")}
         <div className="flex flex-col items-center gap-4 sm:flex-row">
           <button
             type="submit"
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-ink px-8 font-body text-button text-white transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-safe:active:scale-98 sm:w-auto"
+            disabled={!agreed || pending}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-ink px-8 font-body text-button text-white transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-safe:active:scale-98 disabled:cursor-not-allowed disabled:bg-stone disabled:text-mist sm:w-auto"
           >
             <span>Request Valuation &amp; Offer</span>
             <ArrowRight aria-hidden="true" className="size-5" strokeWidth={1.5} />

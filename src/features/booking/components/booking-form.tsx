@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import {
+  AlertCircle,
   ArrowRight,
   CheckCircle,
   Gauge,
@@ -13,7 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { siteConfig } from "@/config/site";
+import { submitBooking } from "@/features/booking/actions";
 import {
   bookingAfternoonSlots,
   bookingDaySlots,
@@ -22,14 +24,70 @@ import {
 
 // DESIGN.md Screen 6C booking flow. The single client leaf for this screen:
 // session-type selection, date and time-slot pickers and the terms checkbox
-// gating the submit button. TODO(KHANS TRADING Ltd / backend): wire to the
-// viewing-booking server action in features/viewings/actions.ts
-// (docs/TASKS.md). No submit logic yet.
+// gating the submit button. Submit calls submitBooking
+// (features/booking/actions.ts) with an explicitly mapped payload: the input
+// schema is `.strict()` and the bookings table has no session-type column, so
+// `session_type` stays in the UI and is never sent (docs/TASKS.md).
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 const labelClasses = "font-body text-small font-medium text-ink";
+
+// Schema fields annotated inline; any other backend field error (vehicleId,
+// date, consent) is surfaced in the banner so no message is lost.
+const INLINE_FIELDS = ["name", "email", "phone", "notes"];
+
+type FieldErrors = Record<string, string[]>;
+
+const SLOT_PATTERN = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/;
+
+// The mock day chips carry only a day-of-month, so resolve the selection to
+// the next future occurrence of that day; the schema rejects past dates and
+// anything beyond its 90-day window (features/booking/schemas.ts).
+function resolveBookingDate(dayNum: string, slot: string): string | null {
+  const targetDay = Number.parseInt(dayNum, 10);
+  const match = SLOT_PATTERN.exec(slot);
+  if (!Number.isInteger(targetDay) || !match) return null;
+
+  const hour = (Number.parseInt(match[1], 10) % 12) + (match[3].toUpperCase() === "PM" ? 12 : 0);
+  const minute = Number.parseInt(match[2], 10);
+  const now = new Date();
+
+  for (let offset = 0; offset < 4; offset += 1) {
+    const probe = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const year = probe.getFullYear();
+    const monthIndex = probe.getMonth();
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    if (targetDay < 1 || targetDay > daysInMonth) continue;
+
+    // Kenya runs on EAT (UTC+3): build the instant from the intended wall
+    // clock so the visitor's own timezone cannot shift it.
+    if (Date.UTC(year, monthIndex, targetDay, hour - 3, minute) <= now.getTime()) {
+      continue;
+    }
+
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${year}-${pad(monthIndex + 1)}-${pad(targetDay)}T${pad(hour)}:${pad(minute)}:00+03:00`;
+  }
+
+  return null;
+}
+
+// Renders every backend message for a field verbatim; the first one carries
+// the id the input's aria-describedby points at.
+function renderFieldErrors(messages: string[] | undefined, id: string) {
+  if (!messages || messages.length === 0) return null;
+  return messages.map((message, index) => (
+    <p
+      key={`${id}-${index}`}
+      id={index === 0 ? id : `${id}-${index}`}
+      className="mt-2 font-body text-small text-danger"
+    >
+      {message}
+    </p>
+  ));
+}
 
 const sessionCardClasses =
   "flex cursor-pointer flex-col gap-2 rounded-md border border-stone bg-white p-6 transition-colors peer-checked:border-ink peer-checked:ring-1 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink";
@@ -58,9 +116,98 @@ export function BookingForm() {
   const [agreed, setAgreed] = useState(false);
   const [day, setDay] = useState("29");
   const [slot, setSlot] = useState("11:00 AM");
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [confirmationId, setConfirmationId] = useState("");
+  const params = useParams<{ id: string }>();
+
+  const extraMessages = Object.entries(fieldErrors)
+    .filter(([key]) => !INLINE_FIELDS.includes(key))
+    .flatMap(([, messages]) => messages)
+    .filter((message) => message !== formError);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !agreed) return;
+    const data = new FormData(event.currentTarget);
+
+    const date = resolveBookingDate(day, slot);
+    if (!date) {
+      setFormError("Please choose a date and time slot.");
+      return;
+    }
+
+    setPending(true);
+    setFormError("");
+    setFieldErrors({});
+
+    try {
+      // Explicit mapping only: the schema is `.strict()` and `session_type`
+      // has no column, so it is collected by the form but never sent.
+      const result = await submitBooking({
+        vehicleId: params.id ?? "",
+        name: String(data.get("name") ?? ""),
+        email: String(data.get("email") ?? ""),
+        phone: String(data.get("phone") ?? ""),
+        date,
+        notes: String(data.get("notes") ?? ""),
+        consent: data.get("consent") === "on",
+      });
+
+      if (!result.ok) {
+        setFieldErrors(result.error.fieldErrors ?? {});
+        setFormError(result.error.message);
+      } else {
+        setConfirmationId(result.data.id);
+      }
+    } catch {
+      // The action maps its own failures to safe copy; a rejection here is a
+      // transport failure.
+      setFormError("We could not request that booking. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (confirmationId) {
+    return (
+      <article
+        role="status"
+        className="flex items-start gap-3 rounded-lg border border-stone/10 bg-white p-6 shadow-sm"
+      >
+        <CheckCircle
+          aria-hidden="true"
+          className="size-6 shrink-0 text-success"
+          strokeWidth={1.5}
+        />
+        <div className="flex flex-col gap-1">
+          <p className="font-body text-eyebrow uppercase text-slate">
+            Booking Request Received
+          </p>
+          <p className="font-body text-small text-slate">
+            Thank you. The showroom will confirm your appointment by WhatsApp
+            or SMS.
+          </p>
+        </div>
+      </article>
+    );
+  }
 
   return (
-    <form className="flex flex-col gap-8" noValidate>
+    <form className="flex flex-col gap-8" noValidate onSubmit={handleSubmit}>
+      {formError ? (
+        <div role="alert" className="flex items-start gap-2 rounded-sm bg-danger/10 p-3">
+          <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-danger" strokeWidth={1.5} />
+          <div className="flex flex-col gap-1">
+            <p className="font-body text-small text-danger">{formError}</p>
+            {extraMessages.map((message) => (
+              <p key={message} className="font-body text-small text-danger">{message}</p>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <section aria-label="Appointment type" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="font-heading text-h2 lg:text-h2-lg">
@@ -133,7 +280,9 @@ export function BookingForm() {
 
         <ul className="flex flex-wrap gap-3">
           {bookingDaySlots.map((entry) => {
-            const selected = entry.day === "Fri" && entry.status === "Selected";
+            // Mirrors the value submitted: the chip the visitor picked is the
+            // day sent to submitBooking.
+            const selected = day === entry.num && entry.status !== "Booked";
             return (
               <li key={`${entry.day}-${entry.num}`}>
                 <button
@@ -141,7 +290,7 @@ export function BookingForm() {
                   disabled={entry.status === "Booked"}
                   aria-pressed={selected}
                   onClick={() => setDay(entry.num)}
-                  className={dayChipClasses(entry.status, day === entry.num && entry.status !== "Booked")}
+                  className={dayChipClasses(entry.status, selected)}
                 >
                   <span>{entry.day}</span>
                   <span className="font-heading text-h3 lg:text-h3-lg">{entry.num}</span>
@@ -206,26 +355,55 @@ export function BookingForm() {
             <label htmlFor="booking-name" className={labelClasses}>
               Full Name
             </label>
-            <input id="booking-name" name="name" type="text" autoComplete="name" required className={inputClasses} />
+            <input
+              id="booking-name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              required
+              aria-invalid={fieldErrors.name?.length ? true : undefined}
+              aria-describedby={fieldErrors.name?.length ? "booking-name-error" : undefined}
+              className={`${inputClasses}${fieldErrors.name?.length ? " border-danger" : ""}`}
+            />
+            {renderFieldErrors(fieldErrors.name, "booking-name-error")}
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="booking-phone" className={labelClasses}>
               Registered Phone (WhatsApp active)
             </label>
             <div className="relative">
-              <input id="booking-phone" name="phone" type="tel" autoComplete="tel" required className={`${inputClasses} pr-12`} />
+              <input
+                id="booking-phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                required
+                aria-invalid={fieldErrors.phone?.length ? true : undefined}
+                aria-describedby={fieldErrors.phone?.length ? "booking-phone-error" : undefined}
+                className={`${inputClasses} pr-12${fieldErrors.phone?.length ? " border-danger" : ""}`}
+              />
               <MessageCircle
                 aria-hidden="true"
                 className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-mist"
                 strokeWidth={1.5}
               />
             </div>
+            {renderFieldErrors(fieldErrors.phone, "booking-phone-error")}
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="booking-email" className={labelClasses}>
               Email Address
             </label>
-            <input id="booking-email" name="email" type="email" autoComplete="email" className={inputClasses} />
+            <input
+              id="booking-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              aria-invalid={fieldErrors.email?.length ? true : undefined}
+              aria-describedby={fieldErrors.email?.length ? "booking-email-error" : undefined}
+              className={`${inputClasses}${fieldErrors.email?.length ? " border-danger" : ""}`}
+            />
+            {renderFieldErrors(fieldErrors.email, "booking-email-error")}
             <p className="font-body text-caption text-mist">
               Optional · For calendar invite
             </p>
@@ -239,8 +417,11 @@ export function BookingForm() {
               name="notes"
               rows={3}
               defaultValue="Please prepare Japanese CarVX inspection sheet and test drive on open bypass route."
-              className="w-full rounded-sm border border-stone bg-white px-4 py-3 font-body text-body text-ink shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              aria-invalid={fieldErrors.notes?.length ? true : undefined}
+              aria-describedby={fieldErrors.notes?.length ? "booking-notes-error" : undefined}
+              className={`w-full rounded-sm border border-stone bg-white px-4 py-3 font-body text-body text-ink shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink${fieldErrors.notes?.length ? " border-danger" : ""}`}
             />
+            {renderFieldErrors(fieldErrors.notes, "booking-notes-error")}
           </div>
         </div>
       </section>
@@ -256,6 +437,8 @@ export function BookingForm() {
           required
           checked={agreed}
           onChange={(event) => setAgreed(event.target.checked)}
+          aria-invalid={fieldErrors.consent?.length ? true : undefined}
+          aria-describedby={fieldErrors.consent?.length ? "booking-consent-error" : undefined}
           className="mt-1 size-4 rounded border-stone accent-ink"
         />
         <span>
@@ -269,9 +452,10 @@ export function BookingForm() {
           .
         </span>
       </label>
+      {renderFieldErrors(fieldErrors.consent, "booking-consent-error")}
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" variant="primary" disabled={!agreed}>
+        <Button type="submit" variant="primary" disabled={!agreed || pending}>
           Confirm Booking
           <ArrowRight aria-hidden="true" className="ml-2 size-5" strokeWidth={1.5} />
         </Button>
