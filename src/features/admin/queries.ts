@@ -22,11 +22,13 @@ import type {
   DashboardStat,
   EnquiryRow,
   InventoryRow,
+  RecentVehicle,
+  ShipmentRow,
   StatusTone,
   ViewingRow,
 } from './mocks';
 
-// Phase 6a — real admin dashboard and inventory queries (DESIGN.md Section 8,
+// Phase 6a/6c — real admin dashboard and inventory queries (DESIGN.md Section 8,
 // Admin Screens B and C). The return shapes below mirror
 // `src/features/admin/mocks.ts` EXACTLY (same field names, same types) so the
 // frontend can swap `import { dashboardStats } from './mocks'` for
@@ -254,6 +256,100 @@ export async function getTodayViewings(): Promise<ViewingRow[]> {
       },
     });
     return rows.map(mapViewingRow);
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard, continued (Phase 6c) — shapes: RecentVehicle[], ShipmentRow[]
+// ---------------------------------------------------------------------------
+
+function mapRecentVehicle(vehicle: Vehicle): RecentVehicle {
+  const mileageLabel =
+    vehicle.mileage === null
+      ? 'Mileage not recorded'
+      : `${vehicle.mileage.toLocaleString('en-KE')} km`;
+
+  return {
+    title:
+      `${vehicle.year} ${vehicle.make} ${vehicle.model}` +
+      (vehicle.trim ? ` ${vehicle.trim}` : ''),
+    specs: [
+      fuelToDisplay(vehicle.fuelType),
+      mileageLabel,
+      `Added ${relativeTime(vehicle.createdAt)}`,
+    ],
+    price:
+      vehicle.price === null
+        ? 'Ask for price'
+        : formatCurrency(Number(vehicle.price)),
+    // The schema has no duty/clearing status column, so the mock's
+    // duty-flavoured notes become an honest featured/standard label.
+    note: vehicle.featured ? 'Featured listing' : 'Standard listing',
+    status: statusToUi(vehicle.status),
+    image: vehicle.images[0] ?? '',
+    imageAlt: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+  };
+}
+
+/**
+ * The most recently added vehicles for the dashboard strip — shape
+ * `RecentVehicle[]` from `recentVehicles` in `src/features/admin/mocks.ts`.
+ */
+export async function getRecentVehicles(limit = 4): Promise<RecentVehicle[]> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return [];
+
+  const take = Math.min(Math.max(Math.trunc(limit) || 4, 1), 50);
+
+  try {
+    const rows = await prisma.vehicle.findMany({
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+    return rows.map(mapRecentVehicle);
+  } catch {
+    return [];
+  }
+}
+
+function mapShipmentRow(vehicle: Vehicle): ShipmentRow {
+  return {
+    title:
+      `${vehicle.year} ${vehicle.make} ${vehicle.model}` +
+      (vehicle.trim ? ` ${vehicle.trim}` : ''),
+    // No shipments table exists yet (DESIGN.md Section 7.2), so PENDING
+    // vehicles carry honest placeholder stage data — the mock's vessel,
+    // port and supplier values are SAMPLE content and are not reproduced.
+    stage: 'Incoming stock',
+    stageTone: 'info',
+    detail: 'Arrival details not recorded',
+    eta: 'Not recorded',
+    location: 'Not recorded',
+    note: 'Awaiting shipment data',
+  };
+}
+
+/**
+ * Incoming vehicles for the dashboard "Arriving soon" strip — shape
+ * `ShipmentRow[]` from `arrivingSoon` in `src/features/admin/mocks.ts`.
+ * The DB `VehicleStatus` enum has `PENDING` (incoming), no `IN_TRANSIT`, so
+ * PENDING rows stand in for the shipment pipeline until that table exists.
+ */
+export async function getArrivingSoon(limit = 3): Promise<ShipmentRow[]> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return [];
+
+  const take = Math.min(Math.max(Math.trunc(limit) || 3, 1), 50);
+
+  try {
+    const rows = await prisma.vehicle.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+    return rows.map(mapShipmentRow);
   } catch {
     return [];
   }
