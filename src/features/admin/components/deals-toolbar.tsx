@@ -1,11 +1,14 @@
+import Link from "next/link";
 import { AlertTriangle, List, Plus, Search, Table2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { dealsConciergeOptions, dealsStageOptions } from "@/features/admin/mocks";
 
 // DESIGN.md Screen G board toolbar: search, stage and concierge filters, the
-// overdue toggle, Board/List view switch and the New Deal action. Controls
-// are presentational native form elements — TODO(KHANS TRADING Ltd / backend):
-// wire to the deals list query contract in docs/TASKS.md.
+// overdue toggle, Board/List view switch and the New Deal action. "New Deal"
+// links ?add=deal, which opens the CreateDealForm panel on the page (Phase
+// B1). The other controls stay presentational native elements —
+// TODO(KHANS TRADING Ltd / backend): wire to the deals list query contract
+// in docs/TASKS.md.
 
 const selectClasses =
   "h-11 w-full appearance-none rounded-sm border border-stone bg-white px-3 font-body text-small text-ink shadow-sm transition-colors hover:border-slate/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -86,10 +89,10 @@ export function DealsToolbar() {
         </button>
       </div>
 
-      <button type="button" className={buttonVariants({ variant: "primary" })}>
+      <Link href="/admin/deals?add=deal" className={buttonVariants({ variant: "primary" })}>
         <Plus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
         New Deal
-      </button>
+      </Link>
     </div>
   );
 }

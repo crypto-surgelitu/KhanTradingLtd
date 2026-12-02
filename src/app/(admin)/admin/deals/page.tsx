@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/layout/admin-shell";
 import { DealsBoard } from "@/features/admin/components/deals-board";
 import { DealsSummary } from "@/features/admin/components/deals-summary";
 import { DealsToolbar } from "@/features/admin/components/deals-toolbar";
+import { CreateDealForm } from "@/features/deals/components/create-deal-form";
 import { getDealsPipeline, getDealsStats } from "@/features/deals/queries";
 import { requireStaff } from '../_auth';
 
@@ -17,13 +18,18 @@ export const metadata: Metadata = {
 // DESIGN.md Section 8 Admin Screen G — Deals Pipeline. Server Component with
 // the shared admin shell; board and summary data come from the live DB via
 // src/features/deals/queries.ts (staff-checked per AGENTS.md Section 8). The
-// toolbar filters and the New Deal action stay presentational — no create /
-// move form exists yet (docs/TASKS.md).
+// toolbar's "New Deal" action links ?add=deal, which renders the
+// CreateDealForm panel here (Phase B1 — wired to createDeal). The toolbar
+// filters stay presentational (docs/TASKS.md).
 
-export default async function AdminDealsPage() {
+export default async function AdminDealsPage({
+  searchParams,
+}: Readonly<{ searchParams: { [key: string]: string | string[] | undefined } }>) {
   await requireStaff();
 
   const [stats, columns] = await Promise.all([getDealsStats(), getDealsPipeline()]);
+
+  const showForm = searchParams.add === "deal";
 
   return (
     <AdminShell current="/admin/deals">
@@ -52,6 +58,7 @@ export default async function AdminDealsPage() {
 
       <DealsSummary cards={stats} />
       <DealsToolbar />
+      {showForm ? <CreateDealForm /> : null}
       <DealsBoard columns={columns} />
     </AdminShell>
   );

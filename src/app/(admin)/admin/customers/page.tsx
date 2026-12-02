@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { CustomersTable } from "@/features/admin/components/customers-table";
 import { CustomersToolbar } from "@/features/admin/components/customers-toolbar";
+import { AddCustomerForm } from "@/features/customers/components/add-customer-form";
 import { getCustomerStats, getCustomersDirectory } from "@/features/customers/queries";
 import { requireStaff } from '../_auth';
 
@@ -16,16 +17,21 @@ export const metadata: Metadata = {
 // DESIGN.md Section 8 Admin Screen J — Customers (list). Server Component
 // with the shared admin shell; rows and stats come from the live DB via
 // src/features/customers/queries.ts (staff-checked per AGENTS.md Section 8).
-// Filters, search and the Add Customer action stay presentational — no
-// customer form exists yet (docs/TASKS.md).
+// The toolbar's "Add Customer" action links ?add=customer, which renders the
+// AddCustomerForm panel here (Phase B1 — wired to createCustomer). Filters
+// and search stay presentational (docs/TASKS.md).
 
-export default async function AdminCustomersPage() {
+export default async function AdminCustomersPage({
+  searchParams,
+}: Readonly<{ searchParams: { [key: string]: string | string[] | undefined } }>) {
   await requireStaff();
 
   const [stats, directory] = await Promise.all([
     getCustomerStats(),
     getCustomersDirectory(),
   ]);
+
+  const showForm = searchParams.add === "customer";
 
   return (
     <AdminShell current="/admin/customers" topBarTitle="Customers Directory">
@@ -40,6 +46,7 @@ export default async function AdminCustomersPage() {
       </nav>
 
       <CustomersToolbar stats={stats} />
+      {showForm ? <AddCustomerForm /> : null}
       <CustomersTable
         rows={directory.items}
         total={directory.total}

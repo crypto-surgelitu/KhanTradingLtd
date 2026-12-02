@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   BadgeCheck,
   Compass,
@@ -16,9 +17,11 @@ import type { CustomerStat } from "@/features/customers/queries";
 
 // DESIGN.md Screen J directory header: KRA chip, H1, summary cards and the
 // search / export / add / filter toolbar. The summary cards are real stats
-// from getCustomerStats (shape: CustomerStat); the controls stay presentational
-// native elements — TODO(KHANS TRADING Ltd / backend): wire to the customers
-// list query contract in docs/TASKS.md.
+// from getCustomerStats (shape: CustomerStat). "Add Customer" links
+// ?add=customer, which opens the AddCustomerForm panel on the page (Phase
+// B1); the other controls stay presentational native elements —
+// TODO(KHANS TRADING Ltd / backend): wire to the customers list query
+// contract in docs/TASKS.md.
 // TODO(backend): real filter counts — the counts embedded in the
 // customersFilterOptions labels below ("With Open Deal (24)") are SAMPLE mock
 // values; the customers queries provide no per-filter counts, so the labels
@@ -104,10 +107,10 @@ export function CustomersToolbar({ stats }: { stats: CustomerStat[] }) {
           <Download aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
           Export CSV
         </button>
-        <button type="button" className={buttonVariants({ variant: "primary" })}>
+        <Link href="/admin/customers?add=customer" className={buttonVariants({ variant: "primary" })}>
           <UserPlus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
           Add Customer
-        </button>
+        </Link>
 
         <label htmlFor="customers-source" className="sr-only">
           Source
