@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BadgeCheck, Mail, MapPin, MessageCircle, Phone, Star } from "lucide-react";
 import { CustomerActions } from "@/features/admin/components/customer-actions";
 import { siteConfig } from "@/config/site";
@@ -6,7 +7,9 @@ import { siteConfig } from "@/config/site";
 // contact and KRA verification, Call/WhatsApp/Edit actions, the Actions menu
 // and the four relationship stat cards. Record values arrive from the server
 // page (src/features/customers/queries.ts contract); fields the schema
-// cannot hold render the honest '—' the backend uses.
+// cannot hold render the honest '—' the backend uses. "Edit" links
+// ?edit=customer, which opens the EditCustomerForm panel on the detail page
+// (Phase B2 — wired to updateCustomer).
 
 export type CustomerProfileStat = {
   label: string;
@@ -87,9 +90,12 @@ export function CustomerProfileHeader({
               <MessageCircle aria-hidden="true" className="size-5" strokeWidth={1.5} />
               WhatsApp Client
             </a>
-            <button type="button" className={actionClasses}>
+            <Link
+              href={`/admin/customers/${profile.customerId}?edit=customer`}
+              className={actionClasses}
+            >
               Edit
-            </button>
+            </Link>
             <CustomerActions />
           </div>
         </div>

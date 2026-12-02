@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ArrowRight, Banknote, MoreVertical, PauseCircle, Printer, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Deal header action cluster for the Admin Deal Detail screen (export:
 // overflow dropdown with Put on Hold / Print Dossier / Cancel Deal, Record
 // Payment, Move to Next Stage). Client leaf for the dropdown and button state.
-// TODO(KHANS TRADING Ltd / backend): wire these actions to the deal stage /
-// payment server actions in features/deals/actions.ts (docs/TASKS.md). No
-// action logic is invented here.
+// "Move to Next Stage" links ?move=stage, which opens the MoveDealStageForm
+// panel on the detail page (Phase B2 — wired to moveDealStage). The overflow
+// items and Record Payment stay unwired TODOs —
+// TODO(KHANS TRADING Ltd / backend): wire to the payment / hold server
+// actions in features/deals/actions.ts (docs/TASKS.md). No action logic is
+// invented here.
 
-export function DealHeaderActions() {
+export function DealHeaderActions({ dealId }: { dealId: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -93,13 +97,13 @@ export function DealHeaderActions() {
         <Banknote aria-hidden="true" className="size-5 text-champagne" strokeWidth={1.5} />
         Record Payment
       </button>
-      <button
-        type="button"
+      <Link
+        href={`/admin/deals/${dealId}?move=stage`}
         className="flex h-11 items-center gap-2 rounded-md bg-ink px-6 font-body text-button text-white shadow-md transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         Move to Next Stage
         <ArrowRight aria-hidden="true" className="size-5" strokeWidth={1.5} />
-      </button>
+      </Link>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import type { CustomerProfileHeaderData } from "@/features/admin/components/cust
 import { CustomerTabs } from "@/features/admin/components/customer-tabs";
 import type { CustomerTab } from "@/features/admin/components/customer-tabs";
 import { CustomerTimeline } from "@/features/admin/components/customer-timeline";
+import { EditCustomerForm } from "@/features/customers/components/edit-customer-form";
 import { getCustomerById } from "@/features/customers/queries";
 import type { CustomerDetail } from "@/features/customers/queries";
 import { formatDate } from "@/lib/format";
@@ -29,7 +30,9 @@ export const metadata: Metadata = {
 // live DB via getCustomerById (staff-checked, src/features/customers/queries.ts,
 // Kenya DPA handling). Fields the schema cannot hold render the honest '—'
 // the backend uses; lists with no table yet (activity timeline) render the
-// simple "No data yet." state (docs/TASKS.md).
+// simple "No data yet." state (docs/TASKS.md). The profile header's "Edit"
+// links ?edit=customer, which renders the EditCustomerForm panel (Phase B2 —
+// wired to updateCustomer).
 
 // DESIGN.md Section 7.1 pipeline stage labels in pipeline order — the
 // customer deal contract returns the raw DealStage enum, so the display
@@ -175,11 +178,17 @@ function buildPreferences(customer: CustomerDetail): CustomerPreferencesData {
 
 export default async function AdminCustomerDetailPage({
   params,
-}: Readonly<{ params: { id: string } }>) {
+  searchParams,
+}: Readonly<{
+  params: { id: string };
+  searchParams: { [key: string]: string | string[] | undefined };
+}>) {
   await requireStaff();
 
   const customer = await getCustomerById(params.id);
   if (!customer) notFound();
+
+  const showEditForm = searchParams.edit === "customer";
 
   const profile = buildProfile(customer);
   const tabs = buildTabs(customer);
@@ -213,6 +222,8 @@ export default async function AdminCustomerDetailPage({
       </Link>
 
       <CustomerProfileHeader profile={profile} />
+
+      {showEditForm ? <EditCustomerForm customer={customer} /> : null}
 
       <CustomerTabs
         tabs={tabs}

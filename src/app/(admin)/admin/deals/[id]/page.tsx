@@ -28,6 +28,8 @@ import {
 import { AdminShell } from "@/components/layout/admin-shell";
 import { DealHeaderActions } from "@/features/admin/components/deal-header-actions";
 import { DealNoteForm } from "@/features/admin/components/deal-note-form";
+import { MoveDealStageForm } from "@/features/deals/components/move-deal-stage-form";
+import { DEAL_STAGES } from "@/features/deals/schemas";
 import { getDealById } from "@/features/deals/queries";
 import { requireStaff } from '../../_auth';
 
@@ -44,7 +46,9 @@ export const metadata: Metadata = {
 // leaves. Deal, customer and vehicle values come from the live DB via
 // getDealById (staff-checked, src/features/deals/queries.ts); the ledger
 // and timeline are honest empty arrays until the payments/updates tables
-// land (docs/TASKS.md) and render simple "No data yet." states below.
+// land (docs/TASKS.md) and render simple "No data yet." states below. The
+// header's "Move to Next Stage" links ?move=stage, which renders the
+// MoveDealStageForm panel (Phase B2 — wired to moveDealStage).
 
 const metricTone: Record<string, string> = {
   ink: "text-ink",
@@ -82,11 +86,26 @@ const timelineDotTone: Record<string, string> = {
 
 export default async function AdminDealDetailPage({
   params,
-}: Readonly<{ params: { id: string } }>) {
+  searchParams,
+}: Readonly<{
+  params: { id: string };
+  searchParams: { [key: string]: string | string[] | undefined };
+}>) {
   await requireStaff();
 
   const deal = await getDealById(params.id);
   if (!deal) notFound();
+
+  // The DealDetail contract returns no raw stage enum, but its seven stage
+  // steps are index-aligned with DEAL_STAGES and the current one is marked
+  // active (src/features/deals/queries.ts) — derive the enum from that.
+  const activeIndex = Math.max(
+    0,
+    deal.stages.findIndex((stage) => stage.state === "active"),
+  );
+  const currentStage = DEAL_STAGES[activeIndex];
+
+  const showMoveForm = searchParams.move === "stage";
 
   // getDealById formats money as "KSh 14,800,000", while the metric strip
   // renders its own "KSh" label above a bare figure (the mock contract).
@@ -136,9 +155,13 @@ export default async function AdminDealDetailPage({
               <span className="font-body text-caption text-slate">{deal.created}</span>
             </div>
 
-            <DealHeaderActions />
+            <DealHeaderActions dealId={params.id} />
           </div>
         </section>
+
+        {showMoveForm ? (
+          <MoveDealStageForm dealId={params.id} currentStage={currentStage} />
+        ) : null}
 
         {/* Key metrics strip and pipeline stage indicator */}
         <section aria-label="Deal summary" className="rounded-md bg-white p-6 shadow-sm">
