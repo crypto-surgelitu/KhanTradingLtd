@@ -1,14 +1,30 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { customerDetailDeal } from "@/features/admin/mocks";
 
 // DESIGN.md Screen J in-flight transaction card: the customer's open deal
-// with stage, deposit status, concierge and price.
+// with stage, deposit status, concierge and price. Values arrive from the
+// server page (src/features/customers/queries.ts deal contract); fields the
+// contract cannot hold render the honest '—'. The photo container keeps its
+// placeholder tone and skips next/image when the record has no photo (an
+// empty src would throw).
 
-export function CustomerDealCard() {
-  const deal = customerDetailDeal;
+export type CustomerDealCardData = {
+  eyebrow: string;
+  chip: string;
+  title: string;
+  specs: string;
+  stage: string;
+  deposit: string;
+  settlement: string;
+  concierge: string;
+  price: string;
+  dealId: string;
+  image: string;
+  imageAlt: string;
+};
 
+export function CustomerDealCard({ deal }: { deal: CustomerDealCardData }) {
   return (
     <section aria-label="In-flight transaction" className="pb-12">
       <article className="flex flex-col gap-5 rounded-md border border-stone bg-white p-6 lg:p-8">
@@ -26,14 +42,16 @@ export function CustomerDealCard() {
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="relative aspect-video overflow-hidden rounded-md">
-            <Image
-              src={deal.image}
-              alt={deal.imageAlt}
-              fill
-              sizes="(min-width: 1024px) 50vw, calc(100vw - 32px)"
-              className="object-cover"
-            />
+          <div className="relative aspect-video overflow-hidden rounded-md bg-stone/40">
+            {deal.image ? (
+              <Image
+                src={deal.image}
+                alt={deal.imageAlt}
+                fill
+                sizes="(min-width: 1024px) 50vw, calc(100vw - 32px)"
+                className="object-cover"
+              />
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-3">

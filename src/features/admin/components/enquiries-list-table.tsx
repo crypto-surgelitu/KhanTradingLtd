@@ -9,8 +9,9 @@ import type { StatusTone } from "@/features/admin/mocks";
 // DESIGN.md Section 8 Admin Screen E — the Enquiries and Reservations tab
 // tables (customer name, phone, vehicle or subject, message preview, date,
 // status) with expandable row details. One of the small interactive leaves
-// for this screen; rows arrive as presentational SAMPLE data from the server
-// page (docs/TASKS.md for the backend contract).
+// for this screen; rows arrive from the server page, which maps the live
+// getEnquiriesList contract (email and message stay empty until that
+// contract carries them — docs/TASKS.md NEEDS-BACKEND).
 
 export type EnquiryDisplayRow = {
   id: string;
@@ -59,7 +60,13 @@ export function EnquiriesListTable({ rows, headingColumnLabel }: EnquiriesListTa
           </tr>
         </thead>
         <tbody className="divide-y divide-stone font-body text-small">
-          {rows.map((row) => {
+          {rows.length === 0 ? (
+            <tr>
+              <td colSpan={5} className="px-4 py-8 text-center font-body text-small text-slate">
+                No data yet.
+              </td>
+            </tr>
+          ) : rows.map((row) => {
             const expanded = expandedId === row.id;
             return (
               <Fragment key={row.id}>
@@ -121,13 +128,15 @@ export function EnquiriesListTable({ rows, headingColumnLabel }: EnquiriesListTa
                         <Phone aria-hidden="true" className="size-4" strokeWidth={1.5} />
                         Call
                       </a>
-                      <a
-                        href={`mailto:${row.email}`}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-stone bg-white px-4 font-body text-small text-ink transition-colors hover:bg-champagne-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                      >
-                        <Mail aria-hidden="true" className="size-4" strokeWidth={1.5} />
-                        {row.email}
-                      </a>
+                      {row.email ? (
+                        <a
+                          href={`mailto:${row.email}`}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-stone bg-white px-4 font-body text-small text-ink transition-colors hover:bg-champagne-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        >
+                          <Mail aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                          {row.email}
+                        </a>
+                      ) : null}
                     </div>
                   </td>
                 </tr>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import {
   ArrowRight,
   BadgeCheck,
@@ -27,7 +28,7 @@ import {
 import { AdminShell } from "@/components/layout/admin-shell";
 import { DealHeaderActions } from "@/features/admin/components/deal-header-actions";
 import { DealNoteForm } from "@/features/admin/components/deal-note-form";
-import { dealDetail } from "@/features/admin/mocks";
+import { getDealById } from "@/features/deals/queries";
 import { requireStaff } from '../../_auth';
 
 export const metadata: Metadata = {
@@ -40,8 +41,10 @@ export const metadata: Metadata = {
 // docs/design/admin-deal-detail.json. Server Component inside the shared
 // AdminShell (which provides the sidebar, top bar and <main> landmark);
 // the overflow menu / action buttons and the quick-note form are the client
-// leaves. All deal, customer, vehicle, ledger and timeline values are the
-// labelled SAMPLE mock in features/admin/mocks.ts.
+// leaves. Deal, customer and vehicle values come from the live DB via
+// getDealById (staff-checked, src/features/deals/queries.ts); the ledger
+// and timeline are honest empty arrays until the payments/updates tables
+// land (docs/TASKS.md) and render simple "No data yet." states below.
 
 const metricTone: Record<string, string> = {
   ink: "text-ink",
@@ -77,10 +80,21 @@ const timelineDotTone: Record<string, string> = {
   slate: "bg-slate",
 };
 
-const deal = dealDetail;
-
-export default async function AdminDealDetailPage() {
+export default async function AdminDealDetailPage({
+  params,
+}: Readonly<{ params: { id: string } }>) {
   await requireStaff();
+
+  const deal = await getDealById(params.id);
+  if (!deal) notFound();
+
+  // getDealById formats money as "KSh 14,800,000", while the metric strip
+  // renders its own "KSh" label above a bare figure (the mock contract).
+  // Strip the prefix so the designed composite renders unchanged.
+  const metrics = deal.metrics.map((metric) => ({
+    ...metric,
+    amount: metric.amount.replace(/^KSh\s*/, ""),
+  }));
 
   return (
     <AdminShell current="/admin/deals">
@@ -129,7 +143,7 @@ export default async function AdminDealDetailPage() {
         {/* Key metrics strip and pipeline stage indicator */}
         <section aria-label="Deal summary" className="rounded-md bg-white p-6 shadow-sm">
           <dl className="grid grid-cols-1 gap-6 pb-6 sm:grid-cols-2 lg:grid-cols-4">
-            {deal.metrics.map((metric) => (
+            {metrics.map((metric) => (
               <div
                 key={metric.label}
                 className={
@@ -333,13 +347,15 @@ export default async function AdminDealDetailPage() {
 
               <div className="flex gap-4 pb-4">
                 <div className="relative h-24 w-36 shrink-0 overflow-hidden rounded-md bg-stone/40">
-                  <Image
-                    src={deal.vehicle.image}
-                    alt={deal.vehicle.imageAlt}
-                    fill
-                    sizes="144px"
-                    className="object-cover"
-                  />
+                  {deal.vehicle.image ? (
+                    <Image
+                      src={deal.vehicle.image}
+                      alt={deal.vehicle.imageAlt}
+                      fill
+                      sizes="144px"
+                      className="object-cover"
+                    />
+                  ) : null}
                   <span className="absolute bottom-1 right-1 rounded-sm bg-ink/80 px-1.5 py-0.5 font-body text-caption text-white">
                     {deal.vehicle.stock}
                   </span>
@@ -456,7 +472,16 @@ export default async function AdminDealDetailPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {deal.ledger.map((row) => (
+                    {deal.ledger.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="px-2 py-3.5 text-center font-body text-small text-slate"
+                        >
+                          No data yet.
+                        </td>
+                      </tr>
+                    ) : deal.ledger.map((row) => (
                       <tr
                         key={row.description}
                         className={
@@ -533,6 +558,9 @@ export default async function AdminDealDetailPage() {
                 <span className="font-body text-caption text-mist">{deal.timelineCount}</span>
               </div>
 
+              {deal.timeline.length === 0 ? (
+                <p className="font-body text-small text-slate">No data yet.</p>
+              ) : (
               <ol className="flex flex-col">
                 {deal.timeline.map((event, index) => (
                   <li key={event.title} className="flex gap-3">
@@ -555,6 +583,7 @@ export default async function AdminDealDetailPage() {
                   </li>
                 ))}
               </ol>
+              )}
             </div>
 
             <div className="mt-4 border-t border-stone pt-4">

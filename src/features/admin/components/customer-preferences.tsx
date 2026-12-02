@@ -1,10 +1,25 @@
 import { BadgeCheck, Download, FilePlus2, MessageCircle, ShieldCheck, Trash2 } from "lucide-react";
-import { customerDetailDpa, customerDetailPreferences } from "@/features/admin/mocks";
 
 // DESIGN.md Screen J preferences panel and the Kenya DPA 2019 block with the
 // data-subject actions. Toggles and actions are presentational —
 // TODO(KHANS TRADING Ltd / backend): wire to the customer preferences and
-// data-request actions (docs/TASKS.md, Kenya DPA handling).
+// data-request actions (docs/TASKS.md, Kenya DPA handling). Channel states,
+// interest rows, the executive slot and the consent line arrive from the
+// server page; values the customer record cannot hold render '—'.
+
+export type CustomerPreferenceChannel = {
+  id: string;
+  label: string;
+  icon: string;
+  defaultChecked: boolean;
+};
+
+export type CustomerPreferencesData = {
+  channels: CustomerPreferenceChannel[];
+  interests: { label: string; value: string }[];
+  executive: { initials: string; name: string; role: string };
+  consentDate: string;
+};
 
 const channelIcons: Record<string, React.ElementType> = {
   chat: MessageCircle,
@@ -13,9 +28,12 @@ const channelIcons: Record<string, React.ElementType> = {
   campaign: MessageCircle,
 };
 
-export function CustomerPreferences() {
-  const { channels, interests, executive } = customerDetailPreferences;
-
+export function CustomerPreferences({
+  channels,
+  interests,
+  executive,
+  consentDate,
+}: CustomerPreferencesData) {
   return (
     <section aria-label="Preferences and data privacy" className="pb-14 sm:pb-18 lg:pb-24">
       <div className="rounded-md border border-stone bg-white p-6 lg:p-8">
@@ -102,7 +120,7 @@ export function CustomerPreferences() {
         <p className="pt-3 font-body text-small text-slate">
           Customer records processed strictly under Section 25 of the Kenya Data
           Protection Act, 2019. Lawful processing consent recorded on{" "}
-          <span className="font-medium text-ink">{customerDetailDpa.consentDate}</span>.
+          <span className="font-medium text-ink">{consentDate}</span>.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-4">
           <button

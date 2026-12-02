@@ -1,15 +1,27 @@
 import { Lock, Paperclip, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { customerDetailProfile, customerDetailTimeline } from "@/features/admin/mocks";
+import type { CustomerTimelineEntry } from "@/features/admin/mocks";
 
 // DESIGN.md Screen J interaction timeline: category filters, the quick
 // activity log composer and the chronological entries. The composer and
 // filters are presentational — TODO(KHANS TRADING Ltd / backend): wire to the
-// customer activity actions (docs/TASKS.md).
+// customer activity actions (docs/TASKS.md). Entries arrive from the server
+// page; there is no activity-log table yet, so the list is honestly empty
+// and renders a simple "No data yet." state.
 
 const categories = ["All", "Viewings", "Deals", "Payments", "Comms", "Documents"] as const;
 
-export function CustomerTimeline() {
+export type CustomerTimelineData = {
+  profileId: string;
+  composerName: string;
+  entries: CustomerTimelineEntry[];
+};
+
+export function CustomerTimeline({
+  profileId,
+  composerName,
+  entries,
+}: CustomerTimelineData) {
   return (
     <section aria-label="Activity timeline" className="pb-12">
       <div className="rounded-md border border-stone bg-white p-6 lg:p-8">
@@ -49,7 +61,7 @@ export function CustomerTimeline() {
             id="quick-log"
             name="quick_log"
             rows={3}
-            placeholder="Auto-timestamped to David Kamau"
+            placeholder={`Auto-timestamped to ${composerName}`}
             className="w-full rounded-sm border border-stone bg-white px-4 py-3 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           <div className="flex flex-wrap items-center gap-3">
@@ -74,8 +86,11 @@ export function CustomerTimeline() {
           </div>
         </div>
 
+        {entries.length === 0 ? (
+          <p className="mt-8 font-body text-small text-slate">No data yet.</p>
+        ) : (
         <ol className="mt-8 flex flex-col gap-6 border-l border-stone pl-6">
-          {customerDetailTimeline.map((entry) => (
+          {entries.map((entry) => (
             <li key={entry.id} className="relative flex flex-col gap-2">
               <span
                 aria-hidden="true"
@@ -100,9 +115,10 @@ export function CustomerTimeline() {
             </li>
           ))}
         </ol>
+        )}
 
         <p className="pt-4 font-body text-caption text-mist">
-          Profile: {customerDetailProfile.customerId}
+          Profile: {profileId}
         </p>
       </div>
     </section>

@@ -1,18 +1,43 @@
 import { BadgeCheck, Mail, MapPin, MessageCircle, Phone, Star } from "lucide-react";
 import { CustomerActions } from "@/features/admin/components/customer-actions";
 import { siteConfig } from "@/config/site";
-import { customerDetailProfile } from "@/features/admin/mocks";
 
 // DESIGN.md Screen J profile header: verification strip, identity card with
 // contact and KRA verification, Call/WhatsApp/Edit actions, the Actions menu
-// and the four relationship stat cards.
+// and the four relationship stat cards. Record values arrive from the server
+// page (src/features/customers/queries.ts contract); fields the schema
+// cannot hold render the honest '—' the backend uses.
+
+export type CustomerProfileStat = {
+  label: string;
+  value: string;
+  note: string;
+};
+
+export type CustomerProfileHeaderData = {
+  statusChip: string;
+  lastEngagement: string;
+  initials: string;
+  name: string;
+  tier: string;
+  secondaryTag: string;
+  customerId: string;
+  phone: string;
+  email: string;
+  location: string;
+  kraPin: string;
+  kraOnFile: boolean;
+  stats: CustomerProfileStat[];
+};
 
 const actionClasses =
   "inline-flex min-h-11 items-center gap-2 rounded-sm border border-ink px-4 font-body text-button text-ink transition-colors hover:bg-ink hover:text-white";
 
-export function CustomerProfileHeader() {
-  const profile = customerDetailProfile;
-
+export function CustomerProfileHeader({
+  profile,
+}: {
+  profile: CustomerProfileHeaderData;
+}) {
   return (
     <section aria-label="Customer profile" className="pb-12">
       <div className="flex flex-wrap items-center gap-3 pb-6">
@@ -106,10 +131,12 @@ export function CustomerProfileHeader() {
             <dt className="font-body text-small text-slate">KRA PIN:</dt>
             <dd className="flex items-center gap-2 font-body text-small font-medium text-ink">
               {profile.kraPin}
-              <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 font-body text-caption text-success">
-                <BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.5} />
-                (Verified)
-              </span>
+              {profile.kraOnFile ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 font-body text-caption text-success">
+                  <BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                  (On file)
+                </span>
+              ) : null}
             </dd>
           </div>
         </dl>

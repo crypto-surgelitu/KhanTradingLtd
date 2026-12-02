@@ -3,18 +3,25 @@
 import { useState } from "react";
 import { Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { customerDetailProfile } from "@/features/admin/mocks";
 
 // DESIGN.md Screen J detail tab strip. One of the small interactive leaves
 // for this screen. Only the Overview panel is part of the approved export;
 // the remaining tabs render the DESIGN.md Section 4 empty state until their
-// data sections land (docs/TASKS.md).
+// data sections land (docs/TASKS.md). Tab labels and captions arrive from
+// the server page (real counts, or an empty caption where no data exists).
+
+export type CustomerTab = {
+  id: string;
+  label: string;
+  caption: string;
+};
 
 type CustomerTabsProps = {
+  tabs: CustomerTab[];
   overview: React.ReactNode;
 };
 
-export function CustomerTabs({ overview }: CustomerTabsProps) {
+export function CustomerTabs({ tabs, overview }: CustomerTabsProps) {
   const [active, setActive] = useState("overview");
 
   return (
@@ -24,7 +31,7 @@ export function CustomerTabs({ overview }: CustomerTabsProps) {
         aria-label="Customer record sections"
         className="flex flex-wrap gap-2 border-b border-stone pb-2"
       >
-        {customerDetailProfile.tabs.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -55,7 +62,7 @@ export function CustomerTabs({ overview }: CustomerTabsProps) {
         ))}
       </div>
 
-      {customerDetailProfile.tabs.map((tab) => (
+      {tabs.map((tab) => (
         <div
           key={tab.id}
           role="tabpanel"

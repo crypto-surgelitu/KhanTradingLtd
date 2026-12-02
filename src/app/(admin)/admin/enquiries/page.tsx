@@ -8,11 +8,8 @@ import { EnquiriesRequestDrawer } from "@/features/admin/components/enquiries-re
 import { EnquiriesRequestsTable } from "@/features/admin/components/enquiries-requests-table";
 import { EnquiriesTabs } from "@/features/admin/components/enquiries-tabs";
 import { EnquiriesToolbar } from "@/features/admin/components/enquiries-toolbar";
+import { getEnquiriesList } from "@/features/enquiries/queries";
 import { requireStaff } from '../_auth';
-import {
-  enquiryListRows,
-  reservationListRows,
-} from "@/features/admin/components/enquiries-mocks";
 
 export const metadata: Metadata = {
   title: "Enquiries & Vehicle Requests",
@@ -25,12 +22,37 @@ export const metadata: Metadata = {
 // component with the shared admin shell: breadcrumb + page header, the KPI
 // strip, the Enquiries / Reservations / Vehicle Requests tab strip, the
 // filter toolbar, the requests table and its sticky detail drawer
-// (docs/design/admin-enquiries.json). Data is the labelled SAMPLE mock in
-// features/admin/components/enquiries-mocks.ts; the server-side role guard
-// and real queries land with the backend (docs/TASKS.md).
+// (docs/design/admin-enquiries.json). The Enquiries tab reads the live DB
+// via getEnquiriesList (staff-checked, src/features/enquiries/queries.ts).
+// The EnquiryRow contract carries no id/email/message fields, so the
+// display rows honestly leave those empty (NEEDS-BACKEND, docs/TASKS.md).
+// The Reservations and Vehicle Requests tabs have no backend contract yet:
+// reservations render an honest empty table (Phase 8b precedent — SAMPLE
+// rows would contradict the live screen) and the requests table keeps its
+// labelled SAMPLE mock until its selection contract lands.
 
 export default async function AdminEnquiriesPage() {
   await requireStaff();
+
+  const enquiries = await getEnquiriesList();
+
+  // EnquiryRow (query contract) -> EnquiryDisplayRow (table): vehicle ->
+  // subject heading, the phone note -> the phone column, relative timeline ->
+  // submitted column. The contract exposes no id, email or message body, so
+  // the row key is a presentation-only index and those columns stay honest
+  // empty strings (the table degrades gracefully).
+  const enquiryRows = enquiries.items.map((row, index) => ({
+    id: `enq-${enquiries.page}-${index}`,
+    initials: row.initials,
+    name: row.name,
+    email: '',
+    phone: row.note,
+    heading: row.vehicle,
+    detail: '',
+    date: row.timeline,
+    status: row.status,
+    tone: row.statusTone,
+  }));
 
   return (
     <AdminShell current="/admin/enquiries">
@@ -73,35 +95,13 @@ export default async function AdminEnquiriesPage() {
           panels={{
             enquiries: (
               <EnquiriesListTable
-                rows={enquiryListRows.map((row) => ({
-                  id: row.id,
-                  initials: row.initials,
-                  name: row.name,
-                  email: row.email,
-                  phone: row.phone,
-                  heading: row.subject,
-                  detail: row.message,
-                  date: row.date,
-                  status: row.status,
-                  tone: row.tone,
-                }))}
+                rows={enquiryRows}
                 headingColumnLabel="Subject"
               />
             ),
             reservations: (
               <EnquiriesListTable
-                rows={reservationListRows.map((row) => ({
-                  id: row.id,
-                  initials: row.initials,
-                  name: row.name,
-                  email: row.email,
-                  phone: row.phone,
-                  heading: row.vehicle,
-                  detail: row.holdNote,
-                  date: row.date,
-                  status: row.status,
-                  tone: row.tone,
-                }))}
+                rows={[]}
                 headingColumnLabel="Vehicle & Hold"
               />
             ),
