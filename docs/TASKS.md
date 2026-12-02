@@ -31,21 +31,35 @@ Verification: `pnpm lint` clean, `pnpm typecheck` clean, `pnpm test --run` 59/59
 
 **Open HIGH (owner decision): audit trail for stored documents.** Recommended shape: `documents` (id, deal/vehicle FK, type, status, storage_path, uploaded_by, uploaded_at, deleted_at) plus `audit_log` (actor, action, entity, entity_id, before, after, at), both written in the same transaction as the Storage call. Until then, `uploadPhoto`/`deletePhoto` are staff-guarded but unaudited.
 
-NEEDS-FRONTEND: Cloudflare Turnstile widget on the three public forms (Phase 5b)
+DONE 2026-12-02 — Cloudflare Turnstile widget on the three public forms (Phase 5b)
 Screen / component: `src/features/contact/components/contact-form.tsx`, `src/features/trade-in/components/trade-in-form.tsx`, `src/features/booking/components/booking-form.tsx`
 Data needed: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (read it in the client leaf from `process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY` — that is the one place a `NEXT_PUBLIC_` value may be read directly; the module-level `env` object is server-only)
-Actions needed: render the widget (script `https://challenges.cloudflare.com/turnstile/v0/api.js`, explicit rendering recommended so the token can be reset after a failed submit), then pass the token as `turnstileToken` on each action call — the widget's own field is `cf-turnstile-response`, and the input schemas are `.strict()`, so map it explicitly. Reset the widget after every failure and after success. With no site key configured, render nothing and send no `turnstileToken` (the backend skips verification when `TURNSTILE_SECRET_KEY` is unset). Surface `fieldErrors.turnstileToken` in the existing `role="alert"` banner.
+Actions implemented: `src/components/shared/turnstile-widget.tsx` loads Cloudflare's explicit-render script, emits/reset tokens, and renders nothing without the site key. All three forms map a present token to `turnstileToken`; token errors use the existing error banner, and the widget resets after submit attempts. `contact-form.tsx` places it between consent and the submit button via `ConsentGate`'s optional content slot.
 Permissions: public
-Until ready: the backend skips verification and logs one `[turnstile]` warning per process. **Do not set `TURNSTILE_SECRET_KEY` in any environment until this lands.**
+Verification: `pnpm lint` and `pnpm typecheck` passed after the final changes.
 
-NEEDS-FRONTEND: Vehicle photo / client document upload UI (Phase 5b)
-Screen / component: `src/app/(admin)/admin/add-vehicle/page.tsx` + `src/features/admin/components/add-vehicle-form.tsx` (photo card), and Admin Screen H deal detail (documents checklist)
+DONE 2026-12-02 — Vehicle photo upload UI (Phase 5b, requested forms only)
+Screen / component: `src/features/trade-in/components/trade-in-form.tsx` (valuation photo card) and `src/features/admin/components/add-vehicle-form.tsx` (inventory gallery)
 Data needed: none read; the action is `uploadPhoto` (above)
-Actions needed: an `<input type="file">` per slot, calling `uploadPhoto({ file, purpose: 'vehicle_photo' })` for inventory and `uploadPhoto({ file, purpose: 'client_document' })` for deal documents. Show the returned `url` (public URL or 5-minute signed URL — re-request on expiry, do not re-upload). Render `error.fieldErrors.file` inline. 44px touch targets, `accept` attributes matching the allow-list (`image/jpeg,image/png,image/webp` / add `application/pdf`).
-Permissions: staff (all roles)
-Until ready: no upload control is wired anywhere; the trade-in photos input is still unwired by design (docs/TASKS.md Phase 4b note).
+Actions implemented: both forms call `uploadPhoto({ file, purpose: 'vehicle_photo' })`, validate image MIME and size client-side (trade-in max 5 MB; admin max 8 MB), preview selected images, and show per-file progress/errors. The admin gallery also removes successfully uploaded objects with `deletePhoto`. No vehicle create/update action exists yet, so the returned storage path is displayed but not yet associated with a saved vehicle.
+Permissions: the trade-in page is public, but `uploadPhoto` remains staff-gated. Anonymous visitors therefore receive the action's authorization error; no public upload endpoint or bypass was added.
+Known limit: Next 14's default server-action body limit is 1 MB, so larger files may be rejected before the 8 MB backend limit can be reached (see the Phase 5a audit above).
 
 ---
+
+NEEDS-BACKEND: Safe public valuation photo upload and Phase 5b API documentation
+Screen / component: `src/features/trade-in/components/trade-in-form.tsx`; backend-owned `src/features/documents/actions.ts` and `docs/API.md`
+Data needed: a safe upload flow for anonymous valuation submissions that does not make customer-submitted media publicly accessible by default and can associate uploads with a valuation request
+Actions needed: define/implement the public upload contract and storage policy; document the actual Phase 5b widget/upload wiring and current authorization/body-size limits in `docs/API.md`
+Permissions: backend; owner approval for any schema, storage-policy, or route/config change
+Until ready: the trade-in form calls the existing staff-only `uploadPhoto` action as requested, but anonymous uploads fail authorization. The current admin vehicle form can upload photos, but no vehicle create/update action persists the returned photo path.
+
+NEEDS-FRONTEND: Client document upload UI for Admin Screen H
+Screen / component: Admin deal detail documents checklist
+Data needed: existing `uploadPhoto({ file, purpose: 'client_document' })` contract and deal association
+Actions needed: add PDF/image upload control, signed-URL display, and accessible loading/error states; do not persist or expose private document URLs beyond their five-minute signed lifetime
+Permissions: staff (all roles)
+Until ready: outside the explicitly requested Phase 5b scope; no client-document upload UI was added.
 
 BACKEND-READY: Phase 4a — Lead capture write/read layer (enquiry, sell, booking)
 Functions:

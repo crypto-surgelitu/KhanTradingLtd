@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -14,6 +14,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/shared/turnstile-widget";
 import { cn } from "@/lib/utils";
 import { submitBooking } from "@/features/booking/actions";
 import {
@@ -113,6 +117,7 @@ function slotChipClasses(selected: boolean) {
 }
 
 export function BookingForm() {
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   const [agreed, setAgreed] = useState(false);
   const [day, setDay] = useState("29");
   const [slot, setSlot] = useState("11:00 AM");
@@ -120,6 +125,7 @@ export function BookingForm() {
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmationId, setConfirmationId] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const params = useParams<{ id: string }>();
 
   const extraMessages = Object.entries(fieldErrors)
@@ -135,6 +141,7 @@ export function BookingForm() {
     const date = resolveBookingDate(day, slot);
     if (!date) {
       setFormError("Please choose a date and time slot.");
+      turnstileRef.current?.reset();
       return;
     }
 
@@ -153,6 +160,7 @@ export function BookingForm() {
         date,
         notes: String(data.get("notes") ?? ""),
         consent: data.get("consent") === "on",
+        ...(turnstileToken ? { turnstileToken } : {}),
       });
 
       if (!result.ok) {
@@ -166,6 +174,7 @@ export function BookingForm() {
       // transport failure.
       setFormError("We could not request that booking. Please try again.");
     } finally {
+      turnstileRef.current?.reset();
       setPending(false);
     }
   }
@@ -453,6 +462,11 @@ export function BookingForm() {
         </span>
       </label>
       {renderFieldErrors(fieldErrors.consent, "booking-consent-error")}
+
+      <TurnstileWidget
+        ref={turnstileRef}
+        onChange={setTurnstileToken}
+      />
 
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" variant="primary" disabled={!agreed || pending}>

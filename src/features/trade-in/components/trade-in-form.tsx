@@ -1,31 +1,38 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   AlertCircle,
   ArrowLeftRight,
   ArrowRight,
-  Armchair,
   Banknote,
   CheckCircle,
-  Gauge,
   Image as ImageIcon,
   Lock,
   UploadCloud,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/shared/turnstile-widget";
 import { submitSellSubmission } from "@/features/trade-in/actions";
+import { deletePhoto, uploadPhoto } from "@/features/documents/actions";
 import {
   tradeInLogbookStatuses,
   tradeInMakes,
-  tradeInUploads,
   tradeInUploadMax,
   tradeInYears,
   type TradeInOption,
-  type TradeInUpload,
-  type TradeInUploadIcon,
 } from "@/features/trade-in/mocks";
 
 // DESIGN.md Section 6, Screen 9 — Sell or Trade In valuation form. All form
@@ -33,8 +40,9 @@ import {
 // submitSellSubmission (features/trade-in/actions.ts) with an explicitly
 // mapped payload: the input schema is `.strict()` and the form collects more
 // than the table can hold (intent, transmission, fuel, condition, logbook
-// status, expected price, photos, contact method), so those inputs stay in the
-// UI and are never sent — the gaps are recorded in docs/TASKS.md.
+// status, expected price, and contact method). Photo files upload separately;
+// their storage paths cannot be linked to this submission until its schema
+// and table support them — see docs/TASKS.md.
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm outline-none placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -53,6 +61,18 @@ const INLINE_FIELDS = ["name", "email", "phone", "vehicleMake", "vehicleModel", 
 
 type FieldErrors = Record<string, string[]>;
 
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+type TradeInPhoto = {
+  id: string;
+  name: string;
+  previewUrl: string;
+  status: "uploading" | "uploaded" | "error" | "deleting";
+  error?: string;
+  path?: string;
+};
+
 // Renders every backend message for a field verbatim; the first one carries
 // the id the input's aria-describedby points at.
 function renderFieldErrors(messages: string[] | undefined, id: string) {
@@ -67,12 +87,6 @@ function renderFieldErrors(messages: string[] | undefined, id: string) {
     </p>
   ));
 }
-
-const uploadIcons: Record<TradeInUploadIcon, typeof ImageIcon> = {
-  image: ImageIcon,
-  seat: Armchair,
-  speed: Gauge,
-};
 
 function SectionBar({
   id,
@@ -112,17 +126,169 @@ function OptionList({ options, placeholderValue = "" }: { options: TradeInOption
 
 export function TradeInForm() {
   const [intent, setIntent] = useState<"cash" | "trade">("cash");
-  const [uploads, setUploads] = useState<TradeInUpload[]>(tradeInUploads);
+  const [photos, setPhotos] = useState<TradeInPhoto[]>([]);
+  const [uploadError, setUploadError] = useState("");
+  const [uploadPending, setUploadPending] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmationId, setConfirmationId] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
+  const previewUrls = useRef(new Set<string>());
+
+  useEffect(
+    () => () => {
+      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.current.clear();
+    },
+    [],
+  );
 
   const extraMessages = Object.entries(fieldErrors)
     .filter(([key]) => !INLINE_FIELDS.includes(key))
     .flatMap(([, messages]) => messages)
     .filter((message) => message !== formError);
+
+  async function handlePhotoSelection(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (files.length === 0) return;
+
+    const availableSlots = tradeInUploadMax - photos.length;
+    if (availableSlots <= 0) {
+      setUploadError(`You can upload up to ${tradeInUploadMax} photos.`);
+      return;
+    }
+
+    setUploadError(
+      files.length > availableSlots
+        ? `Only ${availableSlots} photo${availableSlots === 1 ? "" : "s"} fit the ${tradeInUploadMax}-photo limit.`
+        : "",
+    );
+    setUploadPending(true);
+
+    for (const file of files.slice(0, availableSlots)) {
+      const id = crypto.randomUUID();
+      const hasAllowedType = ACCEPTED_IMAGE_TYPES.includes(file.type);
+      const previewUrl = hasAllowedType ? URL.createObjectURL(file) : "";
+
+      if (previewUrl) previewUrls.current.add(previewUrl);
+
+      const validationMessage = !hasAllowedType
+        ? "Choose a JPG, PNG, or WebP image."
+        : file.size > MAX_PHOTO_BYTES
+          ? "Choose an image smaller than 5 MB."
+          : null;
+
+      setPhotos((current) => [
+        ...current,
+        {
+          id,
+          name: file.name,
+          previewUrl,
+          status: validationMessage ? "error" : "uploading",
+          ...(validationMessage ? { error: validationMessage } : {}),
+        },
+      ]);
+
+      if (validationMessage) continue;
+
+      try {
+        const result = await uploadPhoto({
+          file,
+          purpose: "vehicle_photo",
+        });
+
+        if (!result.ok) {
+          setPhotos((current) =>
+            current.map((photo) =>
+              photo.id === id
+                ? {
+                    ...photo,
+                    status: "error",
+                    error:
+                      result.error.fieldErrors?.file?.[0] ??
+                      result.error.message,
+                  }
+                : photo,
+            ),
+          );
+        } else {
+          setPhotos((current) =>
+            current.map((photo) =>
+              photo.id === id
+                ? { ...photo, status: "uploaded", path: result.data.path }
+                : photo,
+            ),
+          );
+        }
+      } catch {
+        setPhotos((current) =>
+          current.map((photo) =>
+            photo.id === id
+              ? {
+                  ...photo,
+                  status: "error",
+                  error: "Could not upload this photo. Please try again.",
+                }
+              : photo,
+          ),
+        );
+      }
+    }
+
+    setUploadPending(false);
+  }
+
+  async function removePhoto(photo: TradeInPhoto) {
+    if (photo.status === "uploading" || photo.status === "deleting") return;
+
+    if (photo.path) {
+      setPhotos((current) =>
+        current.map((item) =>
+          item.id === photo.id ? { ...item, status: "deleting" } : item,
+        ),
+      );
+
+      try {
+        const result = await deletePhoto({
+          path: photo.path,
+          purpose: "vehicle_photo",
+        });
+        if (!result.ok) {
+          setPhotos((current) =>
+            current.map((item) =>
+              item.id === photo.id
+                ? { ...item, status: "error", error: result.error.message }
+                : item,
+            ),
+          );
+          return;
+        }
+      } catch {
+        setPhotos((current) =>
+          current.map((item) =>
+            item.id === photo.id
+              ? {
+                  ...item,
+                  status: "error",
+                  error: "Could not remove this photo. Please try again.",
+                }
+              : item,
+          ),
+        );
+        return;
+      }
+    }
+
+    if (photo.previewUrl) {
+      URL.revokeObjectURL(photo.previewUrl);
+      previewUrls.current.delete(photo.previewUrl);
+    }
+    setPhotos((current) => current.filter((item) => item.id !== photo.id));
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -146,9 +312,10 @@ export function TradeInForm() {
         vehicleYear: String(data.get("year") ?? ""),
         mileage: String(data.get("mileage_km") ?? ""),
         consent: data.get("consent") === "on",
+        ...(turnstileToken ? { turnstileToken } : {}),
         // Not sent (no columns): intent_type, trade_target, transmission,
-        // fuel, condition, logbook_status, expected_price, photos,
-        // contact_method. description has no input on this form.
+        // fuel, condition, logbook_status, expected_price, contact_method.
+        // Uploaded photo paths also cannot be attached to this submission yet.
       });
 
       if (!result.ok) {
@@ -162,6 +329,7 @@ export function TradeInForm() {
       // transport failure.
       setFormError("We could not submit your valuation request. Please try again.");
     } finally {
+      turnstileRef.current?.reset();
       setPending(false);
     }
   }
@@ -411,7 +579,7 @@ export function TradeInForm() {
             Upload exterior, interior, and dashboard photos
           </p>
           <p className="mb-4 font-body text-small text-slate">
-            PNG, JPG up to 15MB each (minimum 4 photos recommended: Front 3/4,
+            JPG, PNG, or WebP up to 5 MB each (minimum 4 photos recommended: Front 3/4,
             Rear, Interior Cabin, Odometer)
           </p>
           <label
@@ -424,34 +592,60 @@ export function TradeInForm() {
             id="trade-photo-upload"
             name="photos"
             type="file"
-            accept="image/png,image/jpeg"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             className="sr-only"
+            disabled={uploadPending || photos.length >= tradeInUploadMax}
+            onChange={handlePhotoSelection}
           />
         </div>
+        {uploadError ? (
+          <p role="alert" className="mb-3 font-body text-small text-danger">
+            {uploadError}
+          </p>
+        ) : null}
         <div>
           <span className="mb-1 block font-body text-caption text-slate">
-            Uploaded Assets ({uploads.length} of {tradeInUploadMax} max):
+            Selected Photos ({photos.length} of {tradeInUploadMax} max):
           </span>
           <ul className="space-y-2">
-            {uploads.map((upload) => {
-              const UploadIcon = uploadIcons[upload.icon];
+            {photos.map((photo) => {
               return (
-                <li key={upload.id} className="flex items-center justify-between rounded-sm bg-ivory p-3">
+                <li key={photo.id} className="flex items-center justify-between gap-3 rounded-sm bg-ivory p-3">
                   <div className="flex items-center gap-3">
-                    <span className="flex size-9 items-center justify-center rounded-sm bg-white text-champagne-dark">
-                      <UploadIcon aria-hidden="true" className="size-5" strokeWidth={1.5} />
-                    </span>
-                    <div>
-                      <p className="font-body text-small font-medium text-ink">{upload.name}</p>
-                      <p className="font-body text-caption text-mist">{upload.meta}</p>
+                    {photo.previewUrl ? (
+                      <Image
+                        src={photo.previewUrl}
+                        alt={`Preview of ${photo.name}`}
+                        width={48}
+                        height={48}
+                        unoptimized
+                        className="size-12 rounded-sm object-cover"
+                      />
+                    ) : (
+                      <span className="flex size-12 items-center justify-center rounded-sm bg-white text-champagne-dark">
+                        <ImageIcon aria-hidden="true" className="size-5" strokeWidth={1.5} />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate font-body text-small font-medium text-ink">{photo.name}</p>
+                      <p className="font-body text-caption text-mist">
+                        {photo.status === "uploading"
+                          ? "Uploading…"
+                          : photo.status === "deleting"
+                            ? "Removing…"
+                            : photo.status === "uploaded"
+                              ? "Uploaded"
+                              : photo.error}
+                      </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    aria-label={`Remove ${upload.name}`}
-                    className="flex size-11 items-center justify-center text-slate transition-colors hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    onClick={() => setUploads((current) => current.filter((item) => item.id !== upload.id))}
+                    aria-label={`Remove ${photo.name}`}
+                    disabled={photo.status === "uploading" || photo.status === "deleting"}
+                    className="flex size-11 shrink-0 items-center justify-center text-slate transition-colors hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-mist"
+                    onClick={() => void removePhoto(photo)}
                   >
                     <X aria-hidden="true" className="size-5" strokeWidth={1.5} />
                   </button>
@@ -579,10 +773,14 @@ export function TradeInForm() {
           </span>
         </label>
         {renderFieldErrors(fieldErrors.consent, "trade-consent-error")}
+        <TurnstileWidget
+          ref={turnstileRef}
+          onChange={setTurnstileToken}
+        />
         <div className="flex flex-col items-center gap-4 sm:flex-row">
           <button
             type="submit"
-            disabled={!agreed || pending}
+            disabled={!agreed || pending || uploadPending}
             className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-ink px-8 font-body text-button text-white transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-safe:active:scale-98 disabled:cursor-not-allowed disabled:bg-stone disabled:text-mist sm:w-auto"
           >
             <span>Request Valuation &amp; Offer</span>

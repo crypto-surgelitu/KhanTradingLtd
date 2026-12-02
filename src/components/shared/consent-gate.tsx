@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 // visitor opts in. This is the single interactive leaf for the contact form;
 // the form itself stays a Server Component.
 
-export function ConsentGate() {
+export function ConsentGate({ children }: { children?: ReactNode }) {
   const [agreed, setAgreed] = useState(false);
 
   return (
@@ -37,6 +37,7 @@ export function ConsentGate() {
           .
         </span>
       </label>
+      {children}
       <Button
         type="submit"
         variant="primary"

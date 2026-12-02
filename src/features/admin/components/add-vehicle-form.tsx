@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from "react";
 import Image from "next/image";
 import {
   Bold,
@@ -12,6 +19,7 @@ import {
   Italic,
   List,
   ListPlus,
+  LoaderCircle,
   PenLine,
   Plus,
   SlidersHorizontal,
@@ -19,16 +27,16 @@ import {
   Trash2,
   Upload,
   UploadCloud,
-  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { deletePhoto, uploadPhoto } from "@/features/documents/actions";
 
 // DESIGN.md Section 8 Admin Screen D — Add Vehicle form. The single client
-// leaf for this screen: file-upload UI, selects and dynamic fields. The page
-// around it stays a Server Component. All state below is the export's
-// designed demo state (SAMPLE) — no data is submitted anywhere yet.
+// leaf for this screen: photo uploads use the staff upload action; the other
+// fields and publish state remain the export's designed demo state (SAMPLE).
+// The page around it stays a Server Component.
 // TODO(KHANS TRADING Ltd / backend): wire to the vehicle create/update
-// server action in features/vehicles/actions.ts (docs/TASKS.md).
+// server action and attach the uploaded photo paths (docs/TASKS.md).
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -187,6 +195,26 @@ const demoPhotos = [
   },
 ];
 
+const MAX_VEHICLE_PHOTO_BYTES = 8 * 1024 * 1024;
+const ACCEPTED_VEHICLE_PHOTO_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
+type GalleryPhoto = {
+  id: string;
+  src: string;
+  alt: string;
+  cover: boolean;
+  fileName: string;
+  fileSize: string;
+  status?: "uploading" | "uploaded" | "error" | "deleting";
+  error?: string;
+  path?: string;
+  previewUrl?: string;
+};
+
 const featureOptions = [
   "Sunroof / Panoramic Roof",
   "Leather Upholstery",
@@ -203,6 +231,192 @@ const featureOptions = [
 ];
 
 export function AddVehicleForm() {
+  const [photos, setPhotos] = useState<GalleryPhoto[]>(() =>
+    demoPhotos.map((photo) => ({
+      ...photo,
+      id: photo.src,
+      fileName: photo.src.split("/").pop() ?? "Sample photo",
+      fileSize: "SAMPLE",
+    })),
+  );
+  const [uploadError, setUploadError] = useState("");
+  const [uploadPending, setUploadPending] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewUrls = useRef(new Set<string>());
+
+  useEffect(
+    () => () => {
+      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.current.clear();
+    },
+    [],
+  );
+
+  function handlePhotoSelection(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    void uploadPhotos(files).catch(() =>
+      setUploadError("Could not upload these photos. Please try again."),
+    );
+  }
+
+  async function uploadPhotos(files: File[]) {
+    if (files.length === 0) return;
+
+    const availableSlots = Math.max(0, 12 - photos.length);
+    if (availableSlots === 0) {
+      setUploadError("The gallery is full. Remove a photo before adding another.");
+      return;
+    }
+
+    setUploadError(
+      files.length > availableSlots
+        ? `Only ${availableSlots} more photo${availableSlots === 1 ? "" : "s"} fit in this gallery.`
+        : "",
+    );
+    setUploadPending(true);
+
+    try {
+      for (const file of files.slice(0, availableSlots)) {
+        const id = crypto.randomUUID();
+        const hasAllowedType = ACCEPTED_VEHICLE_PHOTO_TYPES.includes(file.type);
+        const previewUrl = hasAllowedType ? URL.createObjectURL(file) : "";
+
+        if (previewUrl) previewUrls.current.add(previewUrl);
+
+        const validationMessage = !hasAllowedType
+          ? "Choose a JPG, PNG, or WebP image."
+          : file.size > MAX_VEHICLE_PHOTO_BYTES
+            ? "Choose an image smaller than 8 MB."
+            : null;
+
+        const photo: GalleryPhoto = {
+          id,
+          src: previewUrl,
+          previewUrl,
+          alt: `Vehicle photo: ${file.name}`,
+          cover: false,
+          fileName: file.name,
+          fileSize: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+          status: validationMessage ? "error" : "uploading",
+          ...(validationMessage ? { error: validationMessage } : {}),
+        };
+        setPhotos((current) => [...current, photo]);
+
+        if (validationMessage) continue;
+
+        try {
+          const result = await uploadPhoto({
+            file,
+            purpose: "vehicle_photo",
+          });
+
+          if (!result.ok) {
+            setPhotos((current) =>
+              current.map((item) =>
+                item.id === id
+                  ? {
+                      ...item,
+                      status: "error",
+                      error:
+                        result.error.fieldErrors?.file?.[0] ??
+                        result.error.message,
+                    }
+                  : item,
+              ),
+            );
+          } else {
+            if (previewUrl && result.data.url) {
+              URL.revokeObjectURL(previewUrl);
+              previewUrls.current.delete(previewUrl);
+            }
+            setPhotos((current) =>
+              current.map((item) =>
+                item.id === id
+                  ? {
+                      ...item,
+                      src: result.data.url ?? item.src,
+                      previewUrl: result.data.url ? "" : item.previewUrl,
+                      path: result.data.path,
+                      status: "uploaded",
+                    }
+                  : item,
+              ),
+            );
+          }
+        } catch {
+          setPhotos((current) =>
+            current.map((item) =>
+              item.id === id
+                ? {
+                    ...item,
+                    status: "error",
+                    error: "Could not upload this photo. Please try again.",
+                  }
+                : item,
+            ),
+          );
+        }
+      }
+    } finally {
+      setUploadPending(false);
+    }
+  }
+
+  function handlePhotoDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    void uploadPhotos(Array.from(event.dataTransfer.files)).catch(() =>
+      setUploadError("Could not upload these photos. Please try again."),
+    );
+  }
+
+  async function removePhoto(photo: GalleryPhoto) {
+    if (photo.status === "uploading" || photo.status === "deleting") return;
+
+    if (photo.path) {
+      setPhotos((current) =>
+        current.map((item) =>
+          item.id === photo.id ? { ...item, status: "deleting" } : item,
+        ),
+      );
+      try {
+        const result = await deletePhoto({
+          path: photo.path,
+          purpose: "vehicle_photo",
+        });
+        if (!result.ok) {
+          setPhotos((current) =>
+            current.map((item) =>
+              item.id === photo.id
+                ? { ...item, status: "error", error: result.error.message }
+                : item,
+            ),
+          );
+          return;
+        }
+      } catch {
+        setPhotos((current) =>
+          current.map((item) =>
+            item.id === photo.id
+              ? {
+                  ...item,
+                  status: "error",
+                  error: "Could not remove this photo. Please try again.",
+                }
+              : item,
+          ),
+        );
+        return;
+      }
+    }
+
+    if (photo.previewUrl) {
+      URL.revokeObjectURL(photo.previewUrl);
+      previewUrls.current.delete(photo.previewUrl);
+    }
+    setPhotos((current) => current.filter((item) => item.id !== photo.id));
+  }
+
   return (
     <form className="flex flex-col gap-8" noValidate>
       <SectionCard
@@ -355,50 +569,93 @@ export function AddVehicleForm() {
         description="High-resolution 4:3 exterior, interior, and detail shots. Minimum 12 photos recommended."
         aside={
           <span className="inline-flex items-center rounded-full bg-stone/40 px-2.5 py-1 font-body text-caption text-slate">
-            5 of 12 uploaded
+            {photos.length} of 12 photos
           </span>
         }
       >
-        <div className="flex flex-col items-center gap-2 rounded-md border-2 border-dashed border-stone px-6 py-10 text-center">
+        <div
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={handlePhotoDrop}
+          className="flex flex-col items-center gap-2 rounded-md border-2 border-dashed border-stone px-6 py-10 text-center"
+        >
           <UploadCloud aria-hidden="true" className="size-8 text-mist" strokeWidth={1.5} />
           <p className="font-body text-body text-ink">
             Drag &amp; drop high-res photos here, or{" "}
             <button
               type="button"
+              onClick={() => fileInputRef.current?.click()}
               className="font-body text-body font-medium text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
             >
               browse files
             </button>
           </p>
           <p className="font-body text-caption text-slate">
-            Supports JPG, PNG, WEBP up to 25MB each. First photo will be
+            Supports JPG, PNG, WebP up to 8 MB each. First photo will be
             assigned as primary cover.
           </p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            aria-label="Upload vehicle photos"
+            disabled={uploadPending || photos.length >= 12}
+            onChange={handlePhotoSelection}
+            className="sr-only"
+          />
         </div>
 
+        {uploadError ? (
+          <p role="alert" className="font-body text-small text-danger">
+            {uploadError}
+          </p>
+        ) : null}
+
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {demoPhotos.map((photo) => (
-            <li key={photo.src} className="relative overflow-hidden rounded-md border border-stone">
+          {photos.map((photo) => (
+            <li key={photo.id} className="relative overflow-hidden rounded-md border border-stone">
               <div className="relative aspect-card">
-                <Image
-                  src={photo.src}
-                  alt={photo.alt}
-                  fill
-                  sizes="(min-width: 768px) 25vw, 50vw"
-                  className="object-cover"
-                />
+                {photo.src ? (
+                  <Image
+                    src={photo.src}
+                    alt={photo.alt}
+                    fill
+                    sizes="(min-width: 768px) 25vw, 50vw"
+                    unoptimized
+                    className="object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center bg-ivory text-mist">
+                    <UploadCloud aria-hidden="true" className="size-8" strokeWidth={1.5} />
+                  </div>
+                )}
                 <span
                   aria-hidden="true"
                   className="absolute left-2 top-2 flex size-8 items-center justify-center rounded-full bg-white/90 text-slate"
                 >
                   <GripVertical className="size-4" strokeWidth={1.5} />
                 </span>
+                {photo.status === "uploading" ? (
+                  <span
+                    role="status"
+                    className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-ink/80 p-2 font-body text-caption text-white"
+                  >
+                    <LoaderCircle aria-hidden="true" className="size-4 animate-spin" strokeWidth={1.5} />
+                    Uploading…
+                  </span>
+                ) : null}
                 <button
                   type="button"
-                  aria-label={`Remove ${photo.alt.split(" ").slice(0, 3).join(" ")} photo`}
-                  className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-white/90 text-slate transition-colors hover:text-danger"
+                  aria-label={`Remove ${photo.fileName}`}
+                  disabled={photo.status === "uploading" || photo.status === "deleting"}
+                  onClick={() => void removePhoto(photo)}
+                  className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-white/90 text-slate transition-colors hover:text-danger disabled:cursor-not-allowed disabled:text-mist"
                 >
-                  <Trash2 aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                  {photo.status === "deleting" ? (
+                    <LoaderCircle aria-hidden="true" className="size-4 animate-spin" strokeWidth={1.5} />
+                  ) : (
+                    <Trash2 aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                  )}
                 </button>
               </div>
               <div className="p-2">
@@ -409,37 +666,39 @@ export function AddVehicleForm() {
                 ) : (
                   <button
                     type="button"
+                    onClick={() =>
+                      setPhotos((current) =>
+                        current.map((item) => ({
+                          ...item,
+                          cover: item.id === photo.id,
+                        })),
+                      )
+                    }
                     className="min-h-11 rounded-sm border border-ink px-3 font-body text-caption font-medium text-ink transition-colors hover:bg-ink hover:text-white"
                   >
                     Set as cover
                   </button>
                 )}
+                <p className="mt-1 truncate font-body text-caption text-slate">
+                  {photo.fileName} · {photo.fileSize}
+                </p>
+                {photo.status === "error" && photo.error ? (
+                  <p role="alert" className="mt-1 font-body text-caption text-danger">
+                    {photo.error}
+                  </p>
+                ) : null}
               </div>
             </li>
           ))}
-
-          <li className="flex flex-col justify-between gap-2 rounded-md border border-stone p-3">
-            <div className="flex items-start justify-between gap-2">
-              <p className="truncate font-body text-caption text-ink">engine_bay...05.jpg</p>
-              <button
-                type="button"
-                aria-label="Cancel upload"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full text-slate transition-colors hover:text-danger"
-              >
-                <X aria-hidden="true" className="size-4" strokeWidth={1.5} />
-              </button>
-            </div>
-            <div className="flex flex-col gap-1">
-              <p className="font-body text-caption text-slate">Uploading... 68%</p>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-stone">
-                <div className="h-full w-2/3 rounded-full bg-ink" />
-              </div>
-              <p className="font-body text-caption text-mist">4.2 MB / 6.1 MB</p>
-            </div>
-          </li>
         </ul>
 
-        <Button type="button" variant="secondary" className="self-start">
+        <Button
+          type="button"
+          variant="secondary"
+          className="self-start"
+          disabled={uploadPending || photos.length >= 12}
+          onClick={() => fileInputRef.current?.click()}
+        >
           <Plus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
           Add photos
         </Button>

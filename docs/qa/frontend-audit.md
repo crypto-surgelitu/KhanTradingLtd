@@ -146,6 +146,16 @@ Audit positives for these files (verified, no issue): zero arbitrary Tailwind va
 
 Semantic HTML review of the latest UI commit: no new semantic HTML violations identified. The mobile admin navigation uses a native `<details>/<summary>` disclosure, and the cookie-policy table is wrapped for horizontal overflow.
 
+### 2026-12-02 audit — Phase 4b public lead-capture forms (uncommitted working-tree edits)
+| File | Line | Rule Violated | Description | Status |
+|------|------|---------------|-------------|--------|
+| src/features/booking/components/booking-form.tsx | 149 | Correctness / data contract | `vehicleId: params.id ?? ""` sends the route **slug** as `vehicleId`; `submitBooking` looks up `prisma.vehicle.findUnique({ where: { id } })` against PKs like `veh_001`, so the lookup always fails and every booking returns "That vehicle is no longer listed." — the booking form can never succeed on a real vehicle. No slug→id resolver exists (`src/lib/vehicles.ts` only has `getVehicleBySlug`). Severity: HIGH. | OPEN |
+| src/features/contact/components/contact-form.tsx; src/features/trade-in/components/trade-in-form.tsx; src/features/booking/components/booking-form.tsx | 255; 171; 175 | Accessibility / focus management | On success the form is replaced by `<article role="status">` with no focus move — keyboard focus drops to `<body>` when the submit button unmounts; screen-reader announcement relies solely on the implicit live region. Severity: MEDIUM. | OPEN |
+| src/features/contact/components/contact-form.tsx | 56-58, 249 | Consistency / UX (pending state) | `ConsentGate` only honours `disabled={!agreed}` and has no `pending` prop, so the contact submit button stays visually enabled with no pending feedback while the action runs (double-submit is still guarded by `if (pending) return`); trade-in and booking disable on pending. Severity: MEDIUM. | OPEN |
+| src/features/booking/components/booking-form.tsx | 204-205 | React correctness | `extraMessages.map((message) => <p key={message}>)` keys on message text; duplicate backend field-error messages would collide. Severity: LOW. | OPEN |
+| src/features/contact/components/contact-form.tsx; src/features/trade-in/components/trade-in-form.tsx; src/features/booking/components/booking-form.tsx | consent links | Routing (pre-existing) | Consent lines link to `/privacy`, but the page lives at `/privacy-policy` with no redirect — the link 404s. Same root cause as the CRITICAL privacy row above; the forms are new link sources. Severity: LOW (duplicate of the privacy completeness row). | OPEN (cross-ref: privacy-policy row) |
+| src/features/contact/components/contact-form.tsx; src/features/trade-in/components/trade-in-form.tsx | — | Data contract (documented) | Contact `vehicle`/`interest` and trade-in `intent_type`, `transmission`, `fuel`, `condition`, `photos`, etc. are collected by the UI but not sent (schemas are `.strict()`). Documented gaps in `docs/TASKS.md` Phase 4b note and schema comments. Severity: INFO. | INFO (documented in TASKS.md) |
+
 ## 1. Completeness Check
 | Route | Expected File Path | Status |
 |-------|--------------------|--------|
@@ -423,3 +433,44 @@ Read-only audit of "Remove contact immediate-assistance block": `src/app/(public
 ### Verdict
 
 **PASS.** No CRITICAL or HIGH findings. The removal is clean: zero dangling references, no layout gaps, token-only classes, semantic structure and heading order intact, comment accurate, metadata/routing untouched. The 2 LOW rows above are pre-existing spacing and an owner-owned spec line — neither blocks the change.
+
+---
+
+## Phase 4b public lead-capture forms — 2026-12-02 (uncommitted working-tree edits)
+
+Read-only audit of the three forms wired to backend server actions: `src/features/contact/components/contact-form.tsx`, `src/features/trade-in/components/trade-in-form.tsx`, `src/features/booking/components/booking-form.tsx`. Cross-checked against `src/features/{contact,trade-in,booking}/{schemas,actions}.ts`, `src/components/shared/consent-gate.tsx`, `src/server/validation.ts`, `src/server/action-contract.ts`, `src/lib/vehicles.ts`, `src/app/(public)/vehicles/[id]/page.tsx`, `docs/TASKS.md` (Phase 4b DONE note). No source files were modified by this auditor.
+
+### Verdict
+
+**PASS WITH FINDINGS.** 0 CRITICAL, 1 HIGH, 2 MEDIUM, 3 LOW/INFO. `pnpm typecheck` and `pnpm lint` both pass in this session.
+
+### Findings
+
+| # | Severity | File | Line(s) | Rule Violated | Description | Status |
+|---|----------|------|---------|---------------|-------------|--------|
+| 1 | HIGH | src/features/booking/components/booking-form.tsx | 149 | Correctness / data contract | `vehicleId: params.id ?? ""` sends the **route slug** as `vehicleId`. The `/vehicles/[id]` param is a slug (`page.tsx` resolves via `getVehicleBySlug`; `vehicleIdSchema` in `booking/schemas.ts` allows `[a-z0-9-]{1,120}`, so a slug passes `recordId` validation), but `submitBooking` then does `prisma.vehicle.findUnique({ where: { id } })` against PKs of the form `veh_001`. The lookup always misses, `isRecordNotFoundError` maps to "That vehicle is no longer listed.", and **every booking submitted from a real vehicle detail page fails**. No slug→id resolver exists (`src/lib/vehicles.ts` only exports `getVehicleBySlug`). Fix requires either a slug lookup in the action (backend handoff — `actions.ts` is backend-owned per AGENTS.md Section 4) or resolving slug→id before submit. | OPEN |
+| 2 | MEDIUM | contact-form.tsx, trade-in-form.tsx, booking-form.tsx | contact 255, trade-in 171, booking 175 | Accessibility / focus management | On success the form is replaced by `<article role="status">` with no focus move. `role="status"` announces politely, but keyboard focus is left on the removed submit button (falls to `<body>`), so keyboard/SR users lose their place and receive no focused confirmation. Should move focus to the success container (e.g. `tabIndex={-1}` + `.focus()`), or render the success panel alongside rather than replacing the form's focus context. | OPEN |
+| 3 | MEDIUM | contact-form.tsx | 56-58, 249 | Consistency / UX (pending state) | `ConsentGate` renders the submit button and only honours `disabled={!agreed}` — it has no `pending` prop. The contact form guards double-submit with `if (pending) return`, but the button stays visually enabled and shows no pending feedback while the action runs, unlike trade-in (`disabled={!agreed \|\| pending}`) and booking (same). Comment at line 56 documents the limitation; either extend `ConsentGate` with a `pending` prop or accept the deviation knowingly. | OPEN |
+| 4 | LOW | booking-form.tsx | 204-205 | React correctness | `extraMessages.map((message) => <p key={message}>)` keys on message text — duplicate backend field-error messages would collide and React would warn/drop one. Key on field name (`Object.entries(fieldErrors)` already provides it) instead. | OPEN |
+| 5 | LOW | contact-form.tsx, trade-in-form.tsx, booking-form.tsx (consent links) | consent gate usage | Routing (pre-existing) | All three consent lines link to `/privacy`, but the page lives at `/privacy-policy` with no redirect — link 404s. Cross-references the existing CRITICAL completeness row in Active Issues (privacy-policy page row); same root cause, surfaced here because the forms are new link sources. | OPEN (dup of Active Issues privacy row) |
+| 6 | INFO | contact-form.tsx, trade-in-form.tsx | — | Data contract (documented) | Contact `vehicle`/`interest` and trade-in `intent_type`, `transmission`, `fuel`, `condition`, `photos`, etc. are collected by the UI but not sent (schemas are `.strict()`). Documented gaps in `docs/TASKS.md` Phase 4b note and in the schema comments — not defects, recorded for completeness. | INFO (documented in TASKS.md) |
+
+### Verified clean (no issue)
+
+- **Design tokens (check 2):** grep for arbitrary Tailwind values (`[...]`) and hex colours in all three files → zero matches. Classes are token-based (`bg-ivory`, `text-champagne-dark`, `border-stone`, `bg-danger/10`); `has-[:checked]`/`peer-checked` patterns match repo conventions.
+- **Accessibility wiring (check 4):** every input has a visible `<label htmlFor>`; `renderFieldErrors` sets matching `id` + `aria-describedby` + `aria-invalid` in all three forms; trade-in groups use `<fieldset>/<legend>`; consent checkbox is labelled (`name="consent"` bound); icons are `aria-hidden`; errors use `role="alert"`/`role="status"` with text (never colour alone).
+- **Routing/imports (check 3):** all imports resolve (`ConsentGate`, `submitEnquiry`/`submitSellSubmission`/`submitBooking`, schemas); `pnpm typecheck` exit 0; `pnpm lint` clean in this session.
+- **React correctness (check 5):** all three guard `if (pending) return` before dispatch; state updates are functional; no hook-order issues; consent gating (`disabled={!agreed}`) present on all three submit paths.
+- **Semantic HTML (check 1):** forms use `<form noValidate>`, success states use `<article role="status">`, no div-soup landmarks; single `<main>` comes from `(public)/layout.tsx`.
+- **Contract match (check 6):** payloads match `.strict()` Zod schemas field-for-field; unsent fields are the documented gaps in Finding 6, not silent drops.
+
+### Verification
+
+- `pnpm typecheck` → exit 0.
+- `pnpm lint` → exit 0 ("No ESLint warnings or errors").
+- `pnpm test` / `pnpm build` → not run this pass (no test files in repo; audit is read-only static review).
+- Not run: browser/breakpoint QA (one-shot static audit; no verification round).
+
+### Verdict detail
+
+The wiring is well-structured — validation, consent gating, pending guards and error rendering are consistently applied. Finding 1 (slug sent as `vehicleId`) is the one functional blocker: the booking form cannot succeed against real data until slug→id resolution is handled (likely a backend handoff, since `booking/actions.ts` is backend-owned). Findings 2-3 are a11y/UX polish; 4-5 are low-risk correctness/hygiene; 6 is documented, not a defect.

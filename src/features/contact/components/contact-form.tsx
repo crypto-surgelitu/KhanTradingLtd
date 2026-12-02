@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle } from "lucide-react";
 import { ConsentGate } from "@/components/shared/consent-gate";
+import {
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/shared/turnstile-widget";
 import { submitEnquiry } from "@/features/contact/actions";
 
 // DESIGN.md Screen 5 contact form: labelled fields with standardized vertical
@@ -41,10 +45,12 @@ function renderFieldErrors(messages: string[] | undefined, id: string) {
 }
 
 export function ContactForm() {
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmationId, setConfirmationId] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
   const extraMessages = Object.entries(fieldErrors)
     .filter(([key]) => !INLINE_FIELDS.includes(key))
@@ -69,6 +75,7 @@ export function ContactForm() {
         email: String(data.get("email") ?? ""),
         message: String(data.get("message") ?? ""),
         consent: data.get("consent") === "on",
+        ...(turnstileToken ? { turnstileToken } : {}),
         // No vehicleId: /contact is not reached from a vehicle page, so there
         // is no real Vehicle.id to offer — the free-text input is not one.
       });
@@ -84,6 +91,7 @@ export function ContactForm() {
       // transport failure.
       setFormError("We could not send your message. Please try again.");
     } finally {
+      turnstileRef.current?.reset();
       setPending(false);
     }
   }
@@ -246,7 +254,12 @@ export function ContactForm() {
               </div>
             </div>
 
-            <ConsentGate />
+            <ConsentGate>
+              <TurnstileWidget
+                ref={turnstileRef}
+                onChange={setTurnstileToken}
+              />
+            </ConsentGate>
           </form>
         </div>
       )}
