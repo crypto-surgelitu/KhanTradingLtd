@@ -1,10 +1,16 @@
 import 'server-only';
 
-import type { DealStage, Prisma } from '@prisma/client';
+import type { DealStage, Prisma, VehicleStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { formatCurrency } from '@/lib/format';
-import type { DealCard, DealColumn, DealsStatCard } from '@/features/admin/mocks';
+import type {
+  DealCard,
+  DealColumn,
+  DealsStatCard,
+  DealStageStep,
+} from '@/features/admin/mocks';
 import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
+import { recordId } from '@/server/validation';
 
 // Phase 7b — real deals pipeline queries (DESIGN.md Section 8, Admin Screen G).
 // Return shapes mirror `dealsBoard` and `dealsStatCards` in
@@ -242,5 +248,293 @@ export async function getDealsStats(): Promise<DealsStatCard[]> {
     ];
   } catch {
     return ZERO_DEALS_STATS;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Deal detail (Admin Screen H, Phase 9a) — honest DealDetail contract
+// ---------------------------------------------------------------------------
+
+// The mock `dealDetail` in src/features/admin/mocks.ts is an `as const`
+// literal with no named type, so the interface below mirrors its top-level
+// keys field-for-field (same names, same value unions where they exist) and
+// fills them with real `deals` data only. Keys with no backing column
+// (payments ledger, timeline, staff roles, compliance lists) render honest
+// empty/'—' values instead of the mock's SAMPLE content (AGENTS.md
+// Section 2: no fabrication).
+type DealDetailTone = 'ink' | 'success' | 'info' | 'champagne-dark';
+type DealDetailNoteTone = 'mist' | 'success' | 'slate' | 'warning';
+type DealDetailTimelineTone = 'champagne' | 'graphite' | 'success' | 'slate';
+
+export type DealDetailMetric = {
+  label: string;
+  amount: string;
+  tone: DealDetailTone;
+  note: string;
+  noteTone: DealDetailNoteTone;
+};
+
+export type DealDetailLedgerEntry = {
+  description: string;
+  reference: string;
+  date: string;
+  status: string;
+  statusTone: DealDetailTone;
+  amount: string;
+  amountTone: 'ink' | 'success' | 'info' | 'slate' | 'champagne-dark';
+};
+
+export type DealDetailTimelineEntry = {
+  title: string;
+  when: string;
+  note: string;
+  tone: DealDetailTimelineTone;
+};
+
+export type DealDetail = {
+  reference: string;
+  breadcrumbTitle: string;
+  status: string;
+  created: string;
+  advisor: { initials: string; name: string; role: string };
+  metrics: DealDetailMetric[];
+  stages: DealStageStep[];
+  customer: {
+    initials: string;
+    name: string;
+    role: string;
+    location: string;
+    badge: string;
+    kraPin: string;
+    kraNote: string;
+    idNumber: string;
+    idNote: string;
+    phone: string;
+    phoneHref: string;
+    whatsappHref: string;
+    email: string;
+    previous: string;
+    profileHref: string;
+  };
+  vehicle: {
+    id: string;
+    title: string;
+    edition: string;
+    stock: string;
+    reg: string;
+    mileage: string;
+    engine: string;
+    bay: string;
+    vin: string;
+    asking: string;
+    discountNote: string;
+    contract: string;
+    status: string;
+    compliance: string[];
+    image: string;
+    imageAlt: string;
+  };
+  ledger: DealDetailLedgerEntry[];
+  ledgerTotals: {
+    paymentsInTransit: string;
+    remaining: string;
+    remainingNote: string;
+    auditNote: string;
+  };
+  timelineCount: string;
+  timeline: DealDetailTimelineEntry[];
+};
+
+const DEAL_DETAIL_INCLUDE = {
+  customer: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      kraPin: true,
+      vip: true,
+    },
+  },
+  vehicle: {
+    select: {
+      id: true,
+      year: true,
+      make: true,
+      model: true,
+      trim: true,
+      mileage: true,
+      vin: true,
+      price: true,
+      status: true,
+      images: true,
+    },
+  },
+  assignedToUser: { select: { name: true } },
+} as const;
+
+type DealDetailWithRelations = Prisma.DealGetPayload<{
+  include: typeof DEAL_DETAIL_INCLUDE;
+}>;
+
+const VEHICLE_STATUS_LABEL: Record<VehicleStatus, string> = {
+  AVAILABLE: 'In Stock',
+  RESERVED: 'Reserved',
+  SOLD: 'Sold',
+  PENDING: 'Incoming',
+};
+
+function shortDate(iso: Date): string {
+  return iso.toLocaleDateString('en-KE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function mapDealDetail(deal: DealDetailWithRelations): DealDetail {
+  const stageIndex = Math.max(
+    0,
+    DEAL_STAGES.findIndex(({ stage }) => stage === deal.stage),
+  );
+  const stageTitle = DEAL_STAGES[stageIndex].title;
+  const vehicleTitle =
+    `${deal.vehicle.year} ${deal.vehicle.make} ${deal.vehicle.model}` +
+    (deal.vehicle.trim ? ` ${deal.vehicle.trim}` : '');
+  const reference = `#${deal.reference ?? deal.id}`;
+  const advisorName = deal.assignedToUser?.name?.trim();
+
+  return {
+    reference,
+    breadcrumbTitle: `Deal ${reference} (${vehicleTitle})`,
+    status: deal.onHold ? `${stageTitle} (On hold)` : stageTitle,
+    created: `Created ${shortDate(deal.createdAt)}`,
+    advisor: advisorName
+      ? { initials: initials(advisorName), name: advisorName, role: 'Assigned staff' }
+      : { initials: '—', name: 'Unassigned', role: '' },
+    metrics: [
+      {
+        label: 'Agreed Deal Price',
+        amount: formatCurrency(Number(deal.agreedPrice ?? 0)),
+        tone: 'ink',
+        note: 'Agreed price on this deal',
+        noteTone: 'mist',
+      },
+      {
+        label: 'Deposit Recorded',
+        amount: formatCurrency(Number(deal.depositPaid)),
+        tone: Number(deal.depositPaid) > 0 ? 'success' : 'ink',
+        note:
+          Number(deal.depositPaid) > 0 ? 'Deposit recorded' : 'No deposit recorded',
+        noteTone: Number(deal.depositPaid) > 0 ? 'success' : 'slate',
+      },
+      {
+        label: 'Financing',
+        amount: '—',
+        tone: 'info',
+        note: 'Not recorded yet',
+        noteTone: 'slate',
+      },
+      {
+        label: 'Outstanding Balance',
+        amount: formatCurrency(Number(deal.balanceDue)),
+        tone: 'champagne-dark',
+        note: 'Remaining balance',
+        noteTone: 'warning',
+      },
+    ],
+    // No stage-change log exists, so per-stage dates are honestly '—' and
+    // only the current stage is marked active.
+    stages: DEAL_STAGES.map(({ title }, index) => ({
+      n: String(index + 1),
+      label: `${index + 1}. ${title}`,
+      note:
+        index < stageIndex ? '—' : index === stageIndex ? 'Active Stage' : 'Pending',
+      state:
+        index < stageIndex ? 'done' : index === stageIndex ? 'active' : 'pending',
+    })),
+    customer: {
+      initials: initials(deal.customer.name),
+      name: deal.customer.name,
+      role: '',
+      location: '—',
+      badge: deal.customer.vip ? 'VIP Client' : '—',
+      kraPin: deal.customer.kraPin ?? '—',
+      kraNote: '—',
+      idNumber: '—',
+      idNote: '—',
+      phone: deal.customer.phone,
+      phoneHref: `tel:${deal.customer.phone.replace(/[^+\d]/g, '')}`,
+      whatsappHref: `https://wa.me/${deal.customer.phone.replace(/\D/g, '')}`,
+      email: deal.customer.email ?? '—',
+      previous: '—',
+      profileHref: `/admin/customers/${deal.customer.id}`,
+    },
+    vehicle: {
+      id: deal.vehicle.id,
+      title: vehicleTitle,
+      edition: deal.vehicle.trim ?? '—',
+      stock: '—',
+      reg: '—',
+      mileage:
+        deal.vehicle.mileage === null
+          ? 'Not recorded'
+          : `${deal.vehicle.mileage.toLocaleString('en-KE')} km`,
+      engine: '—',
+      bay: '—',
+      vin: deal.vehicle.vin ?? '—',
+      asking:
+        deal.vehicle.price === null
+          ? 'Ask for price'
+          : formatCurrency(Number(deal.vehicle.price)),
+      discountNote: '—',
+      contract:
+        deal.agreedPrice === null
+          ? 'Ask for price'
+          : formatCurrency(Number(deal.agreedPrice)),
+      status: VEHICLE_STATUS_LABEL[deal.vehicle.status],
+      compliance: [],
+      image: deal.vehicle.images[0] ?? '',
+      imageAlt: vehicleTitle,
+    },
+    // No payments table exists, so the ledger is honestly empty and the
+    // totals come from the deal's own deposit/balance columns.
+    ledger: [],
+    ledgerTotals: {
+      paymentsInTransit: formatCurrency(Number(deal.depositPaid)),
+      remaining: formatCurrency(Number(deal.balanceDue)),
+      remainingNote: 'Payable per the agreed terms',
+      auditNote: '—',
+    },
+    // No updates table exists, so the timeline is honestly empty.
+    timelineCount: '0 events logged',
+    timeline: [],
+  };
+}
+
+const dealIdSchema = recordId('Select a valid deal.');
+
+/**
+ * A single deal with its customer and vehicle, mapped to the `dealDetail`
+ * mock shape (Admin Screen H). Returns `null` for non-staff callers, invalid
+ * ids, missing/soft-deleted rows or a database failure — callers render their
+ * empty state. Keys with no backing table are honestly empty, never faked.
+ */
+export async function getDealById(id: unknown): Promise<DealDetail | null> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return null;
+
+  const parsed = dealIdSchema.safeParse(id);
+  if (!parsed.success) return null;
+
+  try {
+    const deal = await prisma.deal.findFirst({
+      where: { id: parsed.data, deletedAt: null },
+      include: DEAL_DETAIL_INCLUDE,
+    });
+
+    return deal ? mapDealDetail(deal) : null;
+  } catch {
+    return null;
   }
 }

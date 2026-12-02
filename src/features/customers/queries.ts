@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { formatCurrency } from '@/lib/format';
 import type { CustomerRow } from '@/features/admin/mocks';
 import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
+import { recordId } from '@/server/validation';
 
 // Phase 7b — real customer directory queries (DESIGN.md Section 8, Admin
 // Screen J). The row shape mirrors `customerRows` in
@@ -287,5 +288,112 @@ export async function getCustomerStats(): Promise<CustomerStat[]> {
     ];
   } catch {
     return ZERO_CUSTOMER_STATS;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Customer detail (Admin Screen J, Phase 9a)
+// ---------------------------------------------------------------------------
+
+// There is no `customerDetail` mock type — `mocks.ts` has `customerDetail*`
+// const literals for the SAMPLE profile screen but no named shape for a real
+// record. `CustomerDetail` is therefore defined locally from the actual
+// `Customer` model fields plus its deals relation (DESIGN.md Section 7).
+// Nothing below is fabricated: every field comes from the live row, and
+// values the schema cannot hold are omitted rather than invented.
+
+export type CustomerDetailDeal = {
+  id: string;
+  reference: string;
+  vehicle: string;
+  stage: string;
+  agreedPrice: string;
+};
+
+export type CustomerDetail = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  kraPin: string;
+  vip: boolean;
+  source: string;
+  tags: string[];
+  notificationPrefs: string[];
+  createdAt: string;
+  dealCount: number;
+  lifetimeValue: string;
+  deals: CustomerDetailDeal[];
+};
+
+const customerIdSchema = recordId('Select a valid customer.');
+
+/**
+ * A single customer with their deal list, built from the `Customer` model
+ * (Admin Screen J detail). Returns `null` for non-staff callers, invalid
+ * ids, missing/soft-deleted rows or a database failure — callers render
+ * their empty state. Personal data leaves the server only after the staff
+ * check passes (Kenya DPA 2019, AGENTS.md Section 8).
+ */
+export async function getCustomerById(
+  id: unknown,
+): Promise<CustomerDetail | null> {
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return null;
+
+  const parsed = customerIdSchema.safeParse(id);
+  if (!parsed.success) return null;
+
+  try {
+    const customer = await prisma.customer.findFirst({
+      where: { id: parsed.data, deletedAt: null },
+      include: {
+        deals: {
+          where: { deletedAt: null },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            reference: true,
+            stage: true,
+            agreedPrice: true,
+            vehicle: { select: { year: true, make: true, model: true } },
+          },
+        },
+      },
+    });
+
+    if (!customer) return null;
+
+    const lifetime = customer.deals.reduce(
+      (sum, deal) => sum + Number(deal.agreedPrice ?? 0),
+      0,
+    );
+
+    return {
+      id: customer.id,
+      name: customer.name,
+      email: customer.email ?? '',
+      phone: customer.phone,
+      kraPin: customer.kraPin ?? '',
+      vip: customer.vip,
+      source: SOURCE_LABEL[customer.source ?? 'WEBSITE'],
+      tags: customer.tags,
+      notificationPrefs: customer.notificationPrefs,
+      createdAt: customer.createdAt.toISOString(),
+      dealCount: customer.deals.length,
+      lifetimeValue: lifetime === 0 ? 'KSh 0' : formatCurrency(lifetime),
+      deals: customer.deals.map((deal) => ({
+        id: deal.id,
+        reference: deal.reference ?? deal.id,
+        vehicle: `${deal.vehicle.year} ${deal.vehicle.make} ${deal.vehicle.model}`,
+        stage: deal.stage,
+        agreedPrice:
+          deal.agreedPrice === null
+            ? 'Ask for price'
+            : formatCurrency(Number(deal.agreedPrice)),
+      })),
+    };
+  } catch {
+    return null;
   }
 }
