@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/layout/admin-shell";
 import { DealsBoard } from "@/features/admin/components/deals-board";
 import { DealsSummary } from "@/features/admin/components/deals-summary";
 import { DealsToolbar } from "@/features/admin/components/deals-toolbar";
+import { getDealsPipeline, getDealsStats } from "@/features/deals/queries";
 import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
@@ -14,12 +15,15 @@ export const metadata: Metadata = {
 };
 
 // DESIGN.md Section 8 Admin Screen G — Deals Pipeline. Server Component with
-// the shared admin shell; board data is the labelled SAMPLE mock in
-// features/admin/mocks.ts. Drag-and-drop and the row action menus are not
-// wired yet (presentational board).
+// the shared admin shell; board and summary data come from the live DB via
+// src/features/deals/queries.ts (staff-checked per AGENTS.md Section 8). The
+// toolbar filters and the New Deal action stay presentational — no create /
+// move form exists yet (docs/TASKS.md).
 
 export default async function AdminDealsPage() {
   await requireStaff();
+
+  const [stats, columns] = await Promise.all([getDealsStats(), getDealsPipeline()]);
 
   return (
     <AdminShell current="/admin/deals">
@@ -46,9 +50,9 @@ export default async function AdminDealsPage() {
         </span>
       </div>
 
-      <DealsSummary />
+      <DealsSummary cards={stats} />
       <DealsToolbar />
-      <DealsBoard />
+      <DealsBoard columns={columns} />
     </AdminShell>
   );
 }

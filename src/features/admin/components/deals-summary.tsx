@@ -1,9 +1,10 @@
 import { ClipboardCheck, Layers, ListChecks, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { dealsStatCards, type DealsStatCard } from "@/features/admin/mocks";
+import type { DealsStatCard } from "@/features/admin/mocks";
 
 // DESIGN.md Screen G summary strip: four stat cards, each with a primary
-// metric and a secondary metric.
+// metric and a secondary metric. Cards are real pipeline stats from
+// getDealsStats (shape: DealsStatCard).
 
 const statIcons: Record<DealsStatCard["icon"], React.ElementType> = {
   layers: Layers,
@@ -12,10 +13,10 @@ const statIcons: Record<DealsStatCard["icon"], React.ElementType> = {
   task: ListChecks,
 };
 
-export function DealsSummary() {
+export function DealsSummary({ cards }: { cards: DealsStatCard[] }) {
   return (
     <section aria-label="Deals summary" className="grid grid-cols-1 gap-6 pb-8 sm:grid-cols-2 xl:grid-cols-4">
-      {dealsStatCards.map((card) => {
+      {cards.map((card) => {
         const Icon = statIcons[card.icon];
         return (
           <article

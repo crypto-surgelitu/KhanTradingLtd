@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { CustomersTable } from "@/features/admin/components/customers-table";
 import { CustomersToolbar } from "@/features/admin/components/customers-toolbar";
+import { getCustomerStats, getCustomersDirectory } from "@/features/customers/queries";
 import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
@@ -13,12 +14,18 @@ export const metadata: Metadata = {
 };
 
 // DESIGN.md Section 8 Admin Screen J — Customers (list). Server Component
-// with the shared admin shell; row data is the labelled SAMPLE mock in
-// features/admin/mocks.ts. Filters, search and pagination are presentational
-// native controls pending the customers query (docs/TASKS.md).
+// with the shared admin shell; rows and stats come from the live DB via
+// src/features/customers/queries.ts (staff-checked per AGENTS.md Section 8).
+// Filters, search and the Add Customer action stay presentational — no
+// customer form exists yet (docs/TASKS.md).
 
 export default async function AdminCustomersPage() {
   await requireStaff();
+
+  const [stats, directory] = await Promise.all([
+    getCustomerStats(),
+    getCustomersDirectory(),
+  ]);
 
   return (
     <AdminShell current="/admin/customers" topBarTitle="Customers Directory">
@@ -32,8 +39,14 @@ export default async function AdminCustomersPage() {
         <span className="font-medium text-ink">Customers Directory</span>
       </nav>
 
-      <CustomersToolbar />
-      <CustomersTable />
+      <CustomersToolbar stats={stats} />
+      <CustomersTable
+        rows={directory.items}
+        total={directory.total}
+        page={directory.page}
+        limit={directory.limit}
+        pageCount={directory.pageCount}
+      />
     </AdminShell>
   );
 }

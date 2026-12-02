@@ -11,12 +11,18 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { customersFilterOptions, customersStats } from "@/features/admin/mocks";
+import { customersFilterOptions } from "@/features/admin/mocks";
+import type { CustomerStat } from "@/features/customers/queries";
 
 // DESIGN.md Screen J directory header: KRA chip, H1, summary cards and the
-// search / export / add / filter toolbar. Controls are presentational native
-// elements — TODO(KHANS TRADING Ltd / backend): wire to the customers list
-// query contract in docs/TASKS.md.
+// search / export / add / filter toolbar. The summary cards are real stats
+// from getCustomerStats (shape: CustomerStat); the controls stay presentational
+// native elements — TODO(KHANS TRADING Ltd / backend): wire to the customers
+// list query contract in docs/TASKS.md.
+// TODO(backend): real filter counts — the counts embedded in the
+// customersFilterOptions labels below ("With Open Deal (24)") are SAMPLE mock
+// values; the customers queries provide no per-filter counts, so the labels
+// are deliberately left untouched (never fabricated).
 
 const statIcons: Record<string, React.ElementType> = {
   users: Users,
@@ -28,7 +34,7 @@ const statIcons: Record<string, React.ElementType> = {
 const selectClasses =
   "h-11 w-full appearance-none rounded-sm border border-stone bg-white px-3 font-body text-small text-ink shadow-sm transition-colors hover:border-slate/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
-export function CustomersToolbar() {
+export function CustomersToolbar({ stats }: { stats: CustomerStat[] }) {
   return (
     <div className="flex flex-col gap-6 pb-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -50,7 +56,7 @@ export function CustomersToolbar() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        {customersStats.map((stat) => {
+        {stats.map((stat) => {
           const Icon = statIcons[stat.icon] ?? Users;
           return (
             <article

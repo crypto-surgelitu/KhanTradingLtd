@@ -1,15 +1,16 @@
 import { DealCard } from "@/features/admin/components/deal-card";
-import { dealsBoard } from "@/features/admin/mocks";
+import type { DealColumn } from "@/features/admin/mocks";
 
 // DESIGN.md Screen G kanban board: one region per pipeline stage with its
 // count, portfolio value and deal cards. Columns scroll horizontally on
-// small screens (task allowance).
+// small screens (task allowance). Columns are real pipeline data from
+// getDealsPipeline (shape: DealColumn).
 
-export function DealsBoard() {
+export function DealsBoard({ columns }: { columns: DealColumn[] }) {
   return (
     <section aria-label="Deals pipeline board" className="overflow-x-auto pb-14 sm:pb-18 lg:pb-24">
       <div className="flex min-w-max gap-6">
-        {dealsBoard.map((column) => (
+        {columns.map((column) => (
           <div
             key={column.id}
             role="region"

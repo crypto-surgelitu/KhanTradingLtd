@@ -12,11 +12,12 @@ import {
   Users,
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { customerRows, customersFilterOptions, type CustomerRow } from "@/features/admin/mocks";
+import { customersFilterOptions, type CustomerRow } from "@/features/admin/mocks";
 
 // DESIGN.md Screen J customer table with per-row identity, contact,
 // attribution, activity, deals, value and tags. Renders as stacked cards on
-// mobile (task requirement) and a semantic table from md.
+// mobile (task requirement) and a semantic table from md. Rows, range and
+// pagination come from getCustomersDirectory (shape: CustomerRow).
 
 const sourceIcons: Record<CustomerRow["sourceIcon"], React.ElementType> = {
   globe: Globe,
@@ -25,6 +26,29 @@ const sourceIcons: Record<CustomerRow["sourceIcon"], React.ElementType> = {
   message: MessageCircle,
   plane: Plane,
 };
+
+/** First, last and neighbouring page numbers with ellipsis gaps. */
+function pageItems(page: number, pageCount: number): (number | "ellipsis")[] {
+  const wanted = [1, page - 1, page, page + 1, pageCount]
+    .filter((value, index, all) => all.indexOf(value) === index)
+    .filter((value) => value >= 1 && value <= pageCount)
+    .sort((a, b) => a - b);
+  const items: (number | "ellipsis")[] = [];
+  let previous = 0;
+  for (const value of wanted) {
+    if (previous !== 0 && value - previous > 1) items.push("ellipsis");
+    items.push(value);
+    previous = value;
+  }
+  return items;
+}
+
+const pageButtonClasses =
+  "flex h-11 w-11 items-center justify-center rounded-sm border border-stone bg-white font-body text-small font-medium text-ink transition-colors hover:bg-stone/30";
+const stepButtonClasses =
+  "flex h-11 items-center gap-2 rounded-sm border border-stone bg-white px-4 font-body text-small font-medium text-ink transition-colors hover:bg-stone/30";
+const disabledStepButtonClasses =
+  "flex h-11 items-center gap-2 rounded-sm border border-stone bg-white px-4 font-body text-small font-medium text-mist";
 
 function RowActions({ customer }: { customer: CustomerRow }) {
   return (
@@ -103,7 +127,22 @@ function SourceCell({ customer }: { customer: CustomerRow }) {
   );
 }
 
-export function CustomersTable() {
+export function CustomersTable({
+  rows,
+  total,
+  page,
+  limit,
+  pageCount,
+}: {
+  rows: CustomerRow[];
+  total: number;
+  page: number;
+  limit: number;
+  pageCount: number;
+}) {
+  const from = total === 0 ? 0 : (page - 1) * limit + 1;
+  const to = Math.min(page * limit, total);
+
   return (
     <section aria-label="Customer directory" className="pb-14 sm:pb-18 lg:pb-24">
       {/* Desktop/tablet semantic table */}
@@ -128,7 +167,7 @@ export function CustomersTable() {
             </tr>
           </thead>
           <tbody>
-            {customerRows.map((customer) => (
+            {rows.map((customer) => (
               <tr key={customer.id} className="border-b border-stone last:border-0">
                 <td className="px-4 py-4">
                   <CustomerIdentity customer={customer} />
@@ -170,7 +209,7 @@ export function CustomersTable() {
 
       {/* Mobile stacked cards */}
       <ul className="flex flex-col gap-4 md:hidden">
-        {customerRows.map((customer) => (
+        {rows.map((customer) => (
           <li key={customer.id} className="rounded-md border border-stone bg-white p-4">
             <article className="flex flex-col gap-3">
               <CustomerIdentity customer={customer} />
@@ -209,7 +248,10 @@ export function CustomersTable() {
 
       <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="font-body text-small text-slate">{customersFilterOptions.summary}</p>
+          <p className="font-body text-small text-slate">
+            Showing <span className="font-medium text-ink">{from} to {to}</span> of{" "}
+            <span className="font-medium text-ink">{total}</span> entries
+          </p>
           <label htmlFor="customers-page-size" className="font-body text-small text-slate">
             Rows:
           </label>
@@ -229,40 +271,39 @@ export function CustomersTable() {
         <nav aria-label="Pagination" className="flex items-center gap-1.5">
           <button
             type="button"
-            disabled
-            className="flex h-11 items-center gap-2 rounded-sm border border-stone bg-white px-4 font-body text-small font-medium text-mist"
+            disabled={page <= 1}
+            className={page <= 1 ? disabledStepButtonClasses : stepButtonClasses}
           >
             <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={1.5} />
             Previous
           </button>
+          {pageItems(page, pageCount).map((item, index) =>
+            item === "ellipsis" ? (
+              <span
+                key={`ellipsis-${index}`}
+                className="flex h-11 w-8 items-center justify-center font-body text-small text-slate"
+              >
+                ...
+              </span>
+            ) : item === page ? (
+              <button
+                key={item}
+                type="button"
+                aria-current="page"
+                className="flex h-11 w-11 items-center justify-center rounded-sm border border-ink bg-ink font-body text-small font-semibold text-white shadow-sm"
+              >
+                {item}
+              </button>
+            ) : (
+              <button key={item} type="button" className={pageButtonClasses}>
+                {item}
+              </button>
+            ),
+          )}
           <button
             type="button"
-            aria-current="page"
-            className="flex h-11 w-11 items-center justify-center rounded-sm border border-ink bg-ink font-body text-small font-semibold text-white shadow-sm"
-          >
-            1
-          </button>
-          {[2, 3].map((page) => (
-            <button
-              key={page}
-              type="button"
-              className="flex h-11 w-11 items-center justify-center rounded-sm border border-stone bg-white font-body text-small font-medium text-ink transition-colors hover:bg-stone/30"
-            >
-              {page}
-            </button>
-          ))}
-          <span className="flex h-11 w-8 items-center justify-center font-body text-small text-slate">
-            ...
-          </span>
-          <button
-            type="button"
-            className="flex h-11 w-11 items-center justify-center rounded-sm border border-stone bg-white font-body text-small font-medium text-ink transition-colors hover:bg-stone/30"
-          >
-            19
-          </button>
-          <button
-            type="button"
-            className="flex h-11 items-center gap-2 rounded-sm border border-stone bg-white px-4 font-body text-small font-medium text-ink transition-colors hover:bg-stone/30"
+            disabled={page >= pageCount}
+            className={page >= pageCount ? disabledStepButtonClasses : stepButtonClasses}
           >
             Next
             <ChevronRight aria-hidden="true" className="size-5" strokeWidth={1.5} />
