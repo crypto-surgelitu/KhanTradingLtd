@@ -125,3 +125,92 @@ multi-instance hosts the per-IP and global ceilings multiply by the live
 instance count and state resets on cold start. A shared store
 (Upstash/Redis) or platform-level rate limiting (Vercel WAF) is required
 before launch at scale — see `docs/TASKS.md`.
+
+---
+
+## Lead capture (Phase 4a)
+
+Server Actions only — no new routes (AGENTS.md Section 8). Every action accepts
+either a plain object or `FormData` (`toActionInput` in
+`src/server/action-contract.ts`), validates the whole payload with Zod before
+touching the database, and returns the shared typed result:
+
+```ts
+type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: { code: ActionErrorCode; message: string; fieldErrors?: Record<string, string[]> } };
+
+type ActionErrorCode =
+  | 'VALIDATION' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'RATE_LIMITED'
+  | 'NOT_FOUND' | 'CONFLICT' | 'INTERNAL';
+```
+
+`message` is always safe to render. Database and internal error text is never
+returned, and failures are not logged because the error object can carry the
+submitted personal data (AGENTS.md Section 8).
+
+All three input schemas are `.strict()`: a payload carrying a key the schema
+does not model is rejected with `VALIDATION` and a message naming it, rather than
+succeeding while the field is silently dropped. This matters today because the
+existing forms submit fields that have no columns yet (the sell form's
+`expected_price`, `photos`, `condition`, …). `toActionInput` strips Next.js's
+`$ACTION_*` FormData bookkeeping fields, so a progressively-enhanced
+`<form action={serverAction}>` still validates.
+
+### Public write actions
+
+| Action | File | Table | Rate limit |
+|---|---|---|---|
+| `submitEnquiry(input)` | `src/features/contact/actions.ts` | `enquiries` | 5 / 10 min / IP + 200 / 10 min global |
+| `submitSellSubmission(input)` | `src/features/trade-in/actions.ts` | `sell_submissions` | 5 / 10 min / IP + 200 / 10 min global |
+| `submitBooking(input)` | `src/features/booking/actions.ts` | `bookings` (status `PENDING`) | 5 / 10 min / IP + 200 / 10 min global |
+
+Schemas: `src/features/{contact,trade-in,booking}/schemas.ts`. All three require
+`consent === true` at the boundary (DESIGN.md Section 4, Kenya DPA 2019) and
+normalise Kenyan phone numbers to `+254…` / `0…` before storage.
+
+Record ids (`vehicleId` and the admin status-update ids) are validated by
+`recordId()` in `src/server/validation.ts` — a bounded safe-character-set check,
+**not** a cuid. `Vehicle.id` is `@default(cuid())`, but that default only applies
+to rows the app creates; the catalogue rows currently in the database use ids
+such as `veh_001` (verified by query), so a cuid validator rejected every
+existing vehicle and made bookings impossible. The foreign-key existence check
+does the real work.
+
+The global rate cap is deliberately generous (200 / 10 min). A tight shared
+bucket is itself a denial-of-service against the only conversion path: a handful
+of IPs could exhaust it and block every genuine visitor. Sustained abuse at this
+level should alert an operator rather than reject real customers.
+
+`submitEnquiry` and `submitBooking` verify the referenced vehicle exists before
+the write, so a stale link returns `VALIDATION` (or `CONFLICT` when the vehicle
+is `SOLD`) instead of a foreign-key exception.
+
+### Admin actions (role-checked at the data layer)
+
+| Action | File | Guard |
+|---|---|---|
+| `updateEnquiryStatus(id, status)` | `src/features/contact/actions.ts` | `checkStaff()` |
+| `updateSellSubmissionStatus(id, status)` | `src/features/trade-in/actions.ts` | `checkStaff()` |
+| `updateBookingStatus(id, status)` | `src/features/booking/actions.ts` | `checkStaff()` |
+
+### Admin read queries
+
+`listEnquiries(params)`, `getEnquiryStatusCounts()` (`src/features/contact/queries.ts`);
+`listSellSubmissions(params)`, `getSellStatusCounts()` (`src/features/trade-in/queries.ts`);
+`listBookings(params)`, `getBookingCalendar(from, to)` (`src/features/booking/queries.ts`).
+Each calls `checkStaff()` itself (AGENTS.md Section 8: middleware is never the
+only gate) and returns ISO-8601 strings rather than `Date` objects.
+
+### Central guard
+
+`src/server/auth/guards.ts` exports `Role`, `STAFF_ROLES`, `FINANCE_ROLES`,
+`requireAuth()`, `requireRole(roles)` (throws, for pages) and `checkStaff(roles)`
+(returns a typed result, for queries and actions). **Roles are read from
+`app_metadata`, never `user_metadata`** — `user_metadata` is writable by the
+signed-in user, so trusting it would allow self-promotion to `owner`.
+
+### Not implemented yet (tracked in `docs/TASKS.md`)
+
+Cloudflare Turnstile verification on the three public actions, and the
+schema gaps that prevent some form fields from being stored.

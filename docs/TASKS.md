@@ -4,6 +4,175 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 4a — Lead capture write/read layer (enquiry, sell, booking)
+Functions:
+  `submitEnquiry(input) -> ActionResult<{ id }>` — `src/features/contact/actions.ts`; Zod `enquiryInputSchema` in `src/features/contact/schemas.ts`; writes `enquiries`.
+  `submitSellSubmission(input) -> ActionResult<{ id }>` — `src/features/trade-in/actions.ts`; `sellSubmissionInputSchema`; writes `sell_submissions`.
+  `submitBooking(input) -> ActionResult<{ id }>` — `src/features/booking/actions.ts`; `bookingInputSchema`; writes `bookings` with `status: PENDING`.
+  Admin: `updateEnquiryStatus(id, status)`, `updateSellSubmissionStatus(id, status)`, `updateBookingStatus(id, status)` — same three `actions.ts` files, each calls `checkStaff()` itself.
+  Admin reads: `listEnquiries(params)`, `getEnquiryStatusCounts()` (`src/features/contact/queries.ts`); `listSellSubmissions(params)`, `getSellStatusCounts()` (`src/features/trade-in/queries.ts`); `listBookings(params)`, `getBookingCalendar(from, to)` (`src/features/booking/queries.ts`).
+  Shared: `ActionResult<T>`, `toFieldErrors`, `toActionInput` in `src/server/action-contract.ts`; `Role`, `STAFF_ROLES`, `FINANCE_ROLES`, `requireAuth`, `requireRole`, `checkStaff` in `src/server/auth/guards.ts`.
+Schemas changed: three new contract files (`contact/schemas.ts`, `trade-in/schemas.ts`, `booking/schemas.ts`). **Path note:** the task named `src/features/enquiry/` and `src/features/sell/`; those domains already live in `src/features/contact/` and `src/features/trade-in/` (their forms are there, and this file's own contact handoff at the bottom prescribes `features/contact/actions.ts`). Creating `enquiry/` and `sell/` would split each domain across two folders, which AGENTS.md Section 5 forbids. `src/features/booking/` already existed and was used as named.
+Migrations: none (no schema change)
+Docs updated: docs/API.md (new "Lead capture (Phase 4a)" section), docs/TASKS.md
+Breaking changes: none. `src/server/auth/guards.ts` had **no importers**; its `Role` union now includes `'ADMIN'` (the seeded value the middleware and `_auth.ts` already accept) and it reads `app_metadata.role` instead of `user_metadata.role`. That was a privilege-escalation hole: `user_metadata` is writable by the signed-in user, so any account could have promoted itself to `owner` through `requireRole`. `checkStaff(roles)` now **requires** an explicit role list — the old default of "every staff role" meant a future finance query that forgot `FINANCE_ROLES` would hand costing to sales.
+Post-audit fixes (backend-auditor, 2026-12-01, 0 CRITICAL / 7 HIGH — in-scope HIGHs fixed):
+  H1 `vehicleId` was validated as a cuid, but the catalogue rows in the live database use `veh_001`…`veh_025` (Prisma's `@default(cuid())` only applies to app-created rows; `supabase/migrations/` and `supabase/seed.sql` are both empty, so the catalogue is not reproducible from the repo), so **every booking failed and vehicle-linked enquiries were unsubmittable**. Fixed with `recordId()` in `src/server/validation.ts` (bounded safe-character-set check + the existing FK existence check). Regression-tested.
+  H3 the three input schemas are now `.strict()`: Zod strips unknown keys by default, so a payload carrying `expected_price`, `photos`, `session_type` etc. returned `ok: true` while discarding the visitor's answers. `unrecognizedKeysError()` turns Zod's object-level `unrecognized_keys` issue into an explicit `VALIDATION` error (Zod reports it in `formErrors`, not `fieldErrors`, so the generic copy would have pointed at nothing). `toActionInput` also drops Next's `$ACTION_*` bookkeeping fields so a no-JS `<form action>` still validates.
+  H4 `mileage: "44,500"` (the form's own placeholder) returned Zod's raw `"Expected number, received nan"`, which the handoff tells the UI to render verbatim. Separators are now stripped and the custom message is used.
+  H5 the 60/10-min *global* bucket was a cheap site-wide denial-of-service on the only conversion path (~12 IPs could exhaust it). Raised to 200/10-min and documented as alerting, not user-facing refusal.
+  Also: status updates now distinguish Prisma `P2025` (missing row) from any other failure instead of reporting a dropped connection as "no longer exists"; the two independent list reads use `Promise.all` rather than holding a pooled connection for a transaction on a 1.7–4.3 s/query pooler.
+  Tests: `src/server/lead-capture.test.ts` (10 cases) covering the id format regression, FormData normalisation, field-error stripping and P2025 detection. Verification: `pnpm lint` clean, `pnpm typecheck` clean, `pnpm test --run` 34/34 pass, `pnpm build` green.
+
+**Security gap still open (HIGH): Cloudflare Turnstile is NOT implemented.** AGENTS.md Section 8 requires bot protection on public forms. No Turnstile verification helper exists anywhere in `src/`, and adding the widget is frontend work, so these three actions currently rely on rate limiting alone (5 / 10 min / IP + 200 / 10 min global, in-memory). Read jointly with the per-instance limiter, there is **no effective bot control on Vercel**, which makes this a release blocker rather than a backlog item. It becomes **CRITICAL** the moment `uploadValuationPhoto` or any SMS/WhatsApp/email send ships — those add outbound side effects and cost.
+
+**Schema gaps (need a migration + owner decision, HIGH for booking):** the tables cannot store several fields the designs collect.
+- `bookings`: no session-type column, so **viewing vs test drive is not persisted** — operationally important, not cosmetic; `customerEmail` is `NOT NULL` although DESIGN.md Screen 6C calls email optional.
+- `enquiries`: no `interest` (buying/selling/trade-in/finance) and no `source`/consent-audit columns; the contact form's free-text "vehicle of interest" cannot be stored (only a real `vehicleId` can).
+- `sell_submissions`: no `intent_type`, `trade_target`, `transmission`, `fuel`, `condition`, `logbook_status`, `expected_price`, `contact_method` or photo columns.
+- `consent` is validated as `true` at every boundary but is not stored (no column) — a DPA audit trail needs one.
+- `bookings.date` and `enquiries.createdAt` have no index while both are the admin sort key; a migration should add them before the inbox grows.
+
+**Unknown-key behaviour:** Zod strips keys the schema does not declare. Passing a whole form object therefore returns `ok: true` while silently dropping fields such as `expected_price` or `photos`. Phase 4b must map fields explicitly (the code blocks below do).
+
+## Phase 4a Audit Findings
+
+Recorded here, not in `docs/qa/outstanding-findings.md`, on owner instruction: `opencode.json` denies the backend agent `docs/qa/**` (it denies `*` and allows only `supabase/*`, `src/server/*`, the feature `actions|queries|schemas|types`, `src/app/api/*`, `src/lib/supabase/*`, `src/lib/env.ts`, `src/types/database.ts`, `docs/{DATABASE,API,TASKS,DECISIONS}.md` and `Edits.md`). Only `ui-ux-polisher` may edit that file. Source: `docs/qa/backend-audit.md` (backend-auditor, run exactly once for Phase 4a: **0 CRITICAL / 7 HIGH**; all in-scope HIGHs fixed and verified below).
+
+Rule needed in `opencode.json` → `agents.backend.permissions` (before the `"*": deny` entry):
+`{ "action": "edit", "resource": "docs/qa/*", "effect": "allow" }`
+
+| Severity | Finding (Phase 4a, docs/qa/backend-audit.md) | Owner |
+|---|---|---|
+| HIGH | **The sell form has no consent control.** `grep -n consent src/features/trade-in/components/trade-in-form.tsx` → 0 hits, while `sellSubmissionInputSchema` requires `consent === true` and DESIGN.md Section 4 requires the consent line on every form that collects personal data. Phase 4b must add `<ConsentGate />`; hard-coding `consent: true` would record DPA-2019 consent nobody gave. | frontend |
+| HIGH | **No Cloudflare Turnstile anywhere in `src/`.** The three public write actions rely on rate limiting alone, and that limiter is per-process (already logged as HIGH for Phase 3d). On Vercel the effective ceiling is `5 × live instances` per 10 min, reset on cold start — i.e. no bot control on the only conversion path. **Release blocker**, and it becomes CRITICAL the moment `uploadValuationPhoto` or any SMS/WhatsApp/email send on submission ships (an anonymous attacker would drive a paid side effect). Needs owner-supplied Turnstile keys. | owner + backend |
+| HIGH | **The tables cannot store what the forms collect.** `bookings`: no session-type column, so viewing vs test drive is lost (operationally important); `customerEmail` is NOT NULL although DESIGN.md Screen 6C marks email optional. `enquiries`: no `interest`, `source` or consent-audit columns; the free-text "vehicle of interest" cannot be stored. `sell_submissions`: no `intent_type`, `trade_target`, `transmission`, `fuel`, `condition`, `logbook_status`, `expected_price`, `contact_method` or photo columns. Needs an owner decision plus a migration. | owner |
+| MEDIUM | The staff role allow-list now exists in **four** places (`src/server/auth/guards.ts`, `src/lib/supabase/middleware.ts`, `src/app/(admin)/admin/_auth.ts`, `src/components/shared/login-actions.ts`) with no single source of truth, while `docs/API.md` advertises `guards.ts` as "the central guard". | backend |
+| MEDIUM | `bookings.date` and `enquiries.createdAt` have no index, yet both are the admin sort key and `listBookings` filters on `date`. Add them in the next migration. | backend |
+| MEDIUM | `submitBooking` / `submitEnquiry` check the vehicle exists and then create — a TOCTOU window. `onDelete: Restrict` on the foreign key limits the damage (the create fails with an FK error → `INTERNAL`), so it is a message-quality issue, not a data-integrity one. | backend |
+| MEDIUM | `supabase/migrations/` and `supabase/seed.sql` are **both empty** while the live database holds 25 vehicle rows (`veh_001`…`veh_025`). The schema is not reproducible from the repo and no RLS policy exists for any table. This is what allowed the `cuid`-vs-`veh_001` mismatch to reach a shipped validator. | backend |
+
+NEEDS-FRONTEND (Phase 4b): Wire the lead-capture actions and admin queries
+
+**1. Public forms — call the actions.** All three accept a plain object OR `FormData`, so either call style works. `consent` must be `true` (the existing `ConsentGate` already renders `name="consent"`, which arrives as `"on"` and is normalised). Each returns the typed result; render `error.message` and `error.fieldErrors` verbatim (both are user-safe).
+
+**The input schemas are `.strict()`.** Sending a key the action does not model returns `VALIDATION` with a message naming it — it is never silently dropped. Map fields explicitly exactly as in the snippets below; do not spread the whole form state.
+
+```tsx
+// src/features/contact/components/contact-form.tsx — replace the TODO at the submit boundary
+'use client';
+import { submitEnquiry } from '@/features/contact/actions';
+
+const result = await submitEnquiry({
+  name, phone, email, message,
+  vehicleId, // only when the enquiry came from a vehicle page: a real Vehicle.id (cuid), NOT the free-text "vehicle" field
+  consent,   // boolean
+});
+if (!result.ok) {
+  setFieldErrors(result.error.fieldErrors ?? {});
+  setFormError(result.error.message);
+} else {
+  setConfirmation(result.data.id);
+}
+```
+
+```tsx
+// src/features/trade-in/components/trade-in-form.tsx — field name mapping is the whole job
+// BLOCKER: this form has NO consent control today (grep: 0 hits for "consent"),
+// while contact uses <ConsentGate /> and booking has its own checkbox. Add the
+// DESIGN.md Section 4 consent line to this form in Phase 4b. Do NOT satisfy the
+// schema by hard-coding `consent: true` — that records DPA-2019 consent nobody gave.
+const result = await submitSellSubmission({
+  name: form.owner_name,
+  email: form.owner_email,
+  phone: form.owner_phone,
+  vehicleMake: form.make,
+  vehicleModel: form.model,
+  vehicleYear: form.year,      // "" is accepted and stored as null
+  mileage: form.mileage_km,    // "44,500" is now accepted (separators stripped)
+  description: form.description, // no such input today — omit
+  consent,                     // boolean, from the checkbox you must add
+});
+// NOT accepted (no columns): intent_type, trade_target, transmission, fuel,
+// condition, logbook_status, expected_price, photos, contact_method.
+// Zod strips unknown keys silently, so passing the whole form object would
+// return ok:true while dropping the seller's asking price. Map explicitly.
+```
+
+```tsx
+// src/features/booking/components/booking-form.tsx
+const result = await submitBooking({
+  vehicleId,                    // required, real Vehicle.id
+  name, email, phone,           // email is required by the DB even though the design marks it optional
+  date: `${day}T${slot}:00+03:00`, // combine the day chip + slot chip into one offset-aware ISO string
+  notes,
+  consent,
+});
+// NOT accepted (no column): session_type (viewing | test_drive).
+```
+
+**2. Admin enquiries page.** Replace the mock import; the mapper below is the only translation needed. `StatusTone` values are verified (`"success" | "warning" | "info" | "ink" | "muted"`).
+
+```tsx
+// src/app/(admin)/admin/enquiries/page.tsx
+import { listEnquiries } from '@/features/contact/queries';
+import type { EnquiryListRow as EnquiryRow } from '@/features/contact/queries';
+import type { EnquiryListRow as EnquiriesTableRow, EnquiriesTone } from '@/features/admin/components/enquiries-mocks';
+
+const ENQUIRY_TONE: Record<EnquiryRow['status'], EnquiriesTone> = {
+  NEW: 'info',
+  CONTACTED: 'warning',
+  RESOLVED: 'success',
+  ARCHIVED: 'muted',
+};
+
+function toTableRow(row: EnquiryRow): EnquiriesTableRow {
+  const initials = row.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
+  return {
+    id: row.id,
+    initials,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    subject: row.vehicle
+      ? `${row.vehicle.make} ${row.vehicle.model}`
+      : 'General enquiry',
+    message: row.message,
+    date: new Date(row.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }),
+    status: row.status,
+    tone: ENQUIRY_TONE[row.status],
+  };
+}
+
+// inside the async page component, after `await requireStaff()`:
+const enquiries = await listEnquiries({ page: 1, pageSize: 25 });
+const enquiryRows: EnquiriesTableRow[] = enquiries.ok
+  ? enquiries.data.items.map(toTableRow)
+  : []; // render the existing empty state; `enquiries.error.message` is safe to show
+```
+
+**3. Admin viewings page.** `ViewingsCalendar` currently takes **no props** and reads its mock internally, so it needs a `bookings` prop before `listBookings` can drive it. `listBookings` returns `{ id, customerName, customerEmail, customerPhone, date (ISO), notes, status, createdAt, vehicle }` — map `date` onto the calendar's day/hour placement, and `getBookingCalendar(from, to)` is the unpaginated variant for a visible week.
+
+**4. Status updates.** The three `update*Status` helpers are Server Actions, so they can be used directly as a `<form action={...}>` in a Server Component, or bound in a client leaf:
+
+```tsx
+<form action={async (formData) => {
+  'use server';
+  const result = await updateEnquiryStatus(String(formData.get('id')), String(formData.get('status')));
+  if (!result.ok) { /* render result.error.message */ }
+}}>
+```
+
+**5. Still mocked, not covered by Phase 4a:** `enquiryListRows`, `reservationListRows` and `vehicleRequestRows` in `enquiries-mocks.ts` (reservations and vehicle requests have no tables yet), and the whole viewings calendar. Sell/trade-in submissions have no admin screen in DESIGN.md — decide where they belong before wiring a UI.
+
+---
+
 NEEDS-BACKEND: Fix `_auth.ts` login redirect to the hidden staff path (Phase 3d leftover)
 Screen / component: `src/app/(admin)/admin/_auth.ts`, `requireRole()` — line 35 `redirect('/admin/login')`
 Data needed: none
