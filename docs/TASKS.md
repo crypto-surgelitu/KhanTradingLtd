@@ -55,6 +55,23 @@ Docs updated: docs/TASKS.md. docs/API.md still pending its consolidated pass.
 Breaking changes: none. No UI changes.
 Until wired: the Phase B1 create-deal form can hook the pickers (`searchCustomers`/`searchVehicles` feed the customer/vehicle selects — they currently take raw ids) and the deal detail can wire Put on hold / Cancel / Record payment.
 
+DONE 2026-12-03 (frontend, Turnstile fix, partial): widget render-failure fallback landed; DEV BYPASS blocked by the edit allowlist — handoff below
+  (1) **Widget (landed):** `src/components/shared/turnstile-widget.tsx` now fails visibly and loudly — a 5s watchdog covers a hanging script/render, `turnstile.render()` is try/catched, and Turnstile's `error-callback` counts as a render failure (the invalid-site-key symptom). Every failure path runs `console.error("[turnstile] Verification widget failed to render (…) — check NEXT_PUBLIC_TURNSTILE_SITE_KEY for this domain")` and shows the red `role="alert"` banner "Verification widget failed to load. Please refresh the page." A later successful render clears the banner.
+  (2) **NEEDS-OWNER/BACKEND: apply the Turnstile DEV BYPASS.** The frontend edit allowlist rejects every write to `src/features/*/actions.ts` (`permission.rejected`, probed on contact + trade-in — same boundary as next.config.mjs in Phase 3). Exact change for `src/features/contact/actions.ts` (around line 99), `src/features/booking/actions.ts` (around line 90) and `src/features/trade-in/actions.ts` (around line 93) — wrap each `verifyCaptcha` call:
+```ts
+  // DEV BYPASS: Turnstile disabled in development
+  if (process.env.NODE_ENV !== 'development') {
+    const captcha = await verifyCaptcha(parsed.data.turnstileToken, ip);
+
+    if (!captcha.ok) {
+      return { ok: false, error: captcha.error };
+    }
+  }
+```
+  (Alternatively one line inside `verifyCaptcha` in `src/server/security/turnstile-guard.ts` covers all callers — same `NODE_ENV !== 'development'` guard.) SECURITY NOTE: the check is `=== 'development'`, so production builds (`next build`/`next start`, NODE_ENV=production) keep the fail-closed guard untouched; the bypass must not be relaxed to `!== 'production'`.
+  Until applied: on localhost the widget now SAYS it failed (banner + console.error) but submissions are still rejected with "Please complete the verification challenge." while TURNSTILE_SECRET_KEY is set — use Cloudflare's test keys (`1x00000000000000000000AA` / `3x0000000000000000000000000000000AA`) or unset TURNSTILE_SECRET_KEY in `.env.local` for local work.
+  Verification: `pnpm lint` -> "✔ No ESLint warnings or errors"; `pnpm typecheck` -> `tsc --noEmit` clean.
+
 DONE 2026-12-03 (frontend, Phase 3, partial): serialization verified safe; next.config optimizations BLOCKED by the frontend edit allowlist — handoff below
   (1) **Serialization audit (complete, no change needed):** `src/lib/vehicles.ts` already converts every Prisma value before it can reach the UI — `price` is `Number(v.price)` (Decimal), `listedAt` is `createdAt.toISOString()`, the detail mapper does the same, and every public query returns an annotated primitive-only DTO (`VehicleListEntry`, `VehicleDetailData`, `string[]`). A Decimal/Date leak is therefore type-impossible (`tsc` clean) — the conversions shipped with the mock→DB swap and the Phase 2b comment's "Phase 3 precedent" refers to exactly this. The raw-HTML-crash claim does not reproduce in this file; nothing was churned.
   (2) **NEEDS-OWNER/DEVOPS: apply the Phase 3 `next.config.mjs` change.** The frontend edit tool rejects every write to `next.config.mjs` (`permission.rejected` — same file-level allowlist documented in docs/DECISIONS.md, Phase 3d). AGENTS.md §4 lists it as shared ("edit only with a handoff note"), but the tool boundary is stricter and must not be circumvented. Exact change to apply (existing patterns and comments preserved):

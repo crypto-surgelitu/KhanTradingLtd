@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 // Cloudflare Turnstile, explicit rendering (docs/TASKS.md Phase 5b handoff).
 // Script URL, API shape (render / reset / remove, callback options) and the
@@ -79,6 +79,18 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
     const containerRef = useRef<HTMLDivElement>(null);
     const widgetIdRef = useRef<string | null>(null);
     const onChangeRef = useRef(onChange);
+    const renderedRef = useRef(false);
+    const [failed, setFailed] = useState(false);
+
+    const reportFailure = (detail: string) => {
+      // Surfaced deliberately: an invalid site key for the current domain
+      // renders nothing silently, which is undebuggable without this.
+      console.error(
+        `[turnstile] Verification widget failed to render (${detail}). ` +
+          "Check NEXT_PUBLIC_TURNSTILE_SITE_KEY for this domain.",
+      );
+      setFailed(true);
+    };
 
     useEffect(() => {
       onChangeRef.current = onChange;
@@ -100,30 +112,47 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
 
       let cancelled = false;
 
+      // Watchdog: if the script or render hangs past 5 seconds the visitor
+      // gets the failure banner instead of a silently missing widget.
+      const watchdog = window.setTimeout(() => {
+        if (!cancelled && !renderedRef.current) {
+          reportFailure("timed out after 5s");
+        }
+      }, 5000);
+
       loadTurnstileScript()
         .then(() => {
           if (cancelled || !containerRef.current || !window.turnstile) return;
-          widgetIdRef.current = window.turnstile.render(containerRef.current, {
-            sitekey: SITE_KEY,
-            callback: (token) => {
-              if (!cancelled) onChangeRef.current(token);
-            },
-            "error-callback": () => {
-              if (!cancelled) onChangeRef.current(null);
-            },
-            "expired-callback": () => {
-              if (!cancelled) onChangeRef.current(null);
-            },
-          });
+          try {
+            widgetIdRef.current = window.turnstile.render(containerRef.current, {
+              sitekey: SITE_KEY,
+              callback: (token) => {
+                if (!cancelled) onChangeRef.current(token);
+              },
+              "error-callback": (errorCode) => {
+                reportFailure(`widget error ${errorCode}`);
+                if (!cancelled) onChangeRef.current(null);
+              },
+              "expired-callback": () => {
+                if (!cancelled) onChangeRef.current(null);
+              },
+            });
+            renderedRef.current = true;
+            setFailed(false);
+          } catch {
+            reportFailure("turnstile.render threw");
+          }
         })
         .catch(() => {
-          // Script blocked or offline: the widget area stays empty and the
-          // form still submits — the server decides whether a token is
-          // required. Never surface a raw script error to the visitor.
+          // Script blocked or offline: the banner tells the visitor to
+          // refresh; the form still submits and the server decides whether a
+          // token is required.
+          reportFailure("script failed to load");
         });
 
       return () => {
         cancelled = true;
+        window.clearTimeout(watchdog);
         if (widgetIdRef.current && window.turnstile) {
           window.turnstile.remove(widgetIdRef.current);
         }
@@ -133,7 +162,16 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
 
     if (!SITE_KEY) return null;
 
-    return <div ref={containerRef} />;
+    return (
+      <div>
+        <div ref={containerRef} />
+        {failed ? (
+          <p role="alert" className="mt-2 rounded-sm bg-danger/10 p-3 font-body text-small text-danger">
+            Verification widget failed to load. Please refresh the page.
+          </p>
+        ) : null}
+      </div>
+    );
   },
 );
 
