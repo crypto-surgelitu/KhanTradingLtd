@@ -21,12 +21,12 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 import {
   TurnstileWidget,
   type TurnstileWidgetHandle,
 } from "@/components/shared/turnstile-widget";
 import { submitSellSubmission } from "@/features/trade-in/actions";
-import { deletePhoto, uploadPhoto } from "@/features/documents/actions";
 import {
   tradeInLogbookStatuses,
   tradeInMakes,
@@ -40,9 +40,10 @@ import {
 // submitSellSubmission (features/trade-in/actions.ts) with an explicitly
 // mapped payload: the input schema is `.strict()` and the form collects more
 // than the table can hold (intent, transmission, fuel, condition, logbook
-// status, expected price, and contact method). Photo files upload separately;
-// their storage paths cannot be linked to this submission until its schema
-// and table support them — see docs/TASKS.md.
+// status, expected price, and contact method). Phase 2b: photo files upload
+// DIRECTLY from the browser to the private `trade-in-photos` bucket and the
+// submission carries their URLs as `photoUrls` — no file objects, Base64 or
+// Blobs cross the server boundary (matches sellSubmissionInputSchema).
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm outline-none placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -64,14 +65,42 @@ type FieldErrors = Record<string, string[]>;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+function isUploadablePhoto(photo: TradeInPhoto): boolean {
+  return (
+    ACCEPTED_IMAGE_TYPES.includes(photo.file.type) &&
+    photo.file.size <= MAX_PHOTO_BYTES
+  );
+}
+
 type TradeInPhoto = {
   id: string;
   name: string;
+  file: File;
   previewUrl: string;
-  status: "uploading" | "uploaded" | "error" | "deleting";
+  status: "ready" | "uploading" | "uploaded" | "error";
   error?: string;
-  path?: string;
 };
+
+// Phase 2b — direct-to-storage upload: the file goes straight from the
+// browser to Supabase Storage (`trade-in-photos`) and only the URL crosses
+// the server boundary. Failures throw so the submit handler can stop before
+// sending the form.
+async function uploadPhoto(file: File): Promise<string> {
+  const supabase = createClient();
+  const extension = file.name.split(".").pop();
+  const filename = `${Date.now()}-${Math.random().toString(36).substring(7)}.${extension}`;
+
+  const { error } = await supabase.storage
+    .from("trade-in-photos")
+    .upload(filename, file, { cacheControl: "3600", upsert: false });
+
+  if (error) {
+    throw new Error("Photo upload failed.");
+  }
+
+  const { data } = supabase.storage.from("trade-in-photos").getPublicUrl(filename);
+  return data.publicUrl;
+}
 
 // Renders every backend message for a field verbatim; the first one carries
 // the id the input's aria-describedby points at.
@@ -128,7 +157,6 @@ export function TradeInForm() {
   const [intent, setIntent] = useState<"cash" | "trade">("cash");
   const [photos, setPhotos] = useState<TradeInPhoto[]>([]);
   const [uploadError, setUploadError] = useState("");
-  const [uploadPending, setUploadPending] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState("");
@@ -145,6 +173,8 @@ export function TradeInForm() {
     },
     [],
   );
+
+  const uploadingPhotos = photos.some((photo) => photo.status === "uploading");
 
   const extraMessages = Object.entries(fieldErrors)
     .filter(([key]) => !INLINE_FIELDS.includes(key))
@@ -167,8 +197,9 @@ export function TradeInForm() {
         ? `Only ${availableSlots} photo${availableSlots === 1 ? "" : "s"} fit the ${tradeInUploadMax}-photo limit.`
         : "",
     );
-    setUploadPending(true);
 
+    // Phase 2b: files stay local (preview + validation only) and upload
+    // directly to storage when the form is submitted.
     for (const file of files.slice(0, availableSlots)) {
       const id = crypto.randomUUID();
       const hasAllowedType = ACCEPTED_IMAGE_TYPES.includes(file.type);
@@ -187,102 +218,17 @@ export function TradeInForm() {
         {
           id,
           name: file.name,
+          file,
           previewUrl,
-          status: validationMessage ? "error" : "uploading",
+          status: validationMessage ? "error" : "ready",
           ...(validationMessage ? { error: validationMessage } : {}),
         },
       ]);
-
-      if (validationMessage) continue;
-
-      try {
-        const result = await uploadPhoto({
-          file,
-          purpose: "vehicle_photo",
-        });
-
-        if (!result.ok) {
-          setPhotos((current) =>
-            current.map((photo) =>
-              photo.id === id
-                ? {
-                    ...photo,
-                    status: "error",
-                    error:
-                      result.error.fieldErrors?.file?.[0] ??
-                      result.error.message,
-                  }
-                : photo,
-            ),
-          );
-        } else {
-          setPhotos((current) =>
-            current.map((photo) =>
-              photo.id === id
-                ? { ...photo, status: "uploaded", path: result.data.path }
-                : photo,
-            ),
-          );
-        }
-      } catch {
-        setPhotos((current) =>
-          current.map((photo) =>
-            photo.id === id
-              ? {
-                  ...photo,
-                  status: "error",
-                  error: "Could not upload this photo. Please try again.",
-                }
-              : photo,
-          ),
-        );
-      }
     }
-
-    setUploadPending(false);
   }
 
-  async function removePhoto(photo: TradeInPhoto) {
-    if (photo.status === "uploading" || photo.status === "deleting") return;
-
-    if (photo.path) {
-      setPhotos((current) =>
-        current.map((item) =>
-          item.id === photo.id ? { ...item, status: "deleting" } : item,
-        ),
-      );
-
-      try {
-        const result = await deletePhoto({
-          path: photo.path,
-          purpose: "vehicle_photo",
-        });
-        if (!result.ok) {
-          setPhotos((current) =>
-            current.map((item) =>
-              item.id === photo.id
-                ? { ...item, status: "error", error: result.error.message }
-                : item,
-            ),
-          );
-          return;
-        }
-      } catch {
-        setPhotos((current) =>
-          current.map((item) =>
-            item.id === photo.id
-              ? {
-                  ...item,
-                  status: "error",
-                  error: "Could not remove this photo. Please try again.",
-                }
-              : item,
-          ),
-        );
-        return;
-      }
-    }
-
+  function removePhoto(photo: TradeInPhoto) {
+    // Nothing reaches storage before submit, so removal is local-only.
     if (photo.previewUrl) {
       URL.revokeObjectURL(photo.previewUrl);
       previewUrls.current.delete(photo.previewUrl);
@@ -300,6 +246,47 @@ export function TradeInForm() {
     setFieldErrors({});
 
     try {
+      // Phase 2b: valid files upload directly to the `trade-in-photos` bucket
+      // first (all at once), and only their URLs cross the server boundary.
+      const uploadablePhotos = photos.filter(isUploadablePhoto);
+
+      if (uploadablePhotos.length > 0) {
+        setPhotos((current) =>
+          current.map((photo) =>
+            isUploadablePhoto(photo)
+              ? { ...photo, status: "uploading", error: undefined }
+              : photo,
+          ),
+        );
+      }
+
+      let photoUrls: string[];
+      try {
+        photoUrls = await Promise.all(
+          uploadablePhotos.map((photo) => uploadPhoto(photo.file)),
+        );
+      } catch {
+        setPhotos((current) =>
+          current.map((photo) =>
+            photo.status === "uploading"
+              ? {
+                  ...photo,
+                  status: "error",
+                  error: "Could not upload this photo. Please try again.",
+                }
+              : photo,
+          ),
+        );
+        setFormError("We could not upload your photos. Please try again.");
+        return;
+      }
+
+      setPhotos((current) =>
+        current.map((photo) =>
+          photo.status === "uploading" ? { ...photo, status: "uploaded" } : photo,
+        ),
+      );
+
       // Explicit mapping only: the schema is `.strict()`, so sending the whole
       // form would return VALIDATION naming every no-column input, and a
       // permissive schema would silently drop the seller's data.
@@ -311,11 +298,11 @@ export function TradeInForm() {
         vehicleModel: String(data.get("model") ?? ""),
         vehicleYear: String(data.get("year") ?? ""),
         mileage: String(data.get("mileage_km") ?? ""),
+        photoUrls,
         consent: data.get("consent") === "on",
         ...(turnstileToken ? { turnstileToken } : {}),
         // Not sent (no columns): intent_type, trade_target, transmission,
         // fuel, condition, logbook_status, expected_price, contact_method.
-        // Uploaded photo paths also cannot be attached to this submission yet.
       });
 
       if (!result.ok) {
@@ -595,7 +582,7 @@ export function TradeInForm() {
             accept="image/jpeg,image/png,image/webp"
             multiple
             className="sr-only"
-            disabled={uploadPending || photos.length >= tradeInUploadMax}
+            disabled={pending || photos.length >= tradeInUploadMax}
             onChange={handlePhotoSelection}
           />
         </div>
@@ -632,18 +619,16 @@ export function TradeInForm() {
                       <p className="font-body text-caption text-mist">
                         {photo.status === "uploading"
                           ? "Uploading…"
-                          : photo.status === "deleting"
-                            ? "Removing…"
-                            : photo.status === "uploaded"
-                              ? "Uploaded"
-                              : photo.error}
+                          : photo.status === "uploaded"
+                            ? "Uploaded"
+                            : photo.error}
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
                     aria-label={`Remove ${photo.name}`}
-                    disabled={photo.status === "uploading" || photo.status === "deleting"}
+                    disabled={photo.status === "uploading"}
                     className="flex size-11 shrink-0 items-center justify-center text-slate transition-colors hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-mist"
                     onClick={() => void removePhoto(photo)}
                   >
@@ -780,10 +765,12 @@ export function TradeInForm() {
         <div className="flex flex-col items-center gap-4 sm:flex-row">
           <button
             type="submit"
-            disabled={!agreed || pending || uploadPending}
+            disabled={!agreed || pending}
             className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-ink px-8 font-body text-button text-white transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-safe:active:scale-98 disabled:cursor-not-allowed disabled:bg-stone disabled:text-mist sm:w-auto"
           >
-            <span>Request Valuation &amp; Offer</span>
+            <span>
+              {uploadingPhotos ? "Uploading photos…" : "Request Valuation & Offer"}
+            </span>
             <ArrowRight aria-hidden="true" className="size-5" strokeWidth={1.5} />
           </button>
           <p className="flex items-center gap-2 font-body text-caption text-slate">
