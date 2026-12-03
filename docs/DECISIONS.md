@@ -6,6 +6,8 @@ Shared file (AGENTS.md Section 14). Each entry records a decision, its reason, t
 
 ## 2026-12-03 — PROPOSAL (Section 19): Compare list cap — 3 (DESIGN.md) or 4 (Phase C2 spec)?
 
+**RESOLVED 2026-12-03 (owner, Phase E):** the cap is **3**, matching DESIGN.md Section 6. `MAX_COMPARE_VEHICLES` in `src/hooks/use-compare-vehicles.ts` is set to 3; every surface (card overflow toast, compare bar, Compare screen chip and matrix) reads that constant. Original problem and proposal follow for the record.
+
 **Problem:** DESIGN.md Section 6, Screen 8 says the Compare screen holds "Up to 3 vehicles side by side", and the existing UI carried that as `compareMaxVehicles = 3` / `maxCompare={3}`. The owner's Phase C2 task spec instead says "Max 4 vehicles in compare list. Show a toast if user tries to add more." — a direct conflict between the design source of truth and the build instruction.
 
 **Proposal:** Phase C2 implemented **4** (the task's explicit, latest behavioural instruction; `MAX_COMPARE_VEHICLES` in `src/hooks/use-compare-vehicles.ts` is the single constant). This is a cap, not a layout: the matrix renders N columns either way. Ratify one: (a) update DESIGN.md Screen 8 "up to 3" → "up to 4", or (b) flip the constant back to 3 and adjust the "Comparing X of N" copy — one-line change either way.

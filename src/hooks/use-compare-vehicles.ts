@@ -5,13 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 // Compare selection (DESIGN.md Section 6, Screen 8) — frontend-only per the
 // Phase C1 contract: there is no Compare table and none is invented, so the
 // selection lives in localStorage (docs/TASKS.md). Vehicle ids are the listing
-// slugs the cards carry. CAP NOTE: DESIGN.md Section 6 says "up to 3" but the
-// owner's Phase C2 spec sets the cap at 4 — recorded in docs/DECISIONS.md for
-// ratification.
+// slugs the cards carry. Cap: 3 per DESIGN.md Section 6 ("up to 3 vehicles
+// side by side") — the owner's Phase E ruling over the Phase C2 spec's 4
+// (docs/DECISIONS.md, resolved).
 
 const STORAGE_KEY = "khans_compare_vehicle_ids";
 const CHANGE_EVENT = "khans:compare-vehicles-change";
-export const MAX_COMPARE_VEHICLES = 4;
+export const MAX_COMPARE_VEHICLES = 3;
 const SLUG_PATTERN = /^[a-z0-9-]{1,120}$/;
 
 function isValidVehicleId(value: unknown): value is string {
