@@ -6,12 +6,17 @@ import { buttonVariants } from "@/components/ui/button";
 import type { VehicleDetailData } from "@/lib/vehicles";
 import { VehicleFinanceOptions } from "@/features/vehicles/components/vehicle-finance-options";
 import { VehicleQuickActions } from "@/features/vehicles/components/vehicle-quick-actions";
+import type { SavedVehicleSummary } from "@/hooks/use-saved-vehicles";
 
 // DESIGN.md Screen 3 right column: status, price and the primary actions.
 // Data comes from the DB row; the finance estimate and trust points are
 // generic design copy (no invented vehicle facts).
 
-type VehiclePurchaseCardProps = { vehicleId: string; vehicle: VehicleDetailData; savedVehicle?: boolean };
+type VehiclePurchaseCardProps = {
+  vehicleId: string;
+  vehicle: VehicleDetailData;
+  summary: SavedVehicleSummary;
+};
 
 const statusTone = (status: string) =>
   status === "in_stock"
@@ -22,7 +27,7 @@ const statusTone = (status: string) =>
         ? { bg: "bg-info/10", text: "text-info", dot: "bg-info" }
         : { bg: "bg-stone", text: "text-slate", dot: "bg-mist" };
 
-export function VehiclePurchaseCard({ vehicleId, vehicle, savedVehicle = false }: VehiclePurchaseCardProps) {
+export function VehiclePurchaseCard({ vehicleId, vehicle, summary }: VehiclePurchaseCardProps) {
   const tone = statusTone(vehicle.gallery.status);
 
   const quickSpecs = [
@@ -130,7 +135,7 @@ export function VehiclePurchaseCard({ vehicleId, vehicle, savedVehicle = false }
         </a>
       </div>
 
-      <VehicleQuickActions vehicleId={vehicleId} initialSaved={savedVehicle} />
+      <VehicleQuickActions vehicle={summary} />
 
       <ul className="flex flex-col gap-2 rounded-sm bg-ivory p-3.5">
         {trustPoints.map((point) => (

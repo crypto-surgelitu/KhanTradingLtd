@@ -3,7 +3,6 @@ import Link from "next/link";
 import { FileText, ShieldCheck } from "lucide-react";
 import { CompareBoard } from "@/features/compare/components/compare-board";
 import { CompareCountChip } from "@/features/compare/components/compare-count-chip";
-import { getSavedVehicles } from "@/features/vehicles/queries";
 
 export const metadata: Metadata = {
   title: "Compare Vehicles",
@@ -19,8 +18,6 @@ export const metadata: Metadata = {
 // export's SAMPLE vehicles, spec values and "Recommended Suggestions" are not
 // reproduced — only real data renders (docs/TASKS.md).
 export default async function ComparePage() {
-  const saved = await getSavedVehicles();
-
   return (
     <div className="w-full">
       <section aria-labelledby="compare-heading" className="pt-12 pb-8">
@@ -56,7 +53,7 @@ export default async function ComparePage() {
         </div>
       </section>
 
-      <CompareBoard savedCount={saved.length} />
+      <CompareBoard />
 
       <section aria-labelledby="verification-heading" className="border-t border-stone bg-white py-12">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">

@@ -12,7 +12,6 @@ import { TrustStrip } from "@/features/home/components/trust-strip";
 import { VisitUsSection } from "@/features/home/components/visit-us-section";
 import { WhyChooseUs } from "@/features/home/components/why-choose-us";
 import { getVehicles, parseVehicleListSearch } from "@/lib/vehicles";
-import { getSavedVehicles } from "@/features/vehicles/queries";
 
 export const metadata: Metadata = {
   description: "Premium vehicles. Honest dealing. Curated for Kenyan roads.",
@@ -20,16 +19,14 @@ export const metadata: Metadata = {
 
 // DESIGN.md Screen 1 — Home. Sections in the specified order, server-rendered
 // (ARCHITECTURE.md Section 4). Vehicle data comes from the Prisma-backed
-// queries in src/lib/vehicles.ts (Phase 3 mock-to-DB swap); the heart state on
-// each card is rendered from the visitor's saved list (Phase C2).
+// queries in src/lib/vehicles.ts (Phase 3 mock-to-DB swap); the heart state is
+// the visitor's localStorage saved list (Phase D2 pivot).
 export default async function HomePage() {
   const homeFilters = parseVehicleListSearch({});
-  const [featured, recent, saved] = await Promise.all([
+  const [featured, recent] = await Promise.all([
     getVehicles(homeFilters, { featured: true, limit: 8 }),
     getVehicles(homeFilters, { limit: 4 }),
-    getSavedVehicles(),
   ]);
-  const savedSlugs = new Set(saved.map((entry) => entry.slug));
   return (
     <>
       <HeroSection />
@@ -46,7 +43,7 @@ export default async function HomePage() {
           <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {featured.items.map((vehicle) => (
               <li key={vehicle.slug}>
-                <VehicleCard vehicle={vehicle} saved={savedSlugs.has(vehicle.slug)} />
+                <VehicleCard vehicle={vehicle} />
               </li>
             ))}
           </ul>
@@ -68,7 +65,7 @@ export default async function HomePage() {
           <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {recent.items.map((vehicle) => (
               <li key={vehicle.slug}>
-                <VehicleCard vehicle={vehicle} saved={savedSlugs.has(vehicle.slug)} />
+                <VehicleCard vehicle={vehicle} />
               </li>
             ))}
           </ul>

@@ -1,30 +1,48 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { VehicleCardData } from "@/components/shared/vehicle-card";
 
-// TODO(saved-vehicles): localStorage persistence is a client-side interim layer.
-// Replace with server actions + account-synced saved vehicles queries
-// (src/features/vehicles/actions.ts and queries.ts) once the backend contract lands.
+// Saved vehicles (DESIGN.md Section 6, Screen 7) — Phase D2 pivot: the saved
+// list is a frontend-only localStorage store of vehicle SUMMARY snapshots
+// (not just ids). Clicking the heart writes the card data the UI needs, so
+// the Saved screen renders with zero backend calls (no API route, no query).
+// Same persistence pattern as use-compare-vehicles.ts. The id mirrors the
+// listing slug — the only identifier the UI carries.
 
-const STORAGE_KEY = "khans_saved_vehicle_ids";
+const STORAGE_KEY = "khan-saved-vehicles";
 const CHANGE_EVENT = "khans:saved-vehicles-change";
 const MAX_SAVED_VEHICLES = 50;
 const SLUG_PATTERN = /^[a-z0-9-]{1,120}$/;
 
-function isValidVehicleId(value: unknown): value is string {
-  return typeof value === "string" && SLUG_PATTERN.test(value);
+export type SavedVehicleSummary = VehicleCardData & {
+  id: string;
+  title: string;
+};
+
+function isValidSummary(value: unknown): value is SavedVehicleSummary {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Partial<SavedVehicleSummary>;
+  return (
+    typeof record.id === "string" &&
+    SLUG_PATTERN.test(record.id) &&
+    typeof record.slug === "string" &&
+    typeof record.title === "string" &&
+    typeof record.price === "number" &&
+    typeof record.image === "string"
+  );
 }
 
-function readSavedIds(): string[] {
+function readSaved(): SavedVehicleSummary[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const unique: string[] = [];
+    const unique: SavedVehicleSummary[] = [];
     for (const item of parsed) {
-      if (isValidVehicleId(item) && !unique.includes(item)) {
+      if (isValidSummary(item) && !unique.some((entry) => entry.id === item.id)) {
         unique.push(item);
         if (unique.length >= MAX_SAVED_VEHICLES) break;
       }
@@ -35,10 +53,10 @@ function readSavedIds(): string[] {
   }
 }
 
-function writeSavedIds(ids: string[]): void {
+function writeSaved(vehicles: SavedVehicleSummary[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(vehicles));
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
   } catch {
     // Ignore storage quota or private-browsing write errors.
@@ -46,13 +64,13 @@ function writeSavedIds(ids: string[]): void {
 }
 
 export function useSavedVehicles() {
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [savedVehicles, setSavedVehicles] = useState<SavedVehicleSummary[]>([]);
 
   useEffect(() => {
-    setSavedIds(readSavedIds());
+    setSavedVehicles(readSaved());
 
     const handleSync = () => {
-      setSavedIds(readSavedIds());
+      setSavedVehicles(readSaved());
     };
 
     window.addEventListener(CHANGE_EVENT, handleSync);
@@ -64,34 +82,37 @@ export function useSavedVehicles() {
   }, []);
 
   const isSaved = useCallback(
-    (vehicleId: string) => savedIds.includes(vehicleId),
-    [savedIds],
+    (id: string) => savedVehicles.some((vehicle) => vehicle.id === id),
+    [savedVehicles],
   );
 
-  const toggleSaved = useCallback((vehicleId: string) => {
-    // TODO(saved-vehicles): invoke toggleSavedVehicle server action when backend persistence lands.
-    if (!isValidVehicleId(vehicleId)) return;
-    const current = readSavedIds();
-    const exists = current.includes(vehicleId);
-    if (!exists && current.length >= MAX_SAVED_VEHICLES) return;
+  const toggleSavedVehicle = useCallback((vehicle: SavedVehicleSummary) => {
+    const current = readSaved();
+    const exists = current.some((entry) => entry.id === vehicle.id);
     const next = exists
-      ? current.filter((id) => id !== vehicleId)
-      : [...current, vehicleId];
-    writeSavedIds(next);
-    setSavedIds(next);
+      ? current.filter((entry) => entry.id !== vehicle.id)
+      : [vehicle, ...current].slice(0, MAX_SAVED_VEHICLES);
+    writeSaved(next);
+    setSavedVehicles(next);
   }, []);
 
-  const clearSaved = useCallback(() => {
-    // TODO(saved-vehicles): invoke clearSavedVehicles server action when backend persistence lands.
-    writeSavedIds([]);
-    setSavedIds([]);
+  const removeSavedVehicle = useCallback((id: string) => {
+    const next = readSaved().filter((entry) => entry.id !== id);
+    writeSaved(next);
+    setSavedVehicles(next);
+  }, []);
+
+  const clearSavedVehicles = useCallback(() => {
+    writeSaved([]);
+    setSavedVehicles([]);
   }, []);
 
   return {
-    savedIds,
-    savedCount: savedIds.length,
+    savedVehicles,
+    savedCount: savedVehicles.length,
     isSaved,
-    toggleSaved,
-    clearSaved,
+    toggleSavedVehicle,
+    removeSavedVehicle,
+    clearSavedVehicles,
   };
 }

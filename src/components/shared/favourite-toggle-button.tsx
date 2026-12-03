@@ -1,77 +1,38 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { saveVehicle, unsaveVehicle } from "@/features/vehicles/actions";
+import {
+  useSavedVehicles,
+  type SavedVehicleSummary,
+} from "@/hooks/use-saved-vehicles";
 import { useToast } from "@/components/shared/toast-provider";
 
-// Wired to the Phase C1 backend (src/features/vehicles/actions.ts). The
-// initial saved state is rendered from the server (pages pass it from
-// getSavedVehicles); toggles are optimistic and confirmed with
-// router.refresh(), and any typed error is surfaced verbatim — UNAUTHORIZED
-// arrives as "Please log in to save vehicles." (Phase B1 error mapping on a
-// card: message in a toast, since a card hosts no banner).
+// Saved-vehicles heart (Phase D2 pivot): toggles the frontend-only localStorage
+// summary store via useSavedVehicles — no server actions and no router
+// refresh. The caller passes the vehicle summary the store snapshots.
 
 type FavouriteToggleButtonProps = {
-  vehicleId: string;
-  vehicleLabel: string;
-  initialSaved?: boolean;
+  vehicle: SavedVehicleSummary;
   className?: string;
 };
 
 export function FavouriteToggleButton({
-  vehicleId,
-  vehicleLabel,
-  initialSaved = false,
+  vehicle,
   className,
 }: FavouriteToggleButtonProps) {
-  const router = useRouter();
+  const { isSaved, toggleSavedVehicle } = useSavedVehicles();
   const { showToast } = useToast();
-  const [saved, setSaved] = useState(initialSaved);
-  const [pending, setPending] = useState(false);
+  const saved = isSaved(vehicle.id);
 
-  useEffect(() => {
-    setSaved(initialSaved);
-  }, [initialSaved]);
-
-  const handleToggle = async () => {
-    if (pending) return;
-
-    const next = !saved;
-    setSaved(next);
-    setPending(true);
-
-    try {
-      const result = next
-        ? await saveVehicle(vehicleId)
-        : await unsaveVehicle(vehicleId);
-
-      if (!result.ok) {
-        setSaved(!next);
-        showToast(result.error.message, "removed");
-      } else {
-        showToast(
-          next ? "Added to Saved Vehicles" : "Removed from Saved Vehicles",
-          next ? "saved" : "removed",
-        );
-        router.refresh();
-      }
-    } catch {
-      // The action maps its own failures to safe copy; a rejection here is a
-      // transport failure.
-      setSaved(!next);
-      showToast(
-        next
-          ? "The vehicle could not be saved. Please try again."
-          : "The vehicle could not be removed. Please try again.",
-        "removed",
-      );
-    } finally {
-      setPending(false);
-    }
+  const handleToggle = () => {
+    // Announce the resulting state before the hook re-renders.
+    showToast(
+      saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles",
+      saved ? "removed" : "saved",
+    );
+    toggleSavedVehicle(vehicle);
   };
 
   return (
@@ -80,9 +41,12 @@ export function FavouriteToggleButton({
       variant="iconLight"
       size="icon"
       aria-pressed={saved}
-      aria-label={saved ? `Remove ${vehicleLabel} from saved vehicles` : `Save ${vehicleLabel}`}
-      disabled={pending}
-      onClick={() => void handleToggle()}
+      aria-label={
+        saved
+          ? `Remove ${vehicle.title} from saved vehicles`
+          : `Save ${vehicle.title}`
+      }
+      onClick={handleToggle}
       className={cn("shadow-sm", className)}
     >
       <Heart

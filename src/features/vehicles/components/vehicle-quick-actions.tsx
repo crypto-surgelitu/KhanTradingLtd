@@ -1,81 +1,46 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Check, Heart, Scale, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { saveVehicle, unsaveVehicle } from "@/features/vehicles/actions";
 import {
   MAX_COMPARE_VEHICLES,
   useCompareVehicles,
 } from "@/hooks/use-compare-vehicles";
+import {
+  useSavedVehicles,
+  type SavedVehicleSummary,
+} from "@/hooks/use-saved-vehicles";
 import { useToast } from "@/components/shared/toast-provider";
 
-// Sidebar utility bar (save, compare, share) — Phase C2 wiring. Save goes to
-// the backend saved-vehicles actions (same optimistic + toast + refresh
-// pattern as favourite-toggle-button; UNAUTHORIZED surfaces verbatim), and
-// Compare toggles the frontend-only compare list (Phase C1 contract).
+// Sidebar utility bar (save, compare, share) — Phase D2 pivot: save toggles
+// the frontend-only localStorage summary store (same source of truth as the
+// card hearts and the gallery), compare toggles the frontend-only compare
+// list (Phase C1 contract). No server actions, no refresh.
 
 type VehicleQuickActionsProps = {
-  vehicleId: string;
-  initialSaved?: boolean;
+  vehicle: SavedVehicleSummary;
 };
 
-export function VehicleQuickActions({
-  vehicleId,
-  initialSaved = false,
-}: VehicleQuickActionsProps) {
-  const router = useRouter();
+export function VehicleQuickActions({ vehicle }: VehicleQuickActionsProps) {
   const { showToast } = useToast();
+  const { isSaved, toggleSavedVehicle } = useSavedVehicles();
   const { isCompared, toggleCompare } = useCompareVehicles();
-  const [saved, setSaved] = useState(initialSaved);
-  const [pending, setPending] = useState(false);
   const [copied, setCopied] = useState(false);
-  const compared = isCompared(vehicleId);
+  const saved = isSaved(vehicle.id);
+  const compared = isCompared(vehicle.id);
 
-  useEffect(() => {
-    setSaved(initialSaved);
-  }, [initialSaved]);
-
-  const handleSaveToggle = async () => {
-    if (pending) return;
-
-    const next = !saved;
-    setSaved(next);
-    setPending(true);
-
-    try {
-      const result = next
-        ? await saveVehicle(vehicleId)
-        : await unsaveVehicle(vehicleId);
-
-      if (!result.ok) {
-        setSaved(!next);
-        showToast(result.error.message, "removed");
-      } else {
-        showToast(
-          next ? "Added to Saved Vehicles" : "Removed from Saved Vehicles",
-          next ? "saved" : "removed",
-        );
-        router.refresh();
-      }
-    } catch {
-      // The action maps its own failures to safe copy; a rejection here is a
-      // transport failure.
-      setSaved(!next);
-      showToast(
-        next
-          ? "The vehicle could not be saved. Please try again."
-          : "The vehicle could not be removed. Please try again.",
-        "removed",
-      );
-    } finally {
-      setPending(false);
-    }
+  const handleSaveToggle = () => {
+    // Announce the resulting state before the hook re-renders.
+    showToast(
+      saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles",
+      saved ? "removed" : "saved",
+    );
+    toggleSavedVehicle(vehicle);
   };
 
   const handleCompareToggle = () => {
-    const ok = toggleCompare(vehicleId);
+    const ok = toggleCompare(vehicle.id);
 
     if (!ok) {
       showToast(`You can compare up to ${MAX_COMPARE_VEHICLES} vehicles.`, "removed");
@@ -106,8 +71,7 @@ export function VehicleQuickActions({
         type="button"
         aria-pressed={saved}
         aria-label={saved ? "Remove vehicle from saved vehicles" : "Save vehicle"}
-        disabled={pending}
-        onClick={() => void handleSaveToggle()}
+        onClick={handleSaveToggle}
         className={cn(itemClass, saved && "text-ink")}
       >
         <Heart

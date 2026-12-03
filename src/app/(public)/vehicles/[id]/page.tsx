@@ -5,7 +5,8 @@ import { z } from "zod";
 import { BadgeCheck, ChevronRight, FileText, ShieldCheck } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { getVehicleBySlug } from "@/lib/vehicles";
-import { getSavedVehicles } from "@/features/vehicles/queries";
+import type { VehicleDetailData } from "@/lib/vehicles";
+import type { SavedVehicleSummary } from "@/hooks/use-saved-vehicles";
 import { VehicleGallery } from "@/features/vehicles/components/vehicle-gallery";
 import { VehicleOverview } from "@/features/vehicles/components/vehicle-overview";
 import { VehicleSpecs } from "@/features/vehicles/components/vehicle-specs";
@@ -29,6 +30,31 @@ export const metadata: Metadata = {
 const vehicleIdSchema = z.string().regex(/^[a-z0-9-]{1,120}$/);
 
 const verificationIcons = [BadgeCheck, FileText, ShieldCheck] as const;
+
+// Saved-vehicle summary for the Phase D2 localStorage store (the card data
+// the shared VehicleCard renders). Engine size is not carried by the detail
+// DTO, so it renders "Not recorded" on the card, exactly as the detail spec
+// table shows it.
+function toSavedSummary(vehicle: VehicleDetailData): SavedVehicleSummary {
+  return {
+    id: vehicle.slug,
+    slug: vehicle.slug,
+    title: vehicle.title,
+    make: vehicle.make,
+    model: vehicle.model,
+    trim: vehicle.trim,
+    year: vehicle.year,
+    price: vehicle.price,
+    status: vehicle.gallery.status,
+    image: vehicle.gallery.cover.src,
+    imageAlt: vehicle.gallery.cover.alt,
+    mileageKm: vehicle.mileageKm,
+    transmission: vehicle.transmission,
+    fuelType: vehicle.fuelType,
+    engineCc: 0,
+    photoCount: 1 + vehicle.gallery.angles.length,
+  };
+}
 
 function buildVehicleJsonLd(vehicle: Awaited<ReturnType<typeof getVehicleBySlug>>) {
   if (!vehicle) return "";
@@ -72,14 +98,12 @@ export default async function VehicleDetailPage({
   const parsedId = vehicleIdSchema.safeParse(params.id);
   if (!parsedId.success) notFound();
 
-  const [vehicle, saved] = await Promise.all([
-    getVehicleBySlug(parsedId.data),
-    getSavedVehicles(),
-  ]);
-  const savedVehicle = saved.some(
-    (entry) => entry.slug === parsedId.data || entry.vehicleId === parsedId.data,
-  );
+  const vehicle = await getVehicleBySlug(parsedId.data);
   if (!vehicle) notFound();
+
+  // One saved-vehicle summary feeds both hearts on this screen (gallery and
+  // purchase card) — the Phase D2 localStorage store snapshots card data.
+  const savedSummary = toSavedSummary(vehicle);
 
   const vehicleJsonLd = buildVehicleJsonLd(vehicle);
 
@@ -146,7 +170,7 @@ export default async function VehicleDetailPage({
           <div className="grid grid-cols-1 gap-y-12 lg:grid-cols-12 lg:gap-x-8">
             <div className="min-w-0 lg:col-span-8 lg:row-start-1">
               <VehicleGallery
-                vehicleId={parsedId.data}
+                summary={savedSummary}
                 cover={vehicle.gallery.cover}
                 angles={vehicle.gallery.angles}
                 status={vehicle.gallery.status}
@@ -155,7 +179,7 @@ export default async function VehicleDetailPage({
               />
             </div>
             <aside className="min-w-0 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1">
-              <VehiclePurchaseCard vehicleId={parsedId.data} vehicle={vehicle} savedVehicle={savedVehicle} />
+              <VehiclePurchaseCard vehicleId={parsedId.data} vehicle={vehicle} summary={savedSummary} />
             </aside>
             <div className="flex min-w-0 flex-col gap-12 lg:col-span-8 lg:row-start-2">
               <VehicleOverview vehicle={vehicle} />

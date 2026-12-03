@@ -7,16 +7,19 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badge";
 import { useToast } from "@/components/shared/toast-provider";
 import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
+import type { SavedVehicleSummary } from "@/hooks/use-saved-vehicles";
 import { cn } from "@/lib/utils";
 import type { VehicleDetailImage } from "@/lib/vehicles";
 
 // DESIGN.md Screen 3 gallery: one large media area with an overlay badge
 // stack, save and fullscreen controls, a photo counter, and a thumbnail strip.
 // The strip swaps the large image (the export's inline script behaviour); the
-// counter keeps the export's "N / 5 Curated Angles" label.
+// counter keeps the export's "N / 5 Curated Angles" label. The heart toggles
+// the frontend-only saved store (Phase D2 pivot) over the summary the detail
+// page passes in.
 
 type VehicleGalleryProps = {
-  vehicleId: string;
+  summary: SavedVehicleSummary;
   cover: VehicleDetailImage;
   angles: VehicleDetailImage[];
   status: VehicleStatus;
@@ -25,7 +28,7 @@ type VehicleGalleryProps = {
 };
 
 export function VehicleGallery({
-  vehicleId,
+  summary,
   cover,
   angles,
   status,
@@ -34,9 +37,9 @@ export function VehicleGallery({
 }: VehicleGalleryProps) {
   const images = [cover, ...angles];
   const [active, setActive] = useState(0);
-  const { isSaved, toggleSaved } = useSavedVehicles();
+  const { isSaved, toggleSavedVehicle } = useSavedVehicles();
   const { showToast } = useToast();
-  const saved = isSaved(vehicleId);
+  const saved = isSaved(summary.id);
   const current = images[active] ?? cover;
   // Thumb 1 stands for "angle 1" (the cover) until another angle is picked.
   const highlightedThumb = active === 0 ? 0 : active - 1;
@@ -47,7 +50,7 @@ export function VehicleGallery({
       saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles",
       saved ? "removed" : "saved",
     );
-    toggleSaved(vehicleId);
+    toggleSavedVehicle(summary);
   };
 
   return (

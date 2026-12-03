@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
 
-// TODO(saved-vehicles): persisted to localStorage via useSavedVehicles when
-// vehicleId is present. Wire it to the real saved-list mutation
-// (features/vehicles actions) when the backend contract lands
-// (docs/TASKS.md, NEEDS-BACKEND: saved vehicles list).
+// Orphaned since Phase C2 (its saved-list card left the screen) — kept
+// compiling against the Phase D2 hook API: id-based removal from the
+// localStorage summary store. TODO(KHANS TRADING Ltd / owner): confirm
+// deletion with the other mock-era saved leaves (docs/TASKS.md).
 
 type RemoveSavedButtonProps = {
   vehicleId?: string;
@@ -22,10 +22,10 @@ export function RemoveSavedButton({
   vehicleTitle,
   defaultSaved = true,
 }: RemoveSavedButtonProps) {
-  const { savedIds, toggleSaved } = useSavedVehicles();
+  const { isSaved, removeSavedVehicle } = useSavedVehicles();
   const [hasInteracted, setHasInteracted] = useState(false);
   const [localSaved, setLocalSaved] = useState(defaultSaved);
-  const hasPersistedEntry = vehicleId ? savedIds.includes(vehicleId) : false;
+  const hasPersistedEntry = vehicleId ? isSaved(vehicleId) : false;
   const saved = vehicleId
     ? hasInteracted
       ? hasPersistedEntry
@@ -39,7 +39,7 @@ export function RemoveSavedButton({
         setLocalSaved(false);
         return;
       }
-      toggleSaved(vehicleId);
+      removeSavedVehicle(vehicleId);
     }
     setLocalSaved((current) => !current);
   };

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { CompareButton } from "@/components/shared/compare-button";
 import { FavouriteToggleButton } from "@/components/shared/favourite-toggle-button";
+import type { SavedVehicleSummary } from "@/hooks/use-saved-vehicles";
 import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badge";
 
 // Data shape for the card. The backend contract (features/vehicles/types.ts)
@@ -34,8 +35,6 @@ export type VehicleCardData = {
 type VehicleCardProps = {
   vehicle: VehicleCardData;
   priority?: boolean;
-  /** Rendered from the server's saved list (getSavedVehicles) for the heart. */
-  saved?: boolean;
 };
 
 const specItems = (vehicle: VehicleCardData) => [
@@ -49,7 +48,15 @@ const specItems = (vehicle: VehicleCardData) => [
 
 // DESIGN.md Section 4 vehicle card: 4:3 media, status badge top-left, save
 // button top-right, photo counter bottom-right, spec row, card footer actions.
-export function VehicleCard({ vehicle, priority = false, saved = false }: VehicleCardProps) {
+export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
+  // The heart snapshots the card data into the localStorage saved list
+  // (Phase D2 pivot) — no server state, so no saved flag comes in.
+  const savedSummary: SavedVehicleSummary = {
+    id: vehicle.slug,
+    title: `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.trim ? ` ${vehicle.trim}` : ""}`,
+    ...vehicle,
+  };
+
   return (
     <article className="group flex flex-col overflow-hidden rounded-md border border-stone bg-white transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-md motion-safe:hover:-translate-y-1 motion-reduce:transition-none">
       <div className="relative aspect-card overflow-hidden bg-stone/40">
@@ -72,11 +79,7 @@ export function VehicleCard({ vehicle, priority = false, saved = false }: Vehicl
             vehicleId={vehicle.slug}
             vehicleLabel={`${vehicle.make} ${vehicle.model}`}
           />
-          <FavouriteToggleButton
-            vehicleId={vehicle.slug}
-            vehicleLabel={`${vehicle.make} ${vehicle.model}`}
-            initialSaved={saved}
-          />
+          <FavouriteToggleButton vehicle={savedSummary} />
         </div>
         <span className="absolute right-3 bottom-3 z-10 rounded-full bg-ink/80 px-2 py-1 font-body text-caption text-white">
           1/{vehicle.photoCount}

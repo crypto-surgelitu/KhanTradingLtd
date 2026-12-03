@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Inbox } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useCompareVehicles } from "@/hooks/use-compare-vehicles";
+import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
 import {
   getCompareVehicles,
   type CompareVehicleData,
@@ -18,8 +19,11 @@ import { CompareTable } from "@/features/compare/components/compare-table";
 // states are simple Section 4-style states; removed ids vanish from the matrix
 // because the lookup drops rows that no longer exist.
 
-export function CompareBoard({ savedCount }: { savedCount: number }) {
+export function CompareBoard() {
   const { compareIds, removeCompare, clearCompare } = useCompareVehicles();
+  // "From Saved" count comes from the same frontend-only localStorage store
+  // the Saved screen renders (Phase D2 pivot).
+  const { savedCount } = useSavedVehicles();
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [vehicles, setVehicles] = useState<CompareVehicleData[]>([]);
