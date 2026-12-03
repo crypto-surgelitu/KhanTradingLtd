@@ -4,6 +4,14 @@ Shared file (AGENTS.md Section 14). Each entry records a decision, its reason, t
 
 ---
 
+## 2026-12-03 — PROPOSAL (Section 19): Second icon family (react-icons Tabler) for the Home body-type tiles
+
+**Problem:** DESIGN.md §3.5 and §6 mandate "Icons: Lucide only, 1.5px stroke… One icon family only", but the Home body-type tiles need distinct automotive glyphs (SUV/Sedan/Hatchback/Pickup/Van/Luxury) that Lucide does not have — its `CarTaxiFront` (a taxi) and `Bus` stood in for Hatchback and Van and read wrong. The owner's Phase 1 task explicitly ordered `react-icons` (Tabler set) for this row.
+
+**Proposal (as built, owner-ordered):** `react-icons@5.7.0` (per-icon tree-shakeable imports from `react-icons/tb`) renders ONLY the six Home category tiles: TbCarSuv, TbCar, TbCarOffRoad (stand-in — `TbCarSport` does not exist in react-icons/tb), TbTruck, TbBus, TbDiamond — stroke-rendered with the same `strokeWidth={1.5}`, matching Lucide's weight. Everything else stays Lucide. Ratify one: (a) amend DESIGN.md §3.5 to "Lucide primary + Tabler for automotive category glyphs", or (b) return the tiles to Lucide and accept the weaker glyph distinction.
+
+**Impact:** One dependency (+~0 bundle impact per-icon thanks to tree-shakeable named imports); visual weight identical (1.5px strokes, `size-6` boxes). Related Phase 3 bundle-size work assumed the dependency.
+
 ## 2026-12-03 — PROPOSAL (Section 19): Compare list cap — 3 (DESIGN.md) or 4 (Phase C2 spec)?
 
 **RESOLVED 2026-12-03 (owner, Phase E):** the cap is **3**, matching DESIGN.md Section 6. `MAX_COMPARE_VEHICLES` in `src/hooks/use-compare-vehicles.ts` is set to 3; every surface (card overflow toast, compare bar, Compare screen chip and matrix) reads that constant. Original problem and proposal follow for the record.

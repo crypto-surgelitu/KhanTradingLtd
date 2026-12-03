@@ -1,14 +1,18 @@
 import Link from "next/link";
-import { Bus, Car, CarFront, CarTaxiFront, Gem, Truck } from "lucide-react";
+import { TbBus, TbCar, TbCarOffRoad, TbCarSuv, TbDiamond, TbTruck } from "react-icons/tb";
 import { SectionHeader } from "@/components/shared/section-header";
 
+// Tabler glyphs (react-icons/tb) — stroke-rendered like Lucide, so the
+// strokeWidth={1.5} usage below keeps the site's visual weight. `TbCarSport`
+// (the export's sporty hatchback) does not exist in react-icons/tb; the
+// closest distinct automotive silhouette, `TbCarOffRoad`, stands in.
 const bodyTypes = [
-  { label: "SUV", slug: "suv", icon: Car },
-  { label: "Sedan", slug: "sedan", icon: CarFront },
-  { label: "Hatchback", slug: "hatchback", icon: CarTaxiFront },
-  { label: "Pickup", slug: "pickup", icon: Truck },
-  { label: "Van", slug: "van", icon: Bus },
-  { label: "Luxury", slug: "luxury", icon: Gem },
+  { label: "SUV", slug: "suv", icon: TbCarSuv },
+  { label: "Sedan", slug: "sedan", icon: TbCar },
+  { label: "Hatchback", slug: "hatchback", icon: TbCarOffRoad },
+  { label: "Pickup", slug: "pickup", icon: TbTruck },
+  { label: "Van", slug: "van", icon: TbBus },
+  { label: "Luxury", slug: "luxury", icon: TbDiamond },
 ];
 
 // DESIGN.md Screen 1 section 3: six body-type tiles with line icons.
