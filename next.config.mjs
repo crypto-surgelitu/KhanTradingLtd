@@ -8,9 +8,15 @@ const nextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'media.[DOMAIN]', // Cloudflare R2 (Phase 5)
+        hostname: '*.supabase.co', // Supabase Storage — vehicle & trade-in photos
       },
     ],
+  },
+  serverActions: {
+    bodySizeLimit: '2mb', // Safety net; trade-in photos now upload direct-to-bucket (Phase 2b)
+  },
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'react-icons/tb', '@upstash/ratelimit'],
   },
 };
 
