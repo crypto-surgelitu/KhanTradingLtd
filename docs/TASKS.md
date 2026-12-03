@@ -4,6 +4,20 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase D1 — public auth actions + auto-provisioning trigger
+Functions:
+  `src/features/auth/actions.ts` (NEW, `'use server'`) — all auth through `createClient().auth` (Supabase Auth only; the staff gate flow is untouched):
+    `signup(input) -> ActionResult<{ userId }>` — Zod (email format, password 8–72 chars bcrypt-safe, name 2–120, `.strict()`), then `supabase.auth.signUp({ email, password, options: { data: { name } } })`. "Already registered" errors map to CONFLICT ("log in instead"); Supabase 429/rate messages map to RATE_LIMITED; anything else is a generic INTERNAL. With email confirmation on (default), a fresh signup returns the user with no session — success; an obfuscated response (user null) means an unconfirmed duplicate and still succeeds (Supabase re-sends the confirmation).
+    `login(input) -> ActionResult<{ userId }>` — Zod, `signInWithPassword`. "Email not confirmed" → FORBIDDEN ("Please confirm your email address first."); wrong password and unknown email share ONE message ("The email or password is incorrect.") — no account enumeration.
+    `logout() -> ActionResult<{ signedOut: true }>` — `signOut()`, idempotent.
+    Both credentials endpoints are per-IP rate limited (10 / 10 min, in-memory — shared-store escalation already tracked in TASKS.md) and every error message is user-safe.
+  Trigger: `supabase/migrations/20261203000000_add_public_auth_trigger.sql` — `handle_new_user()` fires AFTER INSERT on `auth.users` and provisions the public `users` row (`id` = auth uuid as text, `email`, `name` from `raw_user_meta_data`, `role 'CUSTOMER'::"Role"`, explicit createdAt/updatedAt because `@updatedAt` has no DB default). `WHEN (new.email IS NOT NULL)` skips phone-only rows; `ON CONFLICT DO NOTHING` guarantees the trigger can never break an auth signup (incl. the duplicate-email-before-confirm edge). SECURITY DEFINER with `search_path = public`. **Committed but NOT applied** — owner approval needed (remote-DB change). This closes the Phase C1 gap: new public users get a `users` row, so `saved_vehicles.userId` FKs resolve.
+  KNOWN GAPS (flagged): (1) existing auth users created before the migration is applied have no public `users` row until the trigger runs for new rows — a backfill would be needed if staff already exist without rows; (2) signup confirmation flow (email templates, redirect) is frontend/Supabase-dashboard work; (3) Turnstile is not wired on these two actions — the per-IP limiter is the only bot control until keys are configured (same posture as Phase 5a).
+Schemas changed: none (Zod schemas local to actions.ts). Migrations: 1 (trigger, pending application).
+Docs updated: docs/TASKS.md. docs/API.md still pending its consolidated pass.
+Breaking changes: none. No UI changes; no public auth UI exists yet — these actions are the wiring contract.
+Until wired: the frontend can call `signup`/`login`/`logout` from its auth UI when that screen is built; `getSavedVehicles` (Phase C1) then works end-to-end for new signups once the trigger is applied.
+
 BACKEND-READY: Phase C1 — public saved vehicles (authenticated) + compare flagged frontend-only
 Functions:
   `src/features/vehicles/actions.ts` (NEW, `'use server'`) — `saveVehicle(vehicleId) -> ActionResult<{ saved: boolean }>` and `unsaveVehicle(vehicleId) -> ActionResult<{ unsaved: boolean }>`. Auth is read with `createClient()` from `@/lib/supabase/server` — `requireAuth()` is NOT used because it `redirect()`s; a missing user returns `{ code: 'UNAUTHORIZED', message: 'Please log in to save vehicles.' }`. Both resolve the vehicle **slug OR primary key** (the detail page carries the slug), validate with `recordId`, and are idempotent: a duplicate save (unique userId+vehicleId pair → P2002) still returns success; unsave uses `deleteMany` so removing an unsaved vehicle succeeds. User-safe INTERNAL on DB failure.
