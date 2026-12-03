@@ -13,6 +13,7 @@ import { checkRateLimit, getClientIp } from '@/server/security/rate-limit';
 import { verifyCaptcha } from '@/server/security/turnstile-guard';
 import { isRecordNotFoundError } from '@/server/prisma-errors';
 import { recordId } from '@/server/validation';
+import { enforceRateLimit, getClientKey } from '@/lib/rate-limit';
 import {
   enquiryInputSchema,
   enquiryStatusSchema,
@@ -45,6 +46,21 @@ const enquiryIdSchema = recordId();
 export async function submitEnquiry(
   input: unknown,
 ): Promise<ActionResult<{ id: string }>> {
+  // Phase 4: shared Upstash backstop BEFORE validation — 5 enquiries per hour
+  // per client IP. Fail-open by design (see src/lib/rate-limit.ts); the
+  // in-memory per-IP/global limits below remain the first line.
+  const sharedLimit = await enforceRateLimit(await getClientKey(), 5, '1 h');
+
+  if (!sharedLimit.ok) {
+    return {
+      ok: false,
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many requests. Please try again in a few minutes.',
+      },
+    };
+  }
+
   const parsed = enquiryInputSchema.safeParse(toActionInput(input));
 
   if (!parsed.success) {

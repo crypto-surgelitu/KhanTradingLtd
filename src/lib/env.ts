@@ -75,6 +75,15 @@ const envSchema = z.object({
   SENTRY_DSN: optionalUrl,
   STITCH_API_KEY: optionalString,
 
+  // Upstash Redis rate limiting (Phase 4) — the shared, cross-instance
+  // backstop for the public form actions (AGENTS.md Section 8). Both keys are
+  // OPTIONAL so local development and CI run without an Upstash account: the
+  // limiter in src/lib/rate-limit.ts fails OPEN when they are unset or when
+  // Upstash is unreachable — it is defense-in-depth and must never hard-block
+  // a submission or crash an action.
+  UPSTASH_REDIS_REST_URL: optionalUrl,
+  UPSTASH_REDIS_REST_TOKEN: optionalString,
+
   // Phase 3d auth hardening. STAFF_LOGIN_PATH replaces /admin/login (the old
   // path now returns 404); it must be path-safe and must not live under
   // /admin (where it would collide with the admin gate). STAFF_GATE_PIN is

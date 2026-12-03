@@ -4,6 +4,22 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 4 — Upstash shared rate limiter on the public form actions (fail-open)
+Dependency: `@upstash/ratelimit` 2.2.4 + `@upstash/redis` 1.41.1 (owner-instructed install; package.json + lockfile committed).
+NEW `src/lib/rate-limit.ts`:
+  `enforceRateLimit(key, limit, window) -> { ok, remaining }` — sliding-window Ratelimit, instances cached per (limit, window) pair; `window` typed `'1 m' | '5 m' | '1 h'`. Credentials read ONLY from `src/lib/env.ts` (`UPSTASH_REDIS_REST_URL` optionalUrl + `UPSTASH_REDIS_REST_TOKEN` optionalString — both OPTIONAL, no defaults, so local dev/CI boot without an Upstash account). **FAIL-OPEN**: missing creds OR a thrown Upstash request → `{ ok: true, remaining: limit }` + `console.warn` — it must never hard-block a submission or crash an action (the per-process in-memory limiter in each action keeps running regardless).
+  `getClientKey() -> Promise<string>` — reads `x-forwarded-for` via `next/headers` (first comma-segment = client IP; proxy-attested per the Phase 3d notes), falls back to the stable constant `'unknown'`. No separate IP utility added.
+Gated actions (call `enforceRateLimit(await getClientKey(), limit, '1 h')` at the VERY TOP, before Zod validation; on `!ok` return `{ code: 'RATE_LIMITED', message: 'Too many requests. Please try again in a few minutes.' }`):
+  `src/features/contact/actions.ts` `submitEnquiry` — 5 / hour.
+  `src/features/booking/actions.ts` `submitBooking` — 5 / hour.
+  `src/features/trade-in/actions.ts` `submitSellSubmission` — 3 / hour.
+  The existing in-memory `checkRateLimit` per-IP/global buckets and Turnstile guards in those actions are UNTOUCHED — Upstash is the cross-instance backstop on top of them.
+`src/server/action-contract.ts`: NO change needed — `ActionErrorCode` is a closed union that already includes `'RATE_LIMITED'` (Phase 4a).
+`.env.example`: added `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` placeholders with fail-open comments (server-only).
+NEEDS-BACKEND (flagged, NOT fabricated): `src/features/request/` and `src/features/reservation/` have NO `actions.ts` (their forms are mock-only), so no limiter was wired there — when those write actions exist, gate them the same way (the requests form per AGENTS.md Section 8).
+Docs updated: docs/TASKS.md, Edits.md. docs/API.md still pending its consolidated pass.
+Breaking changes: none for callers (new optional env keys; fail-open behaviour). Verified: `pnpm lint` clean, `pnpm typecheck` clean.
+
 BACKEND-READY: Phase 2 — trade-in photos column, storage bucket & URL-based contract
 Schema (prisma/schema.prisma): `SellSubmission` gained `photos String[] @default([])` — valuation photo URLs, not files.
 Migrations (committed, NOT applied — owner approval needed for the remote DB):
