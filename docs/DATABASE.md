@@ -22,6 +22,7 @@ Migration: `supabase/migrations/20261202121500_storage_buckets_and_policies.sql`
 |---|---|---|---|---|
 | `vehicle-photos` | **yes** | 8 MB | `image/jpeg`, `image/png`, `image/webp` | Listing photography (AGENTS.md Section 8) |
 | `client-documents` | **no** | 8 MB | `application/pdf`, `image/jpeg`, `image/png`, `image/webp` | ID, KRA PIN, finance papers, proofs of payment |
+| `trade-in-photos` | **no** | 8 MB | `image/jpeg`, `image/png`, `image/webp` | Valuation photos from the public sell/trade-in form (Phase 2) |
 
 Both buckets are created with `insert ... on conflict (id) do update`, so the
 migration is safe to re-run. The migration aborts if `storage.objects` does
@@ -46,10 +47,15 @@ access to client documents (same rule as `src/server/auth/guards.ts`).
 |---|---|---|---|---|
 | `vehicle-photos` | `anon`, `authenticated` (public bucket) | staff | staff | staff |
 | `client-documents` | staff | staff | staff | staff |
+| `trade-in-photos` | staff | `anon` (this bucket only) + staff | staff | staff |
 
 "Staff" is the five-role list above (DESIGN.md Section 7.4 plus the seeded
 `ADMIN` value). There is **no** `anon` policy on `client-documents`: absence of
-a policy is the default deny.
+a policy is the default deny. `trade-in-photos` (Phase 2) is the reverse of
+`client-documents` on inserts: the anonymous role may upload into that one
+bucket so the public sell/trade-in form can upload directly from the browser,
+but it has no `anon` read policy, so submitted valuation photos are never
+publicly readable.
 
 Access to private objects at runtime is through short-lived signed URLs
 (5 minutes), issued by `src/server/storage/photo-uploads.ts` after
@@ -121,5 +127,8 @@ running it is a remote-database change that needs the owner's approval
 
 | Date | File | Change | Applied |
 |---|---|---|---|
+| 2026-12-03 | `20261203115800_add_trade_in_photos.sql` | Adds `photos TEXT[] DEFAULT ARRAY[]::TEXT[]` to `sell_submissions` (Phase 2, valuation photo URLs) | No — pending owner approval |
+| 2026-12-03 | `20261203120000_add_trade_in_storage_policy.sql` | Creates the private `trade-in-photos` bucket (8 MB, image MIME limit) with an `anon` INSERT-only policy plus staff select/insert/update/delete policies | No — pending owner approval |
+| 2026-12-03 | `20261203000000_add_public_auth_trigger.sql` | `handle_new_user()` provisions a public `users` row (role CUSTOMER) for every new `auth.users` insert | No — pending owner approval |
 | 2026-12-02 | `20261202220500_add_customers_and_deals.sql` | Creates `customers` and `deals` tables, `CustomerSource` / `DealType` / `DealStage` enums, FK + lookup indexes, RLS enabled on both (zero policies = default deny). Soft-delete `deletedAt` columns on both. | No — pending owner approval |
 | 2026-12-02 | `20261202121500_storage_buckets_and_policies.sql` | Creates `vehicle-photos` (public) and `client-documents` (private) buckets and their RLS policies | No — pending owner approval |

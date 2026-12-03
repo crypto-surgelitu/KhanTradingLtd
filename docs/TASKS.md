@@ -4,6 +4,17 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 2 — trade-in photos column, storage bucket & URL-based contract
+Schema (prisma/schema.prisma): `SellSubmission` gained `photos String[] @default([])` — valuation photo URLs, not files.
+Migrations (committed, NOT applied — owner approval needed for the remote DB):
+  `supabase/migrations/20261203115800_add_trade_in_photos.sql` — `ALTER TABLE "sell_submissions" ADD COLUMN "photos" TEXT[] DEFAULT ARRAY[]::TEXT[]`.
+  `supabase/migrations/20261203120000_add_trade_in_storage_policy.sql` — creates the **private** `trade-in-photos` bucket (8 MB, image MIME limit) and the required policy: `anon` may **INSERT only into that bucket** (direct browser upload, no server hop), with NO anon read policy — valuation photos are never publicly readable. Staff select/insert/update/delete policies added with the Phase 5a app_metadata role predicate for parity. Idempotent (bucket upsert, drop-if-exists policies) and aborts if `storage.objects` RLS is off.
+  NOTE: `prisma migrate dev` was intentionally NOT run — the repo has no Prisma migration history and the live DB exists, so it would emit a full-schema migration and try to apply to the live database; the change ships as the SQL migrations above (AGENTS.md Section 8, Phase 7b precedent). `prisma/migrations/` stays uncreated.
+Contract (`src/features/trade-in/schemas.ts` + `actions.ts`): `sellSubmissionInputSchema` gained `photoUrls: z.array(z.string().url()).max(5).default([])` — optional-with-default so the currently wired form (which sends no photos yet) keeps working; the strict comment updated to reflect the new column. `submitSellSubmission` writes `photos: parsed.data.photoUrls` to Prisma. There was NO existing Base64/Blob/file-upload logic in the action to remove — photos were previously never accepted (the form's file input was one of the documented no-column gaps).
+Frontend note (no UI changed here): the trade-in form should upload files directly to `trade-in-photos` with the Supabase browser client and pass the resulting object URLs as `photoUrls` (max 5). The schema still `.strict()`-rejects the raw file input field, so the mapping must be explicit (the Phase 4b pattern).
+Docs updated: docs/TASKS.md, docs/DATABASE.md (bucket table, policy matrix, migration log). docs/API.md still pending its consolidated pass.
+Breaking changes: none for current callers (new optional field). Verified: `pnpm lint` clean, `pnpm typecheck` clean; `prisma format`/`validate` pass; client regenerated (types + runtime include `photos`; only the version-identical engine DLL copy hit the known Windows file lock, no runtime impact).
+
 BACKEND-READY: Phase C1 — public saved vehicles (authenticated) + compare flagged frontend-only
 Functions:
   `src/features/vehicles/actions.ts` (NEW, `'use server'`) — `saveVehicle(vehicleId) -> ActionResult<{ saved: boolean }>` and `unsaveVehicle(vehicleId) -> ActionResult<{ unsaved: boolean }>`. Auth is read with `createClient()` from `@/lib/supabase/server` — `requireAuth()` is NOT used because it `redirect()`s; a missing user returns `{ code: 'UNAUTHORIZED', message: 'Please log in to save vehicles.' }`. Both resolve the vehicle **slug OR primary key** (the detail page carries the slug), validate with `recordId`, and are idempotent: a duplicate save (unique userId+vehicleId pair → P2002) still returns success; unsave uses `deleteMany` so removing an unsaved vehicle succeeds. User-safe INTERNAL on DB failure.

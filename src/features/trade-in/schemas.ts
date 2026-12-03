@@ -106,10 +106,24 @@ const turnstileTokenSchema = z.preprocess(
 );
 
 // `.strict()` is load-bearing here: the sell form submits intent_type,
-// trade_target, transmission, fuel, condition, logbook_status, expected_price,
-// contact_method and a photos file input, none of which have columns. Zod strips
-// unknown keys by default, so a permissive schema would confirm the submission
-// while discarding the seller's asking price and photos. Reject instead.
+// trade_target, transmission, fuel, condition, logbook_status, expected_price
+// and contact_method, none of which have columns. Zod strips unknown keys by
+// default, so a permissive schema would confirm the submission while
+// discarding the seller's asking price. Reject instead. Photos DO have a
+// column now (`photos String[]`, Phase 2): the browser uploads them directly
+// to the private `trade-in-photos` bucket and submits the resulting URLs as
+// `photoUrls` — no file objects, Base64 or Blobs cross this boundary.
+const photoUrlsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .url('Enter a valid photo URL.')
+      .max(2048, 'That photo URL is too long.'),
+  )
+  .max(5, 'Please upload 5 photos or fewer.')
+  .default([]);
+
 export const sellSubmissionInputSchema = z
   .object({
     name: nameSchema,
@@ -120,6 +134,7 @@ export const sellSubmissionInputSchema = z
     vehicleYear: yearSchema,
     mileage: mileageSchema,
     description: descriptionSchema,
+    photoUrls: photoUrlsSchema,
     consent: consentSchema,
     turnstileToken: turnstileTokenSchema,
   })

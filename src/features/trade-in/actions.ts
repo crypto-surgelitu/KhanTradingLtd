@@ -93,6 +93,10 @@ export async function submitSellSubmission(
         vehicleYear: parsed.data.vehicleYear,
         mileage: parsed.data.mileage,
         description: parsed.data.description,
+        // Storage object URLs only (Phase 2): the browser uploaded the files
+        // directly to the private `trade-in-photos` bucket, so no Base64,
+        // Blob or file handling exists on this path.
+        photos: parsed.data.photoUrls,
       },
       select: { id: true },
     });

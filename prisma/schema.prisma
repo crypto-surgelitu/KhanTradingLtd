@@ -171,6 +171,7 @@ model SellSubmission {
   vehicleYear  Int?
   mileage      Int?
   description  String?
+  photos       String[]   @default([])
   status       SellStatus @default(NEW)
   createdAt    DateTime   @default(now())
 
