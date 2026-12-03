@@ -39,6 +39,26 @@ Docs updated: docs/TASKS.md. docs/API.md still pending its consolidated pass.
 Breaking changes: none. No UI changes.
 Until wired: the Phase B1 create-deal form can hook the pickers (`searchCustomers`/`searchVehicles` feed the customer/vehicle selects — they currently take raw ids) and the deal detail can wire Put on hold / Cancel / Record payment.
 
+DONE 2026-12-03 (frontend, Phase 3, partial): serialization verified safe; next.config optimizations BLOCKED by the frontend edit allowlist — handoff below
+  (1) **Serialization audit (complete, no change needed):** `src/lib/vehicles.ts` already converts every Prisma value before it can reach the UI — `price` is `Number(v.price)` (Decimal), `listedAt` is `createdAt.toISOString()`, the detail mapper does the same, and every public query returns an annotated primitive-only DTO (`VehicleListEntry`, `VehicleDetailData`, `string[]`). A Decimal/Date leak is therefore type-impossible (`tsc` clean) — the conversions shipped with the mock→DB swap and the Phase 2b comment's "Phase 3 precedent" refers to exactly this. The raw-HTML-crash claim does not reproduce in this file; nothing was churned.
+  (2) **NEEDS-OWNER/DEVOPS: apply the Phase 3 `next.config.mjs` change.** The frontend edit tool rejects every write to `next.config.mjs` (`permission.rejected` — same file-level allowlist documented in docs/DECISIONS.md, Phase 3d). AGENTS.md §4 lists it as shared ("edit only with a handoff note"), but the tool boundary is stricter and must not be circumvented. Exact change to apply (existing patterns and comments preserved):
+```js
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'images.unsplash.com' },   // existing      { protocol: 'https', hostname: 'media.[DOMAIN]' },       // existing
+      { protocol: 'https', hostname: '*.supabase.co' },        // ADD — Supabase storage (trade-in photos)
+    ],
+  },
+  experimental: {                                                // ADD
+    optimizePackageImports: ['lucide-react', 'react-icons/tb', '@radix-ui/react-dialog'],
+  },
+  serverActions: {                                               // ADD
+    bodySizeLimit: '2mb',
+  },
+```
+  Owner: either apply directly, extend the frontend allowlist for `next.config.*`, or hand the file to the backend/devops agent. Until applied: Supabase-hosted images passed to `next/image` will fail pattern checks (the trade-in preview URLs use plain `<img>`/object URLs today, so nothing is broken in the shipped UI), and the bundle keeps the unoptimized icon imports.
+  Verification: `pnpm lint` -> "✔ No ESLint warnings or errors"; `pnpm typecheck` -> `tsc --noEmit` clean.
+
 DONE 2026-12-03 (frontend, Phase 2b): trade-in photos upload directly to storage; submission carries `photoUrls`
   `src/features/trade-in/components/trade-in-form.tsx` now holds selected files locally (preview + type/size validation only) and uploads them at submit straight from the browser to the private `trade-in-photos` bucket via `src/lib/supabase/client.ts` (already existed — import-only). The `uploadPhoto(file)` helper follows the owner's spec: `${Date.now()}-${random}.${ext}` filename, `cacheControl: '3600', upsert: false`, `getPublicUrl` for the URL. Files upload with `Promise.all` (valid files only — invalid ones keep their inline errors), per-photo status reuses the existing Uploading…/Uploaded/error texts, the submit button disables and reads "Uploading photos…" during the batch, and the mapped payload now carries `photoUrls: string[]` to `submitSellSubmission` (matching `sellSubmissionInputSchema`). Removed: the staff-only `uploadPhoto`/`deletePhoto` server-action flow and every File/Base64-to-server path; `removePhoto` is local-only. Upload failure aborts the submission with the existing error copy.
   Verification: `pnpm lint` -> "✔ No ESLint warnings or errors"; `pnpm typecheck` -> `tsc --noEmit` clean (task scope; test/build not run). NOTE: not runtime-tested against the live bucket — the `trade-in-photos` bucket and its INSERT policy come with the backend Phase 2 commit (`9dd2ab3`).
