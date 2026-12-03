@@ -4,6 +4,14 @@ Shared file (AGENTS.md Section 14). Each entry records a decision, its reason, t
 
 ---
 
+## 2026-12-03 — PROPOSAL (Section 19): Compare list cap — 3 (DESIGN.md) or 4 (Phase C2 spec)?
+
+**Problem:** DESIGN.md Section 6, Screen 8 says the Compare screen holds "Up to 3 vehicles side by side", and the existing UI carried that as `compareMaxVehicles = 3` / `maxCompare={3}`. The owner's Phase C2 task spec instead says "Max 4 vehicles in compare list. Show a toast if user tries to add more." — a direct conflict between the design source of truth and the build instruction.
+
+**Proposal:** Phase C2 implemented **4** (the task's explicit, latest behavioural instruction; `MAX_COMPARE_VEHICLES` in `src/hooks/use-compare-vehicles.ts` is the single constant). This is a cap, not a layout: the matrix renders N columns either way. Ratify one: (a) update DESIGN.md Screen 8 "up to 3" → "up to 4", or (b) flip the constant back to 3 and adjust the "Comparing X of N" copy — one-line change either way.
+
+**Impact:** No layout change. Until ratified, the compare UI (card button overflow toast, compare bar, Compare screen chip) speaks of 4.
+
 ## 2026-12-01 — PROPOSAL (Section 19): File placement for auth UI leaves forced by the edit allowlist (Phase 3d staff login)
 
 **Problem:** The backend's NEEDS-FRONTEND handoff (docs/TASKS.md, Phase 3d) specified colocated UI files at `src/app/(staff)/[...staffPath]/pin-form.tsx` and `src/app/(staff)/staff-login/{login-form.tsx,state.ts,actions.ts}`. The frontend agent's edit permissions enforce the AGENTS.md Section 4 ownership envelope at file level: under `src/app/**` only router files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`) are writable — writes to `pin-form.tsx` and `gate-form.tsx` there were rejected in-session (`permission.rejected`), as was the handoff-assigned edit to `src/app/(admin)/admin/_auth.ts`. The login trio therefore landed in `src/components/shared/` (`login-form.tsx`, `login-state.ts`, `login-actions.ts`) beside the existing `password-input.tsx` precedent, and the frontend audit flagged the placement as MEDIUM (a domain-specific sign-in server action in the shared folder, no ADR).

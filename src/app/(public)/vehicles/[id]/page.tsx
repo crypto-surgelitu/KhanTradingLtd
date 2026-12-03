@@ -5,6 +5,7 @@ import { z } from "zod";
 import { BadgeCheck, ChevronRight, FileText, ShieldCheck } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { getVehicleBySlug } from "@/lib/vehicles";
+import { getSavedVehicles } from "@/features/vehicles/queries";
 import { VehicleGallery } from "@/features/vehicles/components/vehicle-gallery";
 import { VehicleOverview } from "@/features/vehicles/components/vehicle-overview";
 import { VehicleSpecs } from "@/features/vehicles/components/vehicle-specs";
@@ -71,7 +72,13 @@ export default async function VehicleDetailPage({
   const parsedId = vehicleIdSchema.safeParse(params.id);
   if (!parsedId.success) notFound();
 
-  const vehicle = await getVehicleBySlug(parsedId.data);
+  const [vehicle, saved] = await Promise.all([
+    getVehicleBySlug(parsedId.data),
+    getSavedVehicles(),
+  ]);
+  const savedVehicle = saved.some(
+    (entry) => entry.slug === parsedId.data || entry.vehicleId === parsedId.data,
+  );
   if (!vehicle) notFound();
 
   const vehicleJsonLd = buildVehicleJsonLd(vehicle);
@@ -148,7 +155,7 @@ export default async function VehicleDetailPage({
               />
             </div>
             <aside className="min-w-0 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1">
-              <VehiclePurchaseCard vehicleId={parsedId.data} vehicle={vehicle} />
+              <VehiclePurchaseCard vehicleId={parsedId.data} vehicle={vehicle} savedVehicle={savedVehicle} />
             </aside>
             <div className="flex min-w-0 flex-col gap-12 lg:col-span-8 lg:row-start-2">
               <VehicleOverview vehicle={vehicle} />

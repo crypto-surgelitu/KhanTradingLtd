@@ -2,27 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Car, Heart, Plus, PlusCircle, Printer, Share2, Trash2, X } from "lucide-react";
+import { Car, Heart, Plus, Printer, Share2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  compareFromSavedCount,
-  compareSuggestions,
-  type CompareSuggestion,
-} from "@/features/compare/mocks";
 
 // Interactive leaves for the Compare screen (DESIGN.md Section 6, Screen 8).
-// TODO(compare): the comparison selection and the difference highlight are
-// local UI state only; wire them to the real compare contract when the
-// backend lands (docs/TASKS.md, NEEDS-BACKEND: comparison selection).
+// The difference highlight stays local UI state; "Clear comparison" and the
+// per-column remove take callbacks from the compare board, which owns the
+// frontend-only localStorage selection (Phase C2).
 
 type CompareControlsProps = {
   children: React.ReactNode;
+  onClear?: () => void;
 };
 
 // Action bar (differences toggle, print, share, clear) plus a wrapper that
 // exposes the toggle state to the server-rendered matrix through the
 // data-diff-highlight attribute (see the rule in src/app/globals.css).
-export function CompareControls({ children }: CompareControlsProps) {
+export function CompareControls({ children, onClear }: CompareControlsProps) {
   const [highlightDiffs, setHighlightDiffs] = useState(false);
 
   const handlePrint = () => {
@@ -74,9 +70,7 @@ export function CompareControls({ children }: CompareControlsProps) {
             </button>
             <button
               type="button"
-              onClick={() => {
-                // TODO(compare): clear the comparison with real state.
-              }}
+              onClick={onClear}
               className="inline-flex min-h-11 items-center gap-2 rounded-sm px-3 font-body text-small font-medium text-slate transition-colors hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               <Trash2 aria-hidden="true" className="size-5" strokeWidth={1.5} />
@@ -92,10 +86,14 @@ export function CompareControls({ children }: CompareControlsProps) {
 
 type CompareRemoveButtonProps = {
   vehicleTitle: string;
+  onRemove: () => void;
 };
 
 // Per-column remove control on the vehicle photo.
-export function CompareRemoveButton({ vehicleTitle }: CompareRemoveButtonProps) {
+export function CompareRemoveButton({
+  vehicleTitle,
+  onRemove,
+}: CompareRemoveButtonProps) {
   return (
     <Button
       type="button"
@@ -104,9 +102,7 @@ export function CompareRemoveButton({ vehicleTitle }: CompareRemoveButtonProps) 
       title={`Remove ${vehicleTitle} from comparison`}
       aria-label={`Remove ${vehicleTitle} from comparison`}
       className="absolute top-3 right-3"
-      onClick={() => {
-        // TODO(compare): remove the column with real compare state.
-      }}
+      onClick={onRemove}
     >
       <X aria-hidden="true" className="size-5" strokeWidth={1.5} />
     </Button>
@@ -117,8 +113,10 @@ type CompareAddSlotProps = {
   savedCount: number;
 };
 
-// The empty comparison column: browse inventory, pick from saved, or add one
-// of the recommended suggestions.
+// The empty comparison column: browse inventory or pick from saved. The
+// export's "Recommended Suggestions" list carried SAMPLE vehicles with no
+// backing contract (getCompareSuggestions does not exist), so it is omitted
+// rather than faked (docs/TASKS.md).
 export function CompareAddSlot({ savedCount }: CompareAddSlotProps) {
   return (
     <div className="flex w-72 shrink-0 flex-col items-center rounded-md border-2 border-dashed border-stone bg-white/60 p-6 text-center">
@@ -149,45 +147,6 @@ export function CompareAddSlot({ savedCount }: CompareAddSlotProps) {
           <span>From Saved ({savedCount})</span>
         </button>
       </div>
-
-      <div className="mt-8 w-full border-t border-stone pt-6 text-left">
-        <span className="mb-2 block font-body text-caption font-semibold tracking-wider text-mist uppercase">
-          Recommended Suggestions
-        </span>
-        <ul className="flex flex-col gap-2">
-          {compareSuggestions.map((suggestion) => (
-            <li key={suggestion.id}>
-              <CompareSuggestionItem suggestion={suggestion} />
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
-  );
-}
-
-type CompareSuggestionItemProps = {
-  suggestion: CompareSuggestion;
-};
-
-function CompareSuggestionItem({ suggestion }: CompareSuggestionItemProps) {
-  return (
-    <button
-      type="button"
-      className="flex w-full items-center justify-between rounded-sm border border-stone/60 bg-white p-2.5 text-left transition-colors hover:bg-ivory focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      onClick={() => {
-        // TODO(compare): add the suggestion to the comparison with real state.
-      }}
-    >
-      <span>
-        <span className="block font-body text-small font-medium text-ink">
-          {suggestion.label}
-        </span>
-        <span className="block font-body text-caption text-slate">
-          {suggestion.priceLabel}
-        </span>
-      </span>
-      <PlusCircle aria-hidden="true" className="size-5 shrink-0 text-champagne-dark" strokeWidth={1.5} />
-    </button>
   );
 }

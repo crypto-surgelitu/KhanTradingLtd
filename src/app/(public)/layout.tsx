@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { ActivityNotification } from "@/components/shared/activity-notification";
+import { CompareBar } from "@/components/shared/compare-bar";
 import { CookieBanner } from "@/components/shared/cookie-banner";
 import { ScrollToTop } from "@/components/shared/scroll-to-top";
 import { ToastProvider } from "@/components/shared/toast-provider";
@@ -34,6 +35,7 @@ export default async function PublicLayout({
       </main>
       <SiteFooter />
       <WhatsAppFloat />
+      <CompareBar />
       <CookieBanner />
     </ToastProvider>
   );

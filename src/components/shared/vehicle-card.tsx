@@ -4,6 +4,7 @@ import { Car, Fuel, Gauge, MessageCircle, Settings2, Wrench } from "lucide-react
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { CompareButton } from "@/components/shared/compare-button";
 import { FavouriteToggleButton } from "@/components/shared/favourite-toggle-button";
 import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badge";
 
@@ -33,6 +34,8 @@ export type VehicleCardData = {
 type VehicleCardProps = {
   vehicle: VehicleCardData;
   priority?: boolean;
+  /** Rendered from the server's saved list (getSavedVehicles) for the heart. */
+  saved?: boolean;
 };
 
 const specItems = (vehicle: VehicleCardData) => [
@@ -46,27 +49,35 @@ const specItems = (vehicle: VehicleCardData) => [
 
 // DESIGN.md Section 4 vehicle card: 4:3 media, status badge top-left, save
 // button top-right, photo counter bottom-right, spec row, card footer actions.
-export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
+export function VehicleCard({ vehicle, priority = false, saved = false }: VehicleCardProps) {
   return (
     <article className="group flex flex-col overflow-hidden rounded-md border border-stone bg-white transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-md motion-safe:hover:-translate-y-1 motion-reduce:transition-none">
-      <div className="relative aspect-card overflow-hidden">
-        <Image
-          src={vehicle.image}
-          alt={vehicle.imageAlt}
-          fill
-          priority={priority}
-          sizes="(min-width: 1280px) 296px, (min-width: 768px) 45vw, calc(100vw - 32px)"
-          className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-design motion-safe:group-hover:scale-105"
-        />
+      <div className="relative aspect-card overflow-hidden bg-stone/40">
+        {vehicle.image ? (
+          <Image
+            src={vehicle.image}
+            alt={vehicle.imageAlt}
+            fill
+            priority={priority}
+            sizes="(min-width: 1280px) 296px, (min-width: 768px) 45vw, calc(100vw - 32px)"
+            className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-design motion-safe:group-hover:scale-105"
+          />
+        ) : null}
         <StatusBadge
           status={vehicle.status}
           className="absolute top-3 left-3 z-10 shadow-sm"
         />
-        <FavouriteToggleButton
-          vehicleId={vehicle.slug}
-          vehicleLabel={`${vehicle.make} ${vehicle.model}`}
-          className="absolute top-3 right-3 z-10 motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-design lg:opacity-80 lg:motion-safe:translate-y-1 lg:group-hover:opacity-100 lg:motion-safe:group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0"
-        />
+        <div className="absolute top-3 right-3 z-10 flex items-center gap-2 motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-design lg:opacity-80 lg:motion-safe:translate-y-1 lg:group-hover:opacity-100 lg:motion-safe:group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0">
+          <CompareButton
+            vehicleId={vehicle.slug}
+            vehicleLabel={`${vehicle.make} ${vehicle.model}`}
+          />
+          <FavouriteToggleButton
+            vehicleId={vehicle.slug}
+            vehicleLabel={`${vehicle.make} ${vehicle.model}`}
+            initialSaved={saved}
+          />
+        </div>
         <span className="absolute right-3 bottom-3 z-10 rounded-full bg-ink/80 px-2 py-1 font-body text-caption text-white">
           1/{vehicle.photoCount}
         </span>

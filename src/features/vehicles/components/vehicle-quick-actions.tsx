@@ -1,33 +1,91 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Heart, Scale, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useSavedVehicles } from "@/hooks/use-saved-vehicles";
+import { saveVehicle, unsaveVehicle } from "@/features/vehicles/actions";
+import {
+  MAX_COMPARE_VEHICLES,
+  useCompareVehicles,
+} from "@/hooks/use-compare-vehicles";
 import { useToast } from "@/components/shared/toast-provider";
 
-// Sidebar utility bar (save, compare, share). Save persists per vehicle id to
-// localStorage via useSavedVehicles (TODO(saved-vehicles): replace with backend
-// server action persistence when features/vehicles actions land).
+// Sidebar utility bar (save, compare, share) — Phase C2 wiring. Save goes to
+// the backend saved-vehicles actions (same optimistic + toast + refresh
+// pattern as favourite-toggle-button; UNAUTHORIZED surfaces verbatim), and
+// Compare toggles the frontend-only compare list (Phase C1 contract).
 
 type VehicleQuickActionsProps = {
   vehicleId: string;
+  initialSaved?: boolean;
 };
 
-export function VehicleQuickActions({ vehicleId }: VehicleQuickActionsProps) {
-  const { isSaved, toggleSaved } = useSavedVehicles();
+export function VehicleQuickActions({
+  vehicleId,
+  initialSaved = false,
+}: VehicleQuickActionsProps) {
+  const router = useRouter();
   const { showToast } = useToast();
-  const saved = isSaved(vehicleId);
-  const [compared, setCompared] = useState(false);
+  const { isCompared, toggleCompare } = useCompareVehicles();
+  const [saved, setSaved] = useState(initialSaved);
+  const [pending, setPending] = useState(false);
   const [copied, setCopied] = useState(false);
+  const compared = isCompared(vehicleId);
 
-  const handleSaveToggle = () => {
-    // Announce the resulting state before the hook re-renders.
+  useEffect(() => {
+    setSaved(initialSaved);
+  }, [initialSaved]);
+
+  const handleSaveToggle = async () => {
+    if (pending) return;
+
+    const next = !saved;
+    setSaved(next);
+    setPending(true);
+
+    try {
+      const result = next
+        ? await saveVehicle(vehicleId)
+        : await unsaveVehicle(vehicleId);
+
+      if (!result.ok) {
+        setSaved(!next);
+        showToast(result.error.message, "removed");
+      } else {
+        showToast(
+          next ? "Added to Saved Vehicles" : "Removed from Saved Vehicles",
+          next ? "saved" : "removed",
+        );
+        router.refresh();
+      }
+    } catch {
+      // The action maps its own failures to safe copy; a rejection here is a
+      // transport failure.
+      setSaved(!next);
+      showToast(
+        next
+          ? "The vehicle could not be saved. Please try again."
+          : "The vehicle could not be removed. Please try again.",
+        "removed",
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const handleCompareToggle = () => {
+    const ok = toggleCompare(vehicleId);
+
+    if (!ok) {
+      showToast(`You can compare up to ${MAX_COMPARE_VEHICLES} vehicles.`, "removed");
+      return;
+    }
+
     showToast(
-      saved ? "Removed from Saved Vehicles" : "Added to Saved Vehicles",
-      saved ? "removed" : "saved",
+      compared ? "Removed from comparison" : "Added to comparison",
+      compared ? "removed" : "saved",
     );
-    toggleSaved(vehicleId);
   };
 
   async function handleShare() {
@@ -48,7 +106,8 @@ export function VehicleQuickActions({ vehicleId }: VehicleQuickActionsProps) {
         type="button"
         aria-pressed={saved}
         aria-label={saved ? "Remove vehicle from saved vehicles" : "Save vehicle"}
-        onClick={handleSaveToggle}
+        disabled={pending}
+        onClick={() => void handleSaveToggle()}
         className={cn(itemClass, saved && "text-ink")}
       >
         <Heart
@@ -64,10 +123,17 @@ export function VehicleQuickActions({ vehicleId }: VehicleQuickActionsProps) {
       <button
         type="button"
         aria-pressed={compared}
-        onClick={() => setCompared((value) => !value)}
+        aria-label={
+          compared ? "Remove vehicle from comparison" : "Add vehicle to comparison"
+        }
+        onClick={handleCompareToggle}
         className={cn(itemClass, compared && "text-ink")}
       >
-        <Scale aria-hidden="true" className="size-5" strokeWidth={1.5} />
+        <Scale
+          aria-hidden="true"
+          className={cn("size-5", compared && "text-champagne")}
+          strokeWidth={1.5}
+        />
         Compare
       </button>
       <span aria-hidden="true" className="text-stone">

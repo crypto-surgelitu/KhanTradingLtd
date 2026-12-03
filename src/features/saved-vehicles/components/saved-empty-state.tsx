@@ -13,11 +13,10 @@ export function SavedEmptyState() {
         </span>
       </div>
       <h2 className="mb-3 font-heading text-h3 text-ink lg:text-h3-lg">
-        You haven&apos;t saved any vehicles yet
+        No saved vehicles yet
       </h2>
       <p className="mb-8 max-w-md font-body text-body-l leading-relaxed text-slate">
-        Tap the heart icon on any vehicle card in our showroom to save and
-        compare models side-by-side as you browse.
+        Browse our inventory to save your favorites.
       </p>
       <SavedEmptyCta />
     </div>

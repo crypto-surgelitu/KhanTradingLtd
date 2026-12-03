@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Home } from "lucide-react";
+import { CheckCircle2, ChevronRight, Home, Lock } from "lucide-react";
+import { VehicleCard } from "@/components/shared/vehicle-card";
+import type { VehicleCardData } from "@/components/shared/vehicle-card";
+import { isVisitorAuthenticated } from "@/components/shared/viewer-auth-actions";
 import { ClearSavedButton } from "@/features/saved-vehicles/components/clear-saved-button";
-import { SavedCompareDock } from "@/features/saved-vehicles/components/saved-compare-dock";
 import { SavedEmptyState } from "@/features/saved-vehicles/components/saved-empty-state";
 import { SavedSelectAll } from "@/features/saved-vehicles/components/saved-select-all";
 import { SavedSortMenu } from "@/features/saved-vehicles/components/saved-sort-menu";
-import { SavedVehicleCard } from "@/features/saved-vehicles/components/saved-vehicle-card";
 import { ShareShortlistButton } from "@/features/saved-vehicles/components/share-shortlist-button";
-import { savedVehicles } from "@/features/saved-vehicles/mocks";
+import { getSavedVehicles } from "@/features/vehicles/queries";
+import type { SavedVehicleEntry } from "@/features/vehicles/queries";
 
 export const metadata: Metadata = {
   title: "Saved Vehicles",
@@ -17,14 +19,46 @@ export const metadata: Metadata = {
 };
 
 // DESIGN.md Section 6, Screen 7 — Saved Vehicles. Server Component (the <main>
-// landmark comes from the (public) layout); interactive leaves live in
-// features/saved-vehicles/components. SAMPLE saved-list data comes from
-// features/saved-vehicles/mocks.ts until the backend contract lands.
-export default function SavedVehiclesPage() {
-  const savedCount = savedVehicles.length;
-  const inStockCount = savedVehicles.filter((vehicle) => vehicle.status === "in_stock").length;
-  const reservedCount = savedVehicles.filter((vehicle) => vehicle.status === "reserved").length;
-  const compared = savedVehicles.filter((vehicle) => vehicle.isCompareSelected);
+// landmark comes from the (public) layout); the saved list comes from the
+// live DB via getSavedVehicles (Phase C1 contract, staff-checked session) and
+// renders with the shared VehicleCard (heart = remove). Anonymous visitors get
+// the login message (getSavedVehicles is honestly empty for them), and an
+// empty shortlist gets the Screen 4 empty state. Sort is "Recently Saved" —
+// the order the query already returns.
+
+function toCard(entry: SavedVehicleEntry): VehicleCardData {
+  const prefix = `${entry.year} ${entry.make} ${entry.model}`;
+  return {
+    slug: entry.slug,
+    make: entry.make,
+    model: entry.model,
+    trim: entry.title.startsWith(prefix)
+      ? entry.title.slice(prefix.length).trim()
+      : "",
+    year: entry.year,
+    price: entry.price,
+    status: entry.status,
+    image: entry.image,
+    imageAlt: entry.imageAlt,
+    mileageKm: entry.mileageKm,
+    transmission: entry.transmission,
+    fuelType: entry.fuelType,
+    // Not carried by the saved-list DTO — the card renders "Not recorded"
+    // for engine size and the cover-only counter.
+    engineCc: 0,
+    photoCount: 1,
+  };
+}
+
+export default async function SavedVehiclesPage() {
+  const [saved, authenticated] = await Promise.all([
+    getSavedVehicles(),
+    isVisitorAuthenticated(),
+  ]);
+
+  const savedCount = saved.length;
+  const inStockCount = saved.filter((vehicle) => vehicle.status === "in_stock").length;
+  const reservedCount = saved.filter((vehicle) => vehicle.status === "reserved").length;
 
   return (
     <div className="w-full">
@@ -57,7 +91,7 @@ export default function SavedVehiclesPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <ClearSavedButton />
+              <ClearSavedButton vehicleIds={saved.map((entry) => entry.vehicleId)} />
               <ShareShortlistButton />
             </div>
           </div>
@@ -86,32 +120,29 @@ export default function SavedVehiclesPage() {
           <h2 id="saved-list-heading" className="sr-only">
             Your saved vehicles
           </h2>
-          <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {savedVehicles.map((vehicle) => (
-              <li key={vehicle.id} className="flex">
-                <SavedVehicleCard vehicle={vehicle} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
 
-      <SavedCompareDock compared={compared} maxCompare={3} />
-
-      <section aria-label="Empty state preview" className="py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="relative flex items-center justify-center">
-            <div className="h-px w-full bg-stone" />
-            <span className="absolute bg-ivory px-4 font-body text-eyebrow text-mist uppercase">
-              Preview: Empty State Appearance (/saved when empty)
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <section className="pb-24">
-        <div className="mx-auto flex max-w-7xl justify-center px-4 sm:px-6 lg:px-8">
-          <SavedEmptyState />
+          {!authenticated ? (
+            <div className="flex w-full max-w-xl flex-col items-center gap-4 rounded-md border border-stone bg-white px-6 py-16 text-center shadow-md">
+              <span className="flex size-16 items-center justify-center rounded-full border border-champagne/30 bg-champagne-tint/60 text-champagne-dark">
+                <Lock aria-hidden="true" className="size-6" strokeWidth={1.5} />
+              </span>
+              <p className="font-body text-body-l text-slate">
+                Please log in to view your saved vehicles.
+              </p>
+            </div>
+          ) : savedCount === 0 ? (
+            <div className="flex justify-center">
+              <SavedEmptyState />
+            </div>
+          ) : (
+            <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {saved.map((entry) => (
+                <li key={entry.vehicleId} className="flex">
+                  <VehicleCard vehicle={toCard(entry)} saved />
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
     </div>
