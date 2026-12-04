@@ -112,14 +112,44 @@ running it is a remote-database change that needs the owner's approval
   open (`docs/DECISIONS.md`, 2026-12-01 "Prisma and RLS"). Until it is ruled,
   every server action and query must keep checking the session and role itself
   via `checkStaff()` / `requireRole()` — which they do.
-- **No soft delete.** No `deletedAt` / `deleted_at` column exists in any table
-  (`prisma/schema.prisma`). AGENTS.md Section 8 requires soft delete for
-  deals, payments, customers and documents; none of those tables exist yet, so
-  the requirement lands with them.
-- **No table DDL in the repository.** `supabase/migrations/` contains only the
-  Phase 5a storage migration. The live schema is reproducible only from
-  `prisma/schema.prisma` (introspected) and is therefore not deployable from
-  the repo. Tracked as HIGH in `docs/TASKS.md`.
+- **No soft delete in the live database.** No `deletedAt` / `deleted_at` column
+  exists in the six live tables. The repository schema defines `deletedAt` on
+  `Customer` and `Deal` (Phase 7b) and now on `Payment` and `CostingItem`
+  (Phase 3), but those tables are not applied yet (Sections 2.1 and 3).
+  AGENTS.md Section 8 requires soft delete for deals, payments, customers and
+  documents; the requirement lands with the migrations.
+
+---
+
+## 2.1 Payments, costing and shipments (Phase 3 — schema + migration, not applied)
+
+Added 2026-12-04. `prisma/schema.prisma` models `Payment` (`payments`),
+`CostingItem` (`costing_items`) and `Shipment` (`shipments`);
+`supabase/migrations/20261204120000_add_payment_costing_shipment.sql` creates
+them. **Not applied**: the live database still holds only the six Phase 5a
+tables (Section 2), and `payments.dealId` references `deals`, which the
+unapplied `20261202220500_add_customers_and_deals.sql` creates. That migration
+must be applied first or the foreign key fails.
+
+| Table | Key columns | Foreign key | Indexes |
+|---|---|---|---|
+| `payments` | `id`, `dealId`, `amount DECIMAL(14,2)`, `method`, `reference`, `note`, `createdAt`, `updatedAt`, `deletedAt` | `dealId -> deals(id)` ON DELETE RESTRICT | `dealId`, `createdAt` |
+| `costing_items` | `id`, `vehicleId`, `category`, `description`, `amount DECIMAL(14,2)`, `paid`, `createdAt`, `updatedAt`, `deletedAt` | `vehicleId -> vehicles(id)` ON DELETE RESTRICT | `vehicleId` |
+| `shipments` | `id`, `vehicleId`, `status` default `'pending'`, `origin`, `destination`, `vessel`, `eta`, `note`, `createdAt`, `updatedAt` | `vehicleId -> vehicles(id)` ON DELETE RESTRICT | `vehicleId`, `status`, `createdAt` |
+
+RLS is enabled on all three with zero policies (default deny), matching the
+existing tables. Prisma bypasses RLS, so the query layer must enforce roles
+itself; costing must use `FINANCE_ROLES` because `STAFF_ROLES` includes
+`sales` (DESIGN.md Section 7.4).
+
+**Deliberate scope gaps (tracked in `docs/TASKS.md`):** this migration
+implements the owner's Phase 3 field list, not the full DESIGN.md Section 7
+shape. `Payment` has no `status`, `paidAt`, `proofUrl`, `receivedBy` or
+`receiptUrl`; `CostingItem` has no `currency`, `exchangeRate`, `incurredOn` or
+`receiptUrl`; `Shipment` has no `supplierRef`, `arrivedAt` or `documents[]` and
+uses a free-text `status` rather than the Section 7.2 stage list. `method`,
+`category` and `status` are `TEXT` with no enum or CHECK constraint, so the
+database does not reject an invalid value.
 
 ---
 
@@ -127,6 +157,7 @@ running it is a remote-database change that needs the owner's approval
 
 | Date | File | Change | Applied |
 |---|---|---|---|
+| 2026-12-04 | `20261204120000_add_payment_costing_shipment.sql` | Creates `payments`, `costing_items` and `shipments`; FK + lookup indexes; RLS enabled with zero policies (default deny); `deletedAt` on payments and costing items | No — pending owner approval; requires `20261202220500_add_customers_and_deals.sql` first |
 | 2026-12-03 | `20261203115800_add_trade_in_photos.sql` | Adds `photos TEXT[] DEFAULT ARRAY[]::TEXT[]` to `sell_submissions` (Phase 2, valuation photo URLs) | No — pending owner approval |
 | 2026-12-03 | `20261203120000_add_trade_in_storage_policy.sql` | Creates the private `trade-in-photos` bucket (8 MB, image MIME limit) with an `anon` INSERT-only policy plus staff select/insert/update/delete policies | No — pending owner approval |
 | 2026-12-03 | `20261203000000_add_public_auth_trigger.sql` | `handle_new_user()` provisions a public `users` row (role CUSTOMER) for every new `auth.users` insert | No — pending owner approval |
