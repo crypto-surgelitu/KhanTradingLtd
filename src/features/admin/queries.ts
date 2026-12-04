@@ -263,6 +263,175 @@ export async function getTodayViewings(): Promise<ViewingRow[]> {
 }
 
 // ---------------------------------------------------------------------------
+// Admin list queries — paginated enquiries and bookings (Screens E and I)
+// ---------------------------------------------------------------------------
+
+export type AdminEnquiryRow = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  message: string;
+  vehicleId: string | null;
+  status: EnquiryStatus;
+  /** ISO string, so the row is safe to hand to a client component. */
+  createdAt: string;
+  vehicle: { id: string; year: number; make: string; model: string } | null;
+};
+
+export type AdminEnquiriesResult = {
+  items: AdminEnquiryRow[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+/**
+ * Paginated enquiries, newest first (DESIGN.md Section 8, Admin Screen E).
+ * The `enquiries` table has no soft-delete column — AGENTS.md Section 8
+ * requires soft delete for deals, payments, customers and documents, not
+ * enquiries — so there is deliberately no `deletedAt` filter here. Guarded by
+ * `STAFF_ROLES` and returns the honest empty page on refusal or a database
+ * failure.
+ */
+export async function getAllEnquiries(
+  page = 1,
+  limit = 20,
+): Promise<AdminEnquiriesResult> {
+  const safePage = Math.max(1, Math.trunc(page) || 1);
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 20, 1), 100);
+
+  const empty = (): AdminEnquiriesResult => ({
+    items: [],
+    total: 0,
+    page: safePage,
+    limit: safeLimit,
+  });
+
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return empty();
+
+  try {
+    const [rows, total] = await Promise.all([
+      prisma.enquiry.findMany({
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          vehicle: {
+            select: { id: true, year: true, make: true, model: true },
+          },
+        },
+      }),
+      prisma.enquiry.count(),
+    ]);
+
+    return {
+      items: rows.map((enquiry) => ({
+        id: enquiry.id,
+        name: enquiry.name,
+        email: enquiry.email,
+        phone: enquiry.phone,
+        message: enquiry.message,
+        vehicleId: enquiry.vehicleId,
+        status: enquiry.status,
+        createdAt: enquiry.createdAt.toISOString(),
+        vehicle: enquiry.vehicle,
+      })),
+      total,
+      page: safePage,
+      limit: safeLimit,
+    };
+  } catch {
+    return empty();
+  }
+}
+
+export type AdminBookingRow = {
+  id: string;
+  userId: string | null;
+  vehicleId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  /** ISO string, so the row is safe to hand to a client component. */
+  date: string;
+  notes: string | null;
+  status: BookingStatus;
+  createdAt: string;
+  vehicle: { id: string; year: number; make: string; model: string };
+};
+
+export type AdminBookingsResult = {
+  items: AdminBookingRow[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+/**
+ * Paginated bookings, most recent booking date first (DESIGN.md Section 8,
+ * Admin Screen I). The `bookings` table has no soft-delete column (same
+ * reasoning as enquiries above), so no `deletedAt` filter is applied. Guarded
+ * by `STAFF_ROLES`; returns the honest empty page on refusal or a database
+ * failure.
+ */
+export async function getAllBookings(
+  page = 1,
+  limit = 20,
+): Promise<AdminBookingsResult> {
+  const safePage = Math.max(1, Math.trunc(page) || 1);
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 20, 1), 100);
+
+  const empty = (): AdminBookingsResult => ({
+    items: [],
+    total: 0,
+    page: safePage,
+    limit: safeLimit,
+  });
+
+  const staff = await checkStaff(STAFF_ROLES);
+  if (!staff.ok) return empty();
+
+  try {
+    const [rows, total] = await Promise.all([
+      prisma.booking.findMany({
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+        orderBy: { date: 'desc' },
+        include: {
+          vehicle: {
+            select: { id: true, year: true, make: true, model: true },
+          },
+        },
+      }),
+      prisma.booking.count(),
+    ]);
+
+    return {
+      items: rows.map((booking) => ({
+        id: booking.id,
+        userId: booking.userId,
+        vehicleId: booking.vehicleId,
+        customerName: booking.customerName,
+        customerEmail: booking.customerEmail,
+        customerPhone: booking.customerPhone,
+        date: booking.date.toISOString(),
+        notes: booking.notes,
+        status: booking.status,
+        createdAt: booking.createdAt.toISOString(),
+        vehicle: booking.vehicle,
+      })),
+      total,
+      page: safePage,
+      limit: safeLimit,
+    };
+  } catch {
+    return empty();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Dashboard, continued (Phase 6c) — shapes: RecentVehicle[], ShipmentRow[]
 // ---------------------------------------------------------------------------
 
