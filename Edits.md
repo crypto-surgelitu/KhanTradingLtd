@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Phase 9B — add Phase 9A fields to Add Vehicle form
+- **Task:** Add the eight fields now accepted by `createVehicleSchema` to the Add Vehicle form and submit them through the existing action.
+- **Changes:** Added engine size, drivetrain, colour, seats, doors, negotiable, new-arrival and removable feature tags. The submit payload explicitly maps all eight schema keys. Updated `docs/TASKS.md`; no backend changes.
+- **Reason:** The Phase 9A action/schema now persist these fields, closing the Phase 8 field-contract gap.
+- **Status:** Implemented; awaiting lint and typecheck. No auditors run. Changes will be staged only because AGENTS.md Section 12 prohibits direct commits to `main`.
+
 ### Session: Phase 8 — wire Add Vehicle form to createVehicle
 - **Task:** Connect the Add Vehicle form to the existing `createVehicle` server action without backend changes.
 - **Changes:** The form submits supported schema fields, maps validation errors to their inputs, reports success or a safe generic error, and resets on success. Removed unsupported form controls and nonfunctional draft controls; documented the remaining schema/action handoff in `docs/TASKS.md`.

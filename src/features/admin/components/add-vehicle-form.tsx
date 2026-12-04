@@ -29,6 +29,7 @@ import {
   Trash2,
   Upload,
   UploadCloud,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createVehicle } from "@/features/admin/actions";
@@ -239,6 +240,8 @@ function fieldClass(field: string, errors: FieldErrors) {
 
 export function AddVehicleForm() {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
+  const [features, setFeatures] = useState<string[]>([]);
+  const [featureEntry, setFeatureEntry] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [uploadPending, setUploadPending] = useState(false);
   const [submitPending, setSubmitPending] = useState(false);
@@ -247,6 +250,27 @@ export function AddVehicleForm() {
   const [formSuccess, setFormSuccess] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrls = useRef(new Set<string>());
+
+  function addFeature() {
+    const feature = featureEntry.trim();
+    if (!feature) return;
+
+    if (features.length >= 50) {
+      setFieldErrors((current) => ({
+        ...current,
+        features: ["A vehicle can list up to 50 features."],
+      }));
+      return;
+    }
+
+    setFeatures((current) => [...current, feature]);
+    setFeatureEntry("");
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next.features;
+      return next;
+    });
+  }
 
   useEffect(
     () => () => {
@@ -443,6 +467,11 @@ export function AddVehicleForm() {
             ? undefined
             : String(data.get("price") ?? ""),
         mileage: String(data.get("mileage") ?? ""),
+        engineSize: String(data.get("engineSize") ?? ""),
+        drivetrain: String(data.get("drivetrain") ?? ""),
+        colour: String(data.get("colour") ?? ""),
+        seats: String(data.get("seats") ?? ""),
+        doors: String(data.get("doors") ?? ""),
         fuelType: String(data.get("fuelType") ?? ""),
         transmission: String(data.get("transmission") ?? ""),
         bodyType: String(data.get("bodyType") ?? ""),
@@ -453,7 +482,10 @@ export function AddVehicleForm() {
           .filter((photo) => photo.status === "uploaded" && photo.path)
           .sort((left, right) => Number(right.cover) - Number(left.cover))
           .map((photo) => photo.src),
+        features,
         featured: data.get("featured") === "on",
+        negotiable: data.get("negotiable") === "on",
+        newArrival: data.get("newArrival") === "on",
       });
 
       if (!result.ok) {
@@ -468,6 +500,8 @@ export function AddVehicleForm() {
 
       form.reset();
       setPhotos([]);
+      setFeatures([]);
+      setFeatureEntry("");
       previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
       previewUrls.current.clear();
       setFieldErrors({});
@@ -591,6 +625,13 @@ export function AddVehicleForm() {
             title="Price on request"
             description="Hides numeric price and displays 'Ask for price' to customers"
           />
+          <ToggleRow
+            id="vehicle-negotiable"
+            name="negotiable"
+            title="Price is negotiable"
+            description="Let customers know the asking price can be discussed"
+            errors={fieldErrors}
+          />
         </div>
       </SectionCard>
 
@@ -611,6 +652,75 @@ export function AddVehicleForm() {
               className={fieldClass("mileage", fieldErrors)}
             />
             {renderFieldErrors(fieldErrors.mileage, "vehicle-mileage-error")}
+          </Field>
+          <Field label="Engine Size" htmlFor="vehicle-engine-size">
+            <input
+              id="vehicle-engine-size"
+              name="engineSize"
+              type="text"
+              placeholder="e.g., 2.0L"
+              aria-invalid={fieldErrors.engineSize?.length ? true : undefined}
+              aria-describedby={fieldErrors.engineSize?.length ? "vehicle-engine-size-error" : undefined}
+              className={fieldClass("engineSize", fieldErrors)}
+            />
+            {renderFieldErrors(fieldErrors.engineSize, "vehicle-engine-size-error")}
+          </Field>
+          <SelectField
+            label="Drivetrain"
+            id="vehicle-drivetrain"
+            name="drivetrain"
+            defaultValue=""
+            options={[
+              { value: "", label: "Select drivetrain" },
+              { value: "4WD", label: "4WD" },
+              { value: "AWD", label: "AWD" },
+              { value: "FWD", label: "FWD" },
+              { value: "RWD", label: "RWD" },
+            ]}
+            errors={fieldErrors}
+          />
+          <Field label="Colour" htmlFor="vehicle-colour">
+            <input
+              id="vehicle-colour"
+              name="colour"
+              type="text"
+              placeholder="e.g., White"
+              aria-invalid={fieldErrors.colour?.length ? true : undefined}
+              aria-describedby={fieldErrors.colour?.length ? "vehicle-colour-error" : undefined}
+              className={fieldClass("colour", fieldErrors)}
+            />
+            {renderFieldErrors(fieldErrors.colour, "vehicle-colour-error")}
+          </Field>
+          <div className="md:col-span-2">
+            <h3 className="font-body text-small font-medium text-ink">Capacity</h3>
+          </div>
+          <Field label="Seats" htmlFor="vehicle-seats">
+            <input
+              id="vehicle-seats"
+              name="seats"
+              type="number"
+              min={1}
+              max={20}
+              step={1}
+              aria-invalid={fieldErrors.seats?.length ? true : undefined}
+              aria-describedby={fieldErrors.seats?.length ? "vehicle-seats-error" : undefined}
+              className={fieldClass("seats", fieldErrors)}
+            />
+            {renderFieldErrors(fieldErrors.seats, "vehicle-seats-error")}
+          </Field>
+          <Field label="Doors" htmlFor="vehicle-doors">
+            <input
+              id="vehicle-doors"
+              name="doors"
+              type="number"
+              min={1}
+              max={10}
+              step={1}
+              aria-invalid={fieldErrors.doors?.length ? true : undefined}
+              aria-describedby={fieldErrors.doors?.length ? "vehicle-doors-error" : undefined}
+              className={fieldClass("doors", fieldErrors)}
+            />
+            {renderFieldErrors(fieldErrors.doors, "vehicle-doors-error")}
           </Field>
           <SelectField
             label="Transmission"
@@ -674,6 +784,13 @@ export function AddVehicleForm() {
             icon={Star}
             title="Featured on Homepage"
             description="Showcase in the curated 8-vehicle carousel on the main landing page"
+            errors={fieldErrors}
+          />
+          <ToggleRow
+            id="vehicle-new-arrival"
+            name="newArrival"
+            title="Mark as new arrival"
+            description="Show this vehicle in the new arrivals collection"
             errors={fieldErrors}
           />
         </div>
@@ -823,8 +940,8 @@ export function AddVehicleForm() {
 
       <SectionCard
         icon={PenLine}
-        title="Vehicle Description"
-        description="Add a customer-facing description for this vehicle."
+        title="Description & Features"
+        description="Add a customer-facing description and key vehicle features."
       >
         <div className="flex flex-col gap-2">
           <label htmlFor="vehicle-overview" className={labelClasses}>
@@ -857,7 +974,63 @@ export function AddVehicleForm() {
           />
           {renderFieldErrors(fieldErrors.description, "vehicle-description-error")}
         </div>
-
+        <Field label="Features" htmlFor="vehicle-feature-entry">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                id="vehicle-feature-entry"
+                type="text"
+                value={featureEntry}
+                maxLength={120}
+                placeholder="e.g., Sunroof"
+                aria-invalid={fieldErrors.features?.length ? true : undefined}
+                aria-describedby={fieldErrors.features?.length ? "vehicle-features-error" : undefined}
+                onChange={(event) => setFeatureEntry(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addFeature();
+                  }
+                }}
+                className={fieldClass("features", fieldErrors)}
+              />
+              <Button type="button" variant="secondary" onClick={addFeature}>
+                Add feature
+              </Button>
+            </div>
+            {features.length ? (
+              <ul className="flex flex-wrap gap-2" aria-label="Vehicle features">
+                {features.map((feature, index) => (
+                  <li
+                    key={`${feature}-${index}`}
+                    className="inline-flex items-center gap-2 rounded-full border border-stone bg-ivory px-3 py-2 font-body text-small text-ink"
+                  >
+                    {feature}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${feature}`}
+                      onClick={() => {
+                        setFeatures((current) =>
+                          current.filter((_, featureIndex) => featureIndex !== index),
+                        );
+                        setFieldErrors((current) => {
+                          const next = { ...current };
+                          delete next.features;
+                          return next;
+                        });
+                      }}
+                      className="flex size-6 items-center justify-center rounded-full text-slate transition-colors hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    >
+                      <X aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                    </button>
+                    <input type="hidden" name="features" value={feature} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {renderFieldErrors(fieldErrors.features, "vehicle-features-error")}
+          </div>
+        </Field>
       </SectionCard>
 
       <div className="sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-3 border-t border-stone bg-white px-6 py-4 shadow-sm">

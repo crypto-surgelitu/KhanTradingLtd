@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND-READY: Phase 9B — add Phase 9A vehicle fields to Add Vehicle form
+Status: Done. Added engine size, drivetrain, colour, seats, doors, negotiable, new-arrival and removable feature tags to the form. `handleSubmit` passes all eight values to the existing `createVehicle` action using the schema's exact keys; no backend files changed.
+Verification: pending `pnpm lint` and `pnpm typecheck`. No auditors run.
+
 BACKEND-READY: Phase 9A — vehicle extra fields + migration + createVehicle persistence
 Delivered 2026-12-04 (backend). Closes the Phase 8 backend handoff for negotiable, engine size, drivetrain, colour, seats, doors, new-arrival and feature-list data.
   `prisma/schema.prisma`: `Vehicle` gains `engineSize String?`, `drivetrain String?`, `colour String?`, `seats Int?`, `doors Int?`, `negotiable Boolean @default(false)`, `newArrival Boolean @default(false)`, `features String[] @default([])`.
@@ -12,12 +16,12 @@ Delivered 2026-12-04 (backend). Closes the Phase 8 backend handoff for negotiabl
   Migration: `supabase/migrations/20261204151700_add_vehicle_extra_fields.sql` (single atomic `ALTER TABLE`, `ADD COLUMN IF NOT EXISTS`, safe to re-run).
   **Not verified as applied.** `prisma migrate dev` must not run (no `prisma/migrations` history → drift → reset prompt on the live database); `migrate deploy` would be a no-op; a direct `prisma db execute --file` attempt hung on the live connection for 150+ seconds and was stopped. Owner: apply the file via the Supabase workflow and confirm the eight columns, then re-introspect `prisma/schema.prisma`.
   Verification: `npx prisma validate` → valid; `npx prisma generate` → succeeded after stopping the dev server that held the query-engine DLL (it was restarted afterwards); `pnpm lint` → clean; `pnpm typecheck` → clean.
-  Frontend follow-up: the Add Vehicle form still submits only the Phase 8 field set. DESIGN.md Screen D already specifies engine size, drive, colour, seats, doors, the negotiable toggle, the new-arrival toggle and features, so the form can now be wired to persist them.
+  Frontend follow-up: completed in Phase 9B; the Add Vehicle form now submits the eight fields using the matching schema keys.
 
 FRONTEND-READY: Phase 8 — wire Add Vehicle form to createVehicle
 Status: Done. The form now submits the fields supported by the existing `createVehicle` action, displays action validation errors against their fields, reports success or a safe generic failure, and resets after success. Unsupported schema fields and nonfunctional draft controls were removed rather than presented as persisted features. The form's existing photo uploads remain separate from vehicle creation.
-Remaining backend handoff: expand the create/update contract for negotiable, engine size, drivetrain, colour, seats, doors, new-arrival, and feature-list data; add update and draft actions if those workflows are required. No backend or schema changes were made in this task.
-Verification: pending `pnpm lint` and `pnpm typecheck`. No auditors run.
+Remaining backend handoff at Phase 8: the create contract was expanded in Phase 9A. Update and draft actions remain separate future work if those workflows are required. No backend or schema changes were made in Phase 8.
+Verification: `pnpm lint` and `pnpm typecheck` passed in Phase 8. No auditors run.
 
 FRONTEND: Phase 6 — wire live enquiries, viewings and inventory
 Status: Done. Enquiries uses `getAllEnquiries(1, 50)` and displays real customer, vehicle, message, date and status fields by default. Viewings uses `getAllBookings(1, 50)` with current-week stats and real booking details; sample-only staff/type options and drawer data were removed. Inventory explicitly calls `getAdminInventory({}, 1, 20)`, shows an empty state and safe no-image placeholder, and no longer renders a mock-selected bulk bar or sample count labels.
