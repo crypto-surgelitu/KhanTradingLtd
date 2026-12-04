@@ -9,8 +9,7 @@ import type { ShipmentColumn, ShipmentListRow } from "@/features/admin/mocks";
 // Client leaf owning the interactive state of the shipments workspace
 // (DESIGN.md Section 8, Admin Screen M): Board / List view switch, the
 // "Delayed Only" quick filter and the selected shipment card. Board columns
-// and list rows come from the page (getShipmentPipeline — honest empty until
-// the shipments table lands, docs/TASKS.md); selection is visual only.
+// and list rows come from the page's shipment queries; selection is visual only.
 
 export function ShipmentExplorer({
   columns,
@@ -32,7 +31,13 @@ export function ShipmentExplorer({
         onDelayedToggle={() => setDelayedOnly((value) => !value)}
       />
       {view === "board" ? (
-        <ShipmentBoard columns={columns} selectedId={selectedId} onSelect={setSelectedId} />
+        columns.length === 0 ? (
+          <p className="rounded-md border border-stone bg-white p-6 font-body text-small text-slate">
+            No shipment records found.
+          </p>
+        ) : (
+          <ShipmentBoard columns={columns} selectedId={selectedId} onSelect={setSelectedId} />
+        )
       ) : (
         <ShipmentListTable rows={listRows} />
       )}

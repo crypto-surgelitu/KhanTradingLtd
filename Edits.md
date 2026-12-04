@@ -6,6 +6,13 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Phase 5 — wire real queries into admin screens
+- **Task:** Replace mock-backed admin Payments and Costing data; remove fabricated Settings and Shipments content.
+- **Changes:** Payments page now calls `getPayments(1, 20)` and displays returned payment/deal fields with an empty state. Costing calls `getCostingLedger()` and displays returned rows without mock KPIs, filters, pagination or a mock cost-sheet drawer. Shipments continues to use its existing pipeline/stats queries; sample feed metadata, count labels and mock detail drawer were removed, with empty states for the board and list. Settings now shows an honest configuration-pending state instead of sample figures and service claims.
+- **Reason:** Show only data available through the existing read-only query contracts; do not imply unavailable receipts, shipment feeds, configuration, or costing records.
+- **Status:** Implemented and staged after verification; no commit created. `pnpm lint` and `pnpm typecheck` passed. No auditors invoked.
+- **Next Session:** Owner to commit the staged changes when ready.
+
 ### Session: 2026-12-04 10:44
 - **Task:** Phase 1 — fix admin navigation speed.
 - **Changes:** Added `prefetch={true}` to the shared admin sidebar link mapped from `navGroups`; created loading skeletons for the nine approved admin routes (dashboard, deals, customers, viewings, enquiries, payments, costing, shipments, settings). Updated `docs/TASKS.md`.

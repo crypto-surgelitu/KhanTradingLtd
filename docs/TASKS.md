@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND-READY: Phase 5 — wire real queries into admin screens
+Status: Done. Payments now calls `getPayments(1, 20)` and renders its returned rows with an empty state; Costing calls `getCostingLedger()` and renders its rows with an empty state. Shipments continues to pass `getShipmentPipeline()` and `getShipmentStats()` results to the UI; sample-only feed, batch, filter-count and detail-drawer content was removed and empty states were added. Settings now shows a configuration-pending state instead of mock values. No backend or schema changes.
+Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors were run.
+
 BACKEND-READY: Phase 4 — real payment / costing / shipment queries
 Delivered 2026-12-04 (backend). `FINANCE_ROLES` already existed in `src/server/auth/guards.ts` (ADMIN, owner, manager, accounts — `sales` excluded), so no guard change was needed.
   `src/features/admin/queries.ts`: NEW `getPayments(page = 1, limit = 20)` → `{ items: AdminPaymentRow[], total, page, limit }`. Guarded by `FINANCE_ROLES`; filters `deletedAt: null`; newest first; includes `deal { id, reference, stage }`; serializes Decimal → number and Date → ISO string; clamps limit to 1–100; returns the honest empty page on refusal or database error. `AdminPaymentRow` / `AdminPaymentsResult` are exported.

@@ -2,14 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
-import { PaymentsAlertBanner } from "@/features/admin/components/payments-alert-banner";
-import { PaymentsComplianceStrip } from "@/features/admin/components/payments-compliance-strip";
-import { PaymentsFilterBar } from "@/features/admin/components/payments-filter-bar";
-import { PaymentsHeaderActions } from "@/features/admin/components/payments-header-actions";
-import { PaymentsPagination } from "@/features/admin/components/payments-pagination";
-import { PaymentsStats } from "@/features/admin/components/payments-stats";
 import { PaymentsTable } from "@/features/admin/components/payments-table";
-import { PaymentsToolbarTabs } from "@/features/admin/components/payments-toolbar-tabs";
+import { getPayments } from "@/features/admin/queries";
 import { requireFinanceStaff } from '../_auth';
 
 export const metadata: Metadata = {
@@ -19,17 +13,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// DESIGN.md Section 8 Admin Screen K — Payments and Receipts. Server Component
-// with the shared admin shell: breadcrumb, the page header with its action
-// row, the four summary cards, the unmatched-credits alert, the tabs and
-// filter toolbar, the transactions table with pagination, and the
-// reconciliation strip (docs/design/admin-payments.json). Data is the labelled
-// SAMPLE mock in features/admin/components/payments-mocks.ts. Interactivity
-// (date range, filters, pagination, record action) is isolated in small
-// client leaves; the payments contract lands from the backend (docs/TASKS.md).
+// Payments are loaded from the finance-role-guarded query. Fields not present
+// in the current payment contract (such as receipt status) are not displayed.
 
 export default async function AdminPaymentsPage() {
   await requireFinanceStaff();
+  const data = await getPayments(1, 20);
 
   return (
     <AdminShell current="/admin/payments">
@@ -51,30 +40,14 @@ export default async function AdminPaymentsPage() {
           <div>
             <h1 className="font-heading text-h1 lg:text-h1-lg">Payments &amp; Receipts</h1>
             <p className="mt-1 max-w-2xl font-body text-small text-slate">
-              Manage incoming client settlements, banking disbursements, reserve deposits, and
-              verified legal tax receipts.
+              Review recorded payments and their linked deals.
             </p>
           </div>
-          <PaymentsHeaderActions />
         </div>
       </div>
 
-      <PaymentsStats />
-
-      <PaymentsAlertBanner />
-
       <section aria-label="Payments list" className="flex flex-col gap-4 pb-14 sm:pb-18 lg:pb-24">
-        <div className="flex flex-col gap-4 rounded-md border border-stone bg-white p-4 shadow-sm">
-          <PaymentsToolbarTabs />
-          <PaymentsFilterBar />
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <PaymentsTable />
-          <PaymentsPagination />
-        </div>
-
-        <PaymentsComplianceStrip />
+        <PaymentsTable payments={data.items} />
       </section>
     </AdminShell>
   );

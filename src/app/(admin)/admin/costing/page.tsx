@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Download, Lock, PlusCircle, SlidersHorizontal } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
-import { CostingFilters } from "@/features/admin/components/costing-filters";
-import { CostingSheet } from "@/features/admin/components/costing-sheet";
-import { CostingStats } from "@/features/admin/components/costing-stats";
 import { CostingTable } from "@/features/admin/components/costing-table";
+import { getCostingLedger } from "@/features/costing/queries";
 import { requireFinanceStaff } from '../_auth';
 
 export const metadata: Metadata = {
@@ -15,16 +13,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// DESIGN.md Section 8 Admin Screen L — Vehicle Costing and Profit. Server
-// Component with the shared admin shell: breadcrumb + restricted badge, the
-// KPI ribbon, the 62% ledger panel and the 38% persistent cost-sheet drawer
-// (docs/design/admin-costing.json). Data is the labelled SAMPLE mock in
-// features/admin/mocks.ts. Costing is restricted to Owner, Manager and
-// Accounts (DESIGN.md Section 7.4); the server-side role guard lands with the
-// backend (docs/TASKS.md).
+// Costing rows are loaded from the finance-role-guarded ledger query.
 
 export default async function AdminCostingPage() {
   await requireFinanceStaff();
+  const ledger = await getCostingLedger();
 
   return (
     <AdminShell current="/admin/costing">
@@ -88,16 +81,8 @@ export default async function AdminCostingPage() {
         </div>
       </div>
 
-      <CostingStats />
-
-      <div className="grid grid-cols-1 items-start gap-8 pb-14 sm:pb-18 lg:pb-24 xl:grid-cols-12">
-        <div className="flex flex-col gap-6 xl:col-span-7">
-          <CostingFilters />
-          <CostingTable />
-        </div>
-        <div className="xl:col-span-5">
-          <CostingSheet />
-        </div>
+      <div className="pb-14 sm:pb-18 lg:pb-24">
+        <CostingTable rows={ledger} />
       </div>
     </AdminShell>
   );

@@ -1,6 +1,5 @@
 import { AlertTriangle, LayoutGrid, List, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { shipmentFilterOptions } from "@/features/admin/mocks";
 
 // Filter strip for the shipments workspace (DESIGN.md Section 8, Admin Screen
 // M): search, origin and carrier selects, the "Delayed Only" quick filter and
@@ -41,7 +40,7 @@ export function ShipmentToolbar({
           <input
             id="shipment-search"
             type="search"
-            placeholder={shipmentFilterOptions.searchPlaceholder}
+            placeholder="Search shipments"
             className={cn(controlClass, "w-full pl-9")}
           />
         </div>
@@ -50,12 +49,8 @@ export function ShipmentToolbar({
           <label htmlFor="shipment-origin" className="sr-only">
             Sourcing origin
           </label>
-          <select id="shipment-origin" defaultValue={shipmentFilterOptions.origins[0]} className={controlClass}>
-            {shipmentFilterOptions.origins.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
+          <select id="shipment-origin" defaultValue="" className={controlClass}>
+            <option value="">All origins</option>
           </select>
         </div>
 
@@ -63,12 +58,8 @@ export function ShipmentToolbar({
           <label htmlFor="shipment-carrier" className="sr-only">
             Carrier or shipping line
           </label>
-          <select id="shipment-carrier" defaultValue={shipmentFilterOptions.carriers[0]} className={controlClass}>
-            {shipmentFilterOptions.carriers.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
+          <select id="shipment-carrier" defaultValue="" className={controlClass}>
+            <option value="">All carriers</option>
           </select>
         </div>
 
@@ -82,15 +73,11 @@ export function ShipmentToolbar({
           )}
         >
           <AlertTriangle aria-hidden="true" className="size-4" strokeWidth={1.5} />
-          {shipmentFilterOptions.delayedLabel}
+          Delayed only
         </button>
       </div>
 
       <div className="flex w-full items-center justify-between gap-4 lg:w-auto">
-        <p className="hidden font-body text-caption text-mist xl:inline-block">
-          Showing <span className="font-semibold text-ink">{shipmentFilterOptions.showingCount}</span>{" "}
-          {shipmentFilterOptions.showingNote}
-        </p>
         <div
           role="group"
           aria-label="Shipment view"

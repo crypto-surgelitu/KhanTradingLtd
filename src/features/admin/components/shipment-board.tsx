@@ -186,15 +186,21 @@ export function ShipmentBoard({ columns, selectedId, onSelect }: ShipmentBoardPr
               </span>
             </div>
             <ul className="flex flex-col gap-2.5">
-              {column.cards.map((card) => (
-                <li key={card.id}>
-                  <ShipmentBoardCard
-                    card={card}
-                    selected={card.id === selectedId}
-                    onSelect={onSelect}
-                  />
+              {column.cards.length === 0 ? (
+                <li className="rounded-sm border border-dashed border-stone bg-white p-3 font-body text-caption text-slate">
+                  No shipments in this stage.
                 </li>
-              ))}
+              ) : (
+                column.cards.map((card) => (
+                  <li key={card.id}>
+                    <ShipmentBoardCard
+                      card={card}
+                      selected={card.id === selectedId}
+                      onSelect={onSelect}
+                    />
+                  </li>
+                ))
+              )}
             </ul>
           </div>
         ))}

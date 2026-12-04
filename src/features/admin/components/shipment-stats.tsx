@@ -2,9 +2,9 @@ import { Anchor, Clock, History, Receipt, Ship, TrendingUp } from "lucide-react"
 import { cn } from "@/lib/utils";
 import { type ShipmentStat } from "@/features/admin/mocks";
 
-// DESIGN.md Section 8 Admin Screen M KPI strip (SAMPLE numbers, Section 0.7):
-// four white metric cards, each with a 2px accent bar on top, an icon chip and
-// a lead + note line. Tokens from DESIGN.md Section 3 only.
+// DESIGN.md Section 8 Admin Screen M KPI strip: four white metric cards, each
+// with an accent bar, an icon chip and a lead + note line. Values come from
+// the shipment summary query.
 
 const statIcons: Record<ShipmentStat["icon"], React.ElementType> = {
   ship: Ship,
