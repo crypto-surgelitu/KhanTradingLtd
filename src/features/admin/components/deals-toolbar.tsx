@@ -1,14 +1,11 @@
 import Link from "next/link";
 import { AlertTriangle, List, Plus, Search, Table2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { dealsConciergeOptions, dealsStageOptions } from "@/features/admin/mocks";
+import { dealsStageOptions } from "@/features/admin/mocks";
 
-// DESIGN.md Screen G board toolbar: search, stage and concierge filters, the
-// overdue toggle, Board/List view switch and the New Deal action. "New Deal"
-// links ?add=deal, which opens the CreateDealForm panel on the page (Phase
-// B1). The other controls stay presentational native elements —
-// TODO(KHANS TRADING Ltd / backend): wire to the deals list query contract
-// in docs/TASKS.md.
+// DESIGN.md Screen G board toolbar. The board uses getDealsPipeline; there is
+// no concierge assignment in that query contract, so the sample selector is
+// omitted. "New Deal" opens the CreateDealForm panel on the page (Phase B1).
 
 const selectClasses =
   "h-11 w-full appearance-none rounded-sm border border-stone bg-white px-3 font-body text-small text-ink shadow-sm transition-colors hover:border-slate/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -37,17 +34,6 @@ export function DealsToolbar() {
       </label>
       <select id="deals-stage" defaultValue={dealsStageOptions[0]} className={`${selectClasses} w-auto`}>
         {dealsStageOptions.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-
-      <label htmlFor="deals-concierge" className="sr-only">
-        Concierge
-      </label>
-      <select id="deals-concierge" defaultValue={dealsConciergeOptions[0]} className={`${selectClasses} w-auto`}>
-        {dealsConciergeOptions.map((option) => (
           <option key={option} value={option}>
             {option}
           </option>

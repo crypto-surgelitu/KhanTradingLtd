@@ -6,18 +6,26 @@ import type { ViewingRow } from "@/features/admin/mocks";
 
 // DESIGN.md Screen B today's viewings agenda, fed by today's DB bookings.
 
-export function TodayViewings({ rows }: { rows: ViewingRow[] }) {
+export function TodayViewings({
+  rows,
+  title = "Today's Viewings",
+  emptyMessage = "No viewings scheduled today.",
+}: {
+  rows: ViewingRow[];
+  title?: string;
+  emptyMessage?: string;
+}) {
   return (
-    <section aria-label="Today's viewings">
+    <section aria-label={title}>
       <AdminSectionHeader
-        title="Today's Viewings"
+        title={title}
         caption={`${rows.length} scheduled`}
         icon={CalendarClock}
       />
 
       {rows.length === 0 ? (
         <p className="rounded-md border border-stone bg-white p-4 font-body text-small text-slate">
-          No viewings scheduled today.
+          {emptyMessage}
         </p>
       ) : (
         <ul className="flex flex-col gap-4">

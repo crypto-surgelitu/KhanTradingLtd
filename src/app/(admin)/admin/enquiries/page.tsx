@@ -3,8 +3,6 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { EnquiriesListTable } from "@/features/admin/components/enquiries-list-table";
-import { EnquiriesRequestDrawer } from "@/features/admin/components/enquiries-request-drawer";
-import { EnquiriesRequestsTable } from "@/features/admin/components/enquiries-requests-table";
 import { EnquiriesTabs } from "@/features/admin/components/enquiries-tabs";
 import { getAllEnquiries, type AdminEnquiryRow } from "@/features/admin/queries";
 import type { StatusTone } from "@/features/admin/mocks";
@@ -19,15 +17,11 @@ export const metadata: Metadata = {
 
 // DESIGN.md Section 8 Admin Screen E — Enquiries and Reservations. Server
 // component with the shared admin shell: breadcrumb + page header, the KPI
-// strip, the Enquiries / Reservations / Vehicle Requests tab strip, the
-// filter toolbar, the requests table and its sticky detail drawer
+// strip and the Enquiries / Reservations / Vehicle Requests tab strip
 // (docs/design/admin-enquiries.json). The Enquiries tab reads the paginated
 // admin query. The KPI strip and toolbar are omitted because their counts and
-// filter options are still SAMPLE data.
-// The Reservations and Vehicle Requests tabs have no backend contract yet:
-// reservations render an honest empty table (Phase 8b precedent — SAMPLE
-// rows would contradict the live screen) and the requests table keeps its
-// labelled SAMPLE mock until its selection contract lands.
+// filter options are still SAMPLE data. Vehicle Requests shows real enquiries
+// linked to a vehicle; Reservations remains empty until a hold query exists.
 
 const ENQUIRY_PRESENTATION: Record<
   AdminEnquiryRow["status"],
@@ -75,6 +69,9 @@ export default async function AdminEnquiriesPage() {
 
   const data = await getAllEnquiries(1, 50);
   const enquiryRows = data.items.map(toEnquiryDisplayRow);
+  const vehicleRequestRows = data.items
+    .filter((row) => row.vehicleId !== null)
+    .map(toEnquiryDisplayRow);
 
   return (
     <AdminShell current="/admin/enquiries">
@@ -121,12 +118,10 @@ export default async function AdminEnquiriesPage() {
               />
             ),
             requests: (
-              <div className="flex flex-col items-start gap-6 2xl:flex-row">
-                <div className="w-full min-w-0 2xl:flex-1">
-                  <EnquiriesRequestsTable />
-                </div>
-                <EnquiriesRequestDrawer />
-              </div>
+              <EnquiriesListTable
+                rows={vehicleRequestRows}
+                headingColumnLabel="Requested vehicle"
+              />
             ),
           }}
         />

@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Phase 9C — dashboard ranges and live admin lists
+- **Task:** Make Dashboard date controls functional, remove sample concierge options from Deals, show vehicle-linked enquiries in Vehicle Requests, and replace the Viewings calendar with a date-filtered list.
+- **Changes:** Dashboard Today/This Month controls now filter live enquiry and booking rows by Nairobi calendar date; inventory/arrival snapshots and summary KPIs retain their existing scopes. Deals continues using its live pipeline query and no longer shows sample concierge assignments. Vehicle Requests uses real enquiries with a non-null `vehicleId`. Viewings now renders real bookings in a list and validates GET-based Start Date / End Date filters.
+- **Reason:** Use only existing query contracts and avoid presenting unsupported sample records or inactive calendar controls.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes will be staged only because AGENTS.md Section 12 prohibits direct commits to `main`.
+
 ### Session: Phase 9B — add Phase 9A fields to Add Vehicle form
 - **Task:** Add the eight fields now accepted by `createVehicleSchema` to the Add Vehicle form and submit them through the existing action.
 - **Changes:** Added engine size, drivetrain, colour, seats, doors, negotiable, new-arrival and removable feature tags. The submit payload explicitly maps all eight schema keys. Updated `docs/TASKS.md`; no backend changes.

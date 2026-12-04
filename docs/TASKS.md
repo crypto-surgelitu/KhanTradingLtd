@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Phase 9C — dashboard ranges and live admin lists
+Status: Implemented. Dashboard Today/This Month controls filter the live enquiry and booking rows by Nairobi date; inventory/arrival snapshots and summary KPIs retain their existing scopes. Deals keeps the live `getDealsPipeline()` board and removes its sample concierge selector because the query does not expose concierge assignments. Vehicle Requests uses `getAllEnquiries()` rows with non-null `vehicleId`. Viewings is now a live booking list with validated start/end date filters; calendar view controls were removed. No backend or schema changes.
+Verification: `pnpm lint` passed with no warnings/errors; `pnpm typecheck` passed. No auditors run.
+
 FRONTEND-READY: Phase 9B — add Phase 9A vehicle fields to Add Vehicle form
 Status: Done. Added engine size, drivetrain, colour, seats, doors, negotiable, new-arrival and removable feature tags to the form. `handleSubmit` passes all eight values to the existing `createVehicle` action using the schema's exact keys; no backend files changed.
 Verification: pending `pnpm lint` and `pnpm typecheck`. No auditors run.
@@ -831,12 +835,12 @@ Actions needed: `submitViewingBooking(input)` in `features/viewings/actions.ts` 
 Permissions: public (customer record created server-side)
 Until ready: presentational client leaf `booking-form.tsx` with a `TODO(KHANS TRADING Ltd / backend)` comment; the confirmation card renders the export's designed state; the day/slot pickers and consent-gated submit work as UI state only
 
-NEEDS-BACKEND: Deals pipeline board query + stage mutations
+NEEDS-BACKEND: Deals pipeline mutations and concierge assignment data
 Screen / component: `src/app/(admin)/admin/deals/page.tsx` + `src/features/admin/components/{deals-summary,deals-toolbar,deal-card,deals-board}` (DESIGN.md Section 8 Admin Screen G)
-Data needed: board columns (stage, count, portfolio value) with deal cards — the SAMPLE shapes live in `src/features/admin/mocks.ts` (`dealsStatCards`, `dealsBoard`, `dealsStageOptions`, `dealsConciergeOptions`); summary strip metrics
+Data needed: the live board and summary query contracts are delivered by `getDealsPipeline()` / `getDealsStats()`. Concierge assignment is not exposed by the pipeline query; define that data contract before adding a concierge filter.
 Actions needed: `moveDealStage(id, stage, note, notifyClient)` (transaction + audit + notification per AGENTS.md Section 8), `createDeal(input)`, row actions menu (put on hold, cancel); stage list editable in Admin Settings
 Permissions: owner, manager, sales (accounts read-only)
-Until ready: presentational board over the labelled SAMPLE mock; filters and view toggles are native controls with a TODO comment; drag-and-drop deferred (stage moves will use the confirm dialog flow from DESIGN.md Screen G)
+Until ready: the board uses live pipeline data. Concierge selector was removed because it listed sample assignments; remaining search, stage, overdue and view-style controls are presentational. Drag-and-drop remains deferred (stage moves will use the confirm dialog flow from DESIGN.md Screen G).
 
 NEEDS-BACKEND: Verified tracker session data + client actions (uploads, notifications)
 Screen / component: `src/app/(public)/track/[id]/page.tsx` + `src/features/tracking/components/*` (DESIGN.md Screen 6B)
