@@ -11,3 +11,5 @@ opencode.json
 
 # temp probe scripts
 *.tmp.js
+.playwright-mcp/
+console-*.logsupabase/.temp/

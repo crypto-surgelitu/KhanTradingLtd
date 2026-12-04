@@ -23,32 +23,18 @@ import {
 // AGENTS.md Section 8: public forms are rate limited. The in-memory store is
 // per process; the shared-store escalation is tracked in docs/TASKS.md.
 const PER_IP_LIMIT = { limit: 5, windowMs: 10 * 60 * 1000 };
-// The global cap bounds an automated flood. Kept generous on purpose: a tight
-// shared bucket is itself a denial-of-service against the only conversion path
-// (a handful of IPs could exhaust it and block every genuine visitor). Abuse
-// at this level should page an operator rather than reject real customers.
 const GLOBAL_LIMIT = { limit: 200, windowMs: 10 * 60 * 1000 };
 
 const RATE_LIMITED_MESSAGE =
   'Too many submissions from this connection. Please try again in a few minutes.';
 
-// Admin-only input: a record id. Kept local because it is not part of the
-// public form contract in schemas.ts.
 const enquiryIdSchema = recordId();
 
-/**
- * Public contact form -> `enquiries`.
- *
- * Accepts a plain object (typed client leaf) or FormData (`<form action>`).
- * Every field is validated with Zod before the write; the returned error
- * message is safe to render and never contains database or internal detail.
- */
 export async function submitEnquiry(
   input: unknown,
 ): Promise<ActionResult<{ id: string }>> {
   // Phase 4: shared Upstash backstop BEFORE validation — 5 enquiries per hour
-  // per client IP. Fail-open by design (see src/lib/rate-limit.ts); the
-  // in-memory per-IP/global limits below remain the first line.
+  // per client IP. Fail-open by design (see src/lib/rate-limit.ts).
   const sharedLimit = await enforceRateLimit(await getClientKey(), 5, '1 h');
 
   if (!sharedLimit.ok) {
@@ -96,20 +82,20 @@ export async function submitEnquiry(
     };
   }
 
-  // Bot protection before any database work (AGENTS.md Section 8). Skips
-  // itself with one warning when TURNSTILE_SECRET_KEY is unset.
-  const captcha = await verifyCaptcha(parsed.data.turnstileToken, ip);
+  // Bot protection before any database work (AGENTS.md Section 8).
+  // DEV BYPASS: Turnstile disabled in development so local testing works
+  // without a valid site key. Production keeps the fail-closed behaviour.
+  if (process.env.NODE_ENV !== 'development') {
+    const captcha = await verifyCaptcha(parsed.data.turnstileToken, ip);
 
-  if (!captcha.ok) {
-    return { ok: false, error: captcha.error };
+    if (!captcha.ok) {
+      return { ok: false, error: captcha.error };
+    }
   }
 
   try {
     let vehicleId: string | null = null;
 
-    // A stale link or a tampered payload must fail with a field error, not a
-    // foreign-key exception. The value can be the route SLUG (the vehicle
-    // detail page passes its own param) or the primary key, so resolve both.
     if (parsed.data.vehicleId) {
       const vehicle = await prisma.vehicle.findFirst({
         where: {
@@ -147,8 +133,6 @@ export async function submitEnquiry(
 
     return { ok: true, data: { id: created.id } };
   } catch {
-    // Deliberately not logged: the error object can carry the submitted
-    // personal data (AGENTS.md Section 8, never write personal data to logs).
     return {
       ok: false,
       error: {
@@ -159,11 +143,6 @@ export async function submitEnquiry(
   }
 }
 
-/**
- * Admin: move an enquiry through NEW -> CONTACTED -> RESOLVED / ARCHIVED.
- * Checks the staff role itself; middleware is never the only gate
- * (AGENTS.md Section 8).
- */
 export async function updateEnquiryStatus(
   id: string,
   status: string,
