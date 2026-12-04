@@ -4,6 +4,16 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: Phase 9A — vehicle extra fields + migration + createVehicle persistence
+Delivered 2026-12-04 (backend). Closes the Phase 8 backend handoff for negotiable, engine size, drivetrain, colour, seats, doors, new-arrival and feature-list data.
+  `prisma/schema.prisma`: `Vehicle` gains `engineSize String?`, `drivetrain String?`, `colour String?`, `seats Int?`, `doors Int?`, `negotiable Boolean @default(false)`, `newArrival Boolean @default(false)`, `features String[] @default([])`.
+  `src/features/admin/schemas.ts`: `createVehicleSchema` accepts the eight fields. `engineSize`/`drivetrain`/`colour` are trimmed optional text (empty → `null`); `seats`/`doors` are optional whole numbers (1–20 / 1–10, stringified form values accepted); `negotiable`/`newArrival` default false; `features` is an array of up to 50 non-empty strings (default `[]`).
+  `src/features/admin/actions.ts`: `createVehicle` now persists the new fields. They are included in the INSERT only when a value is present (`negotiable`/`newArrival` only when true, `features` only when non-empty), so the form keeps working against a database that has not applied the migration yet. Without this mapping the schema would accept the fields and silently drop them — the exact failure `.strict()` exists to prevent.
+  Migration: `supabase/migrations/20261204151700_add_vehicle_extra_fields.sql` (single atomic `ALTER TABLE`, `ADD COLUMN IF NOT EXISTS`, safe to re-run).
+  **Not verified as applied.** `prisma migrate dev` must not run (no `prisma/migrations` history → drift → reset prompt on the live database); `migrate deploy` would be a no-op; a direct `prisma db execute --file` attempt hung on the live connection for 150+ seconds and was stopped. Owner: apply the file via the Supabase workflow and confirm the eight columns, then re-introspect `prisma/schema.prisma`.
+  Verification: `npx prisma validate` → valid; `npx prisma generate` → succeeded after stopping the dev server that held the query-engine DLL (it was restarted afterwards); `pnpm lint` → clean; `pnpm typecheck` → clean.
+  Frontend follow-up: the Add Vehicle form still submits only the Phase 8 field set. DESIGN.md Screen D already specifies engine size, drive, colour, seats, doors, the negotiable toggle, the new-arrival toggle and features, so the form can now be wired to persist them.
+
 FRONTEND-READY: Phase 8 — wire Add Vehicle form to createVehicle
 Status: Done. The form now submits the fields supported by the existing `createVehicle` action, displays action validation errors against their fields, reports success or a safe generic failure, and resets after success. Unsupported schema fields and nonfunctional draft controls were removed rather than presented as persisted features. The form's existing photo uploads remain separate from vehicle creation.
 Remaining backend handoff: expand the create/update contract for negotiable, engine size, drivetrain, colour, seats, doors, new-arrival, and feature-list data; add update and draft actions if those workflows are required. No backend or schema changes were made in this task.

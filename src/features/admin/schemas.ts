@@ -72,6 +72,25 @@ const optionalMileage = z.preprocess(
     .optional(),
 );
 
+// Small optional counts (seats, doors). Accepts numbers or stringified
+// numbers from a form; an empty value or `null` means "not recorded" rather
+// than 0.
+const optionalCount = (min: number, max: number, message: string) =>
+  z.preprocess(
+    (value) => {
+      if (value === null) return undefined;
+      if (typeof value !== 'string') return value;
+      const cleaned = value.replace(/[,\s]/g, '');
+      return cleaned === '' ? undefined : cleaned;
+    },
+    z.coerce
+      .number({ invalid_type_error: message })
+      .int(message)
+      .min(min, message)
+      .max(max, message)
+      .optional(),
+  );
+
 const optionalText = (max: number, message: string) =>
   z.preprocess(
     emptyToUndefined,
@@ -101,6 +120,20 @@ export const createVehicleSchema = z
       .max(2100, 'Enter a year up to 2100.'),
     price: optionalPrice,
     mileage: optionalMileage,
+    engineSize: optionalText(
+      40,
+      'Please use 40 characters or fewer for the engine size.',
+    ),
+    drivetrain: optionalText(
+      20,
+      'Please use 20 characters or fewer for the drivetrain.',
+    ),
+    colour: optionalText(
+      40,
+      'Please use 40 characters or fewer for the colour.',
+    ),
+    seats: optionalCount(1, 20, 'Enter a seat count from 1 to 20.'),
+    doors: optionalCount(1, 10, 'Enter a door count from 1 to 10.'),
     fuelType: z.enum(FUEL_TYPES),
     transmission: z.enum(TRANSMISSIONS),
     bodyType: z.enum(BODY_TYPES),
@@ -120,7 +153,19 @@ export const createVehicleSchema = z
       )
       .max(20, 'A vehicle can have up to 20 photos.')
       .default([]),
+    features: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, 'Feature names cannot be empty.')
+          .max(120, 'Feature names must be 120 characters or fewer.'),
+      )
+      .max(50, 'A vehicle can list up to 50 features.')
+      .default([]),
     featured: z.boolean().default(false),
+    negotiable: z.boolean().default(false),
+    newArrival: z.boolean().default(false),
   })
   .strict();
 

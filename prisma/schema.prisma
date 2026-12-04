@@ -42,13 +42,21 @@ model Vehicle {
   year         Int
   price        Decimal?       @db.Decimal(14, 2)
   mileage      Int?
+  engineSize   String?
+  drivetrain   String?
+  colour       String?
+  seats        Int?
+  doors        Int?
   fuelType     FuelType
   transmission Transmission
   bodyType     BodyType
   status       VehicleStatus  @default(AVAILABLE)
   featured     Boolean        @default(false)
+  negotiable   Boolean        @default(false)
+  newArrival   Boolean        @default(false)
   description  String?
   images       String[]
+  features     String[]       @default([])
   vin          String?        @unique
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt

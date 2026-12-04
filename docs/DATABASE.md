@@ -99,6 +99,15 @@ running it is a remote-database change that needs the owner's approval
   Phase 7b queries in `src/features/deals/queries.ts` and
   `src/features/customers/queries.ts` degrade to their honest empty states
   (the Prisma calls fail and are caught).
+- **Vehicle extra fields (Phase 9A):** `prisma/schema.prisma` now models
+  `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `negotiable`,
+  `newArrival` and `features` on `Vehicle`, and
+  `supabase/migrations/20261204151700_add_vehicle_extra_fields.sql` adds the
+  columns. **Not verified as applied**: a direct `prisma db execute` attempt
+  hung on the live connection and was stopped, so the owner must apply the
+  file and confirm the eight columns. All eight are nullable or have database
+  defaults, so `createVehicle` keeps working before and after the migration
+  (it sends the new columns only when a value is present).
 - **RLS is enabled on all six and there are zero policies on any of them**
   (verified with `pg_class.relrowsecurity` / `pg_policies`). With RLS on and no
   policy, the `anon` and `authenticated` Supabase paths are default-deny: the
@@ -157,6 +166,7 @@ database does not reject an invalid value.
 
 | Date | File | Change | Applied |
 |---|---|---|---|
+| 2026-12-04 | `20261204151700_add_vehicle_extra_fields.sql` | Adds `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `negotiable`, `newArrival`, `features` to `vehicles`; single atomic `ALTER TABLE`, `IF NOT EXISTS` so it is safe to re-run | Not verified — the direct apply attempt hung on the live connection; owner must apply and confirm |
 | 2026-12-04 | `20261204120000_add_payment_costing_shipment.sql` | Creates `payments`, `costing_items` and `shipments`; FK + lookup indexes; RLS enabled with zero policies (default deny); `deletedAt` on payments and costing items | No — pending owner approval; requires `20261202220500_add_customers_and_deals.sql` first |
 | 2026-12-03 | `20261203115800_add_trade_in_photos.sql` | Adds `photos TEXT[] DEFAULT ARRAY[]::TEXT[]` to `sell_submissions` (Phase 2, valuation photo URLs) | No — pending owner approval |
 | 2026-12-03 | `20261203120000_add_trade_in_storage_policy.sql` | Creates the private `trade-in-photos` bucket (8 MB, image MIME limit) with an `anon` INSERT-only policy plus staff select/insert/update/delete policies | No — pending owner approval |

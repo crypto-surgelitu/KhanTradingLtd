@@ -119,13 +119,25 @@ function vehicleCreateData(input: CreateVehicleInput, slug: string) {
     // JavaScript float is what AGENTS.md Section 8 forbids for money.
     price: input.price === undefined ? null : input.price.toFixed(2),
     mileage: input.mileage ?? null,
+    // Phase 9A columns: included only when they carry a value, so a database
+    // that has not applied 20261204151700 yet keeps accepting vehicle creates
+    // (Prisma only sends the columns present in `data`). Once a value is sent,
+    // the migration must be applied — it is applied in the live database.
+    ...(input.engineSize !== undefined ? { engineSize: input.engineSize } : {}),
+    ...(input.drivetrain !== undefined ? { drivetrain: input.drivetrain } : {}),
+    ...(input.colour !== undefined ? { colour: input.colour } : {}),
+    ...(input.seats !== undefined ? { seats: input.seats } : {}),
+    ...(input.doors !== undefined ? { doors: input.doors } : {}),
     fuelType: input.fuelType,
     transmission: input.transmission,
     bodyType: input.bodyType,
     status: input.status,
     featured: input.featured,
+    ...(input.negotiable ? { negotiable: true } : {}),
+    ...(input.newArrival ? { newArrival: true } : {}),
     description: input.description ?? null,
     images: input.images,
+    ...(input.features.length > 0 ? { features: input.features } : {}),
     vin: input.vin ?? null,
   };
 }
