@@ -194,8 +194,11 @@ is `SOLD`) instead of a foreign-key exception.
 | `updateSellSubmissionStatus(id, status)` | `src/features/trade-in/actions.ts` | `checkStaff()` |
 | `updateBookingStatus(id, status)` | `src/features/booking/actions.ts` | `checkStaff()` |
 | `createVehicle(input)` | `src/features/admin/actions.ts` | `checkStaff(STAFF_ROLES)` |
+| `createShipment(input)` | `src/features/admin/actions.ts` | `checkStaff(STAFF_ROLES)` |
 
 `createVehicle` validates with `createVehicleSchema` (`src/features/admin/schemas.ts`), generates a unique URL slug (`YYYY-make-model`, numeric suffix on collision), writes `price` as a 2dp value into `numeric(14,2)`, and returns `{ ok: true, data: { id, slug } }`. A duplicate VIN returns `CONFLICT`; no Prisma error text is returned.
+
+`createShipment` validates with `createShipmentSchema` (`src/features/admin/schemas.ts`): `vehicleId` is required, `status` defaults to `pending`, and `origin`, `destination`, `vessel`, `eta` and `note` are optional. It returns `{ ok: true, data: { id } }`. A missing vehicle (Prisma `P2003`) returns `VALIDATION` with a `vehicleId` field error; every other failure returns the generic `INTERNAL` message.
 
 ### Admin read queries
 

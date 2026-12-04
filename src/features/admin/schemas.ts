@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-// Contract for the admin vehicle write actions -> `vehicles`
+import { recordId } from '@/server/validation';
+
+// Contracts for the admin write actions -> `vehicles` and `shipments`
 // (prisma/schema.prisma). The enum values mirror the database enums exactly
 // (FuelType, Transmission, BodyType, VehicleStatus) as literal tuples rather
 // than imports from @prisma/client, so this contract stays safe to import from
@@ -97,6 +99,21 @@ const optionalText = (max: number, message: string) =>
     z.string().trim().max(max, message).optional(),
   );
 
+// Optional calendar date (for example a shipment ETA). A form sends either an
+// empty value or a `YYYY-MM-DD` string, and both `''` and `null` mean "no
+// date" rather than an error. `null` must be mapped explicitly: `z.coerce`
+// would otherwise do `new Date(null)` and silently store 1 January 1970.
+// Zod's date type rejects `Invalid Date`, so no extra refine is needed.
+const optionalDate = (message: string) =>
+  z.preprocess(
+    (value) => {
+      if (value === null) return undefined;
+      if (typeof value === 'string' && value.trim() === '') return undefined;
+      return value;
+    },
+    z.coerce.date({ invalid_type_error: message }).optional(),
+  );
+
 export const createVehicleSchema = z
   .object({
     make: z
@@ -170,3 +187,43 @@ export const createVehicleSchema = z
   .strict();
 
 export type CreateVehicleInput = z.infer<typeof createVehicleSchema>;
+
+// Contract for the admin shipment write action -> `shipments`
+// (prisma/schema.prisma, DESIGN.md Admin Screen M). `status` is free TEXT in
+// the database and the shipment queries normalise unknown values into their
+// own column, so it stays a bounded string rather than an enum: adding a
+// shipment stage must not require a migration. The action stores the value
+// as given, defaulting to `pending` when the caller omits it.
+export const createShipmentSchema = z
+  .object({
+    vehicleId: recordId('Select a vehicle.'),
+    status: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .min(1, 'Enter a shipment status.')
+        .max(40, 'Please use 40 characters or fewer for the status.')
+        .default('pending'),
+    ),
+    origin: optionalText(
+      120,
+      'Please use 120 characters or fewer for the origin.',
+    ),
+    destination: optionalText(
+      120,
+      'Please use 120 characters or fewer for the destination.',
+    ),
+    vessel: optionalText(
+      120,
+      'Please use 120 characters or fewer for the vessel.',
+    ),
+    eta: optionalDate('Enter a valid ETA date.'),
+    note: optionalText(
+      2000,
+      'Please use 2000 characters or fewer for the note.',
+    ),
+  })
+  .strict();
+
+export type CreateShipmentInput = z.infer<typeof createShipmentSchema>;

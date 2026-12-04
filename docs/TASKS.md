@@ -4,6 +4,15 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: createShipment — admin shipment creation
+Delivered 2026-12-05 (backend).
+  `src/features/admin/schemas.ts`: new `createShipmentSchema` (`.strict()`). `vehicleId` uses the shared `recordId()` bound (1–64 chars, safe character set); `status` is a trimmed string (max 40) defaulting to `pending`; `origin`, `destination` and `vessel` are optional trimmed text (max 120, empty → absent); `eta` is an optional date coerced from a `YYYY-MM-DD` string (`''`/`null` → absent, invalid dates rejected); `note` is optional text (max 2000).
+  `src/features/admin/actions.ts`: new `createShipment(input)` guarded by `checkStaff(STAFF_ROLES)`. It validates through `createShipmentSchema`, creates one `shipments` row and returns `{ ok: true, data: { id } }`. A missing vehicle (Prisma `P2003`) returns `VALIDATION` with a `vehicleId` field error; any other failure returns the generic `INTERNAL` message, never Prisma text.
+  Migration: none — the table and model were already added by `20261204120000_add_payment_costing_shipment.sql`.
+  **Runtime caveat:** that migration is still not verified as applied, so `prisma.shipment.create` will return `INTERNAL` until the `shipments` table exists in the live database. The owner must apply it first.
+  Verification: `pnpm lint` → clean; `pnpm typecheck` → clean.
+  Frontend follow-up: wire the Shipments screen (DESIGN.md Admin Screen M) "Add shipment" form to this action. `status` stays free text by design; the shipment queries normalise unknown values.
+
 FRONTEND: Vehicle detail Reserve and Book Viewing links
 Status: Implemented. The existing vehicle-detail Reserve action remains linked to its vehicle-specific `/reserve` route. Desktop and mobile Book Viewing actions now link to `/book-viewing?vehicleId=<slug>`; the page validates the slug, resolves its real catalogue vehicle for the preview, and preselects it in the form. Home cards have no Reserve/Book Viewing actions, so they were left unchanged per the approved scope. No backend changes.
 Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.

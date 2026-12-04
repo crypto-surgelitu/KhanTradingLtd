@@ -10,11 +10,15 @@ import {
   type ActionResult,
 } from '@/server/action-contract';
 import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
-import { createVehicleSchema, type CreateVehicleInput } from './schemas';
+import {
+  createShipmentSchema,
+  createVehicleSchema,
+  type CreateVehicleInput,
+} from './schemas';
 
-// Admin vehicle write actions (DESIGN.md Section 8, Admin Screen D) ->
-// `vehicles` (prisma/schema.prisma). Every action checks the staff role
-// itself: the admin layout and middleware are never the only gates
+// Admin write actions (DESIGN.md Section 8; Admin Screens D and M) ->
+// `vehicles` and `shipments` (prisma/schema.prisma). Every action checks the
+// staff role itself: the admin layout and middleware are never the only gates
 // (AGENTS.md Section 8). `STAFF_ROLES` includes `sales`, which is correct —
 // inventory is a sales responsibility (DESIGN.md Section 7.4) — while costing
 // and payment data stay on `FINANCE_ROLES` in the query layer.
@@ -26,6 +30,8 @@ import { createVehicleSchema, type CreateVehicleInput } from './schemas';
 // and is reported as one.
 
 const VEHICLE_SAVE_FAILED = 'The vehicle could not be saved. Please try again.';
+const SHIPMENT_SAVE_FAILED =
+  'The shipment could not be saved. Please try again.';
 
 function validationError(error: z.ZodError): ActionError {
   const unknownFields = unrecognizedKeysError(error.issues);
@@ -108,6 +114,15 @@ function uniqueConstraintTarget(error: unknown): string[] {
   return [];
 }
 
+/** Prisma P2003: an insert referenced a row that does not exist. */
+function isForeignKeyError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2003'
+  );
+}
+
 function vehicleCreateData(input: CreateVehicleInput, slug: string) {
   return {
     slug,
@@ -122,7 +137,7 @@ function vehicleCreateData(input: CreateVehicleInput, slug: string) {
     // Phase 9A columns: included only when they carry a value, so a database
     // that has not applied 20261204151700 yet keeps accepting vehicle creates
     // (Prisma only sends the columns present in `data`). Once a value is sent,
-    // the migration must be applied — it is applied in the live database.
+    // that migration must already have been applied by the owner.
     ...(input.engineSize !== undefined ? { engineSize: input.engineSize } : {}),
     ...(input.drivetrain !== undefined ? { drivetrain: input.drivetrain } : {}),
     ...(input.colour !== undefined ? { colour: input.colour } : {}),
@@ -211,4 +226,58 @@ export async function createVehicle(
     ok: false,
     error: { code: 'INTERNAL', message: VEHICLE_SAVE_FAILED },
   };
+}
+
+/**
+ * Creates a shipment for an incoming vehicle (DESIGN.md Admin Screen M).
+ * `vehicleId` is the only foreign key, so a P2003 is reported on that field
+ * instead of as a generic failure; every other error stays opaque.
+ */
+export async function createShipment(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  const staff = await checkStaff(STAFF_ROLES);
+
+  if (!staff.ok) {
+    return { ok: false, error: staff.error };
+  }
+
+  const parsed = createShipmentSchema.safeParse(toActionInput(input));
+
+  if (!parsed.success) {
+    return { ok: false, error: validationError(parsed.error) };
+  }
+
+  try {
+    const created = await prisma.shipment.create({
+      data: {
+        vehicleId: parsed.data.vehicleId,
+        status: parsed.data.status,
+        origin: parsed.data.origin ?? null,
+        destination: parsed.data.destination ?? null,
+        vessel: parsed.data.vessel ?? null,
+        eta: parsed.data.eta ?? null,
+        note: parsed.data.note ?? null,
+      },
+      select: { id: true },
+    });
+
+    return { ok: true, data: created };
+  } catch (error) {
+    if (isForeignKeyError(error)) {
+      return {
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          message: 'Please check the highlighted fields and try again.',
+          fieldErrors: { vehicleId: ['Select an existing vehicle.'] },
+        },
+      };
+    }
+
+    return {
+      ok: false,
+      error: { code: 'INTERNAL', message: SHIPMENT_SAVE_FAILED },
+    };
+  }
 }
