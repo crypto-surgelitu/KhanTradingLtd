@@ -114,6 +114,76 @@ const optionalDate = (message: string) =>
     z.coerce.date({ invalid_type_error: message }).optional(),
   );
 
+// Money columns are numeric(14,2) (AGENTS.md Section 8). Accept a number or a
+// stringified number, require at most two decimal places, and return a
+// canonical 2dp STRING so the value never reaches the column through a
+// JavaScript float. A number with more than two decimals is rejected rather
+// than silently rounded.
+const MONEY_PATTERN = /^\d{1,12}(\.\d{1,2})?$/;
+
+const moneyInput = (value: unknown): unknown => {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return value;
+    if (Math.round(value * 100) / 100 !== value) return value;
+    return value.toFixed(2);
+  }
+  if (typeof value === 'string') return value.replace(/[,\s]/g, '');
+  return value;
+};
+
+const toMoneyString = (value: string): string => {
+  const [whole, fraction = ''] = value.split('.');
+  return `${whole}.${(fraction + '00').slice(0, 2)}`;
+};
+
+const requiredMoney = (message: string) =>
+  z.preprocess(
+    moneyInput,
+    z
+      .string({ required_error: message, invalid_type_error: message })
+      .regex(MONEY_PATTERN, message)
+      .transform(toMoneyString),
+  );
+
+const optionalMoney = (message: string) =>
+  z.preprocess(
+    (value) => {
+      if (value === null) return undefined;
+      if (typeof value === 'string' && value.trim() === '') return undefined;
+      return moneyInput(value);
+    },
+    z
+      .string({ invalid_type_error: message })
+      .regex(MONEY_PATTERN, message)
+      .transform(toMoneyString)
+      .optional(),
+  );
+
+// A calendar date with no time component (`YYYY-MM-DD`). `''` and `null` mean
+// "no date". The `toISOString` round-trip rejects impossible dates such as
+// 2026-02-31, which `Date.parse` would silently roll into March.
+const isRealIsoDate = (value: string): boolean => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
+  );
+};
+
+const optionalIsoDate = (message: string) =>
+  z.preprocess(
+    (value) => {
+      if (value === null) return undefined;
+      if (typeof value !== 'string') return value;
+      return value.trim() === '' ? undefined : value.trim();
+    },
+    z
+      .string({ invalid_type_error: message })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, message)
+      .refine(isRealIsoDate, message)
+      .optional(),
+  );
+
 export const createVehicleSchema = z
   .object({
     make: z
@@ -227,3 +297,84 @@ export const createShipmentSchema = z
   .strict();
 
 export type CreateShipmentInput = z.infer<typeof createShipmentSchema>;
+
+// Contract for the finance-gated costing action -> `costing_items`
+// (prisma/schema.prisma; DESIGN.md Admin Screen L). `category` is free TEXT in
+// the database, but the shipped screen offers exactly these five categories;
+// an enum here rejects a typo before it becomes an ungroupable ledger row.
+export const COSTING_CATEGORIES = [
+  'purchase',
+  'shipping',
+  'duty',
+  'clearing',
+  'prep',
+] as const;
+
+export const createCostingItemSchema = z
+  .object({
+    vehicleId: recordId('Select a vehicle.'),
+    category: z.enum(COSTING_CATEGORIES),
+    description: z
+      .string({ required_error: 'Enter a description.' })
+      .trim()
+      .min(1, 'Enter a description.')
+      .max(500, 'Please use 500 characters or fewer for the description.'),
+    amount: requiredMoney(
+      'Enter a valid amount (0 or more, up to 2 decimal places).',
+    ),
+    paid: z.boolean().default(false),
+  })
+  .strict();
+
+export type CreateCostingItemInput = z.infer<typeof createCostingItemSchema>;
+
+// Contract for the public reserve flow -> `customers`, `deals` and (when a
+// deposit is supplied) `payments` (prisma/schema.prisma; DESIGN.md Screen 6).
+// This is customer-facing and intentionally has no staff guard: the action
+// enforces rate limits instead (src/features/admin/actions.ts).
+//
+// `viewingDate` is validated but not persisted yet: `deals` has no
+// viewing-date column and this action does not create a `bookings` row. It
+// stays in the contract so the form can collect the preferred date today and
+// the action can start storing it without a breaking change.
+export const PAYMENT_METHODS = [
+  'bank_transfer',
+  'cash',
+  'mobile_money',
+] as const;
+
+export const createReservationSchema = z
+  .object({
+    vehicleId: recordId('Select a vehicle.'),
+    buyerName: z
+      .string({ required_error: 'Enter your full name.' })
+      .trim()
+      .min(2, 'Enter your full name.')
+      .max(100, 'Please use 100 characters or fewer for your name.'),
+    buyerEmail: z
+      .string({ required_error: 'Enter your email address.' })
+      .trim()
+      .email('Enter a valid email address.')
+      .max(254, 'Please use 254 characters or fewer for your email.')
+      .transform((value) => value.toLowerCase()),
+    buyerPhone: z
+      .string({ required_error: 'Enter your phone number.' })
+      .trim()
+      .min(10, 'Enter a valid phone number.')
+      .max(20, 'Enter a valid phone number.'),
+    viewingDate: optionalIsoDate('Enter a valid viewing date.'),
+    depositAmount: optionalMoney(
+      'Enter a valid deposit (0 or more, up to 2 decimal places).',
+    ),
+    paymentMethod: z.preprocess(
+      emptyToUndefined,
+      z.enum(PAYMENT_METHODS).optional(),
+    ),
+    paymentReference: optionalText(
+      100,
+      'Please use 100 characters or fewer for the payment reference.',
+    ),
+  })
+  .strict();
+
+export type CreateReservationInput = z.infer<typeof createReservationSchema>;

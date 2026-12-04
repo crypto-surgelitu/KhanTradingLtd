@@ -164,10 +164,25 @@ existing forms submit fields that have no columns yet (the sell form's
 | `submitEnquiry(input)` | `src/features/contact/actions.ts` | `enquiries` | 5 / 10 min / IP + 200 / 10 min global |
 | `submitSellSubmission(input)` | `src/features/trade-in/actions.ts` | `sell_submissions` | 5 / 10 min / IP + 200 / 10 min global |
 | `submitBooking(input)` | `src/features/booking/actions.ts` | `bookings` (status `PENDING`) | 5 / 10 min / IP + 200 / 10 min global |
+| `createReservation(input)` | `src/features/admin/actions.ts` | `customers`, `deals`, `payments` | 5 / 10 min / IP + 200 / 10 min global + 5 / h shared |
 
-Schemas: `src/features/{contact,trade-in,booking}/schemas.ts`. All three require
-`consent === true` at the boundary (DESIGN.md Section 4, Kenya DPA 2019) and
-normalise Kenyan phone numbers to `+254…` / `0…` before storage.
+Schemas: `src/features/{contact,trade-in,booking}/schemas.ts`. Those three
+require `consent === true` at the boundary (DESIGN.md Section 4, Kenya DPA
+2019) and normalise Kenyan phone numbers to `+254…` / `0…` before storage.
+
+`createReservation(input)` (`createReservationSchema` in
+`src/features/admin/schemas.ts`) is the public reserve flow (DESIGN.md Screen
+6). It rejects a vehicle that is missing or not `AVAILABLE`, reuses a live
+customer matched case-insensitively by email (or creates one with source
+`WEBSITE`), then creates one `deals` row (`LOCAL_STOCK`, `VEHICLE_RESERVED`,
+reference `RES-XXXXXX`) and, when `depositAmount > 0`, one `payments` row. The
+whole write is a single transaction; money is passed to `numeric(14,2)` as
+canonical 2dp strings, and a deposit above the vehicle price is rejected.
+**Not yet implemented, and required before the form ships:** the consent
+checkbox and Turnstile (the schema has no fields for either). `viewingDate` is
+validated but not persisted: `deals` has no viewing-date column and no
+`bookings` row is created. `customers.email` is not unique, so the
+find-or-create is not race-proof until a partial unique index is added.
 
 Record ids (`vehicleId` and the admin status-update ids) are validated by
 `recordId()` in `src/server/validation.ts` — a bounded safe-character-set check,
@@ -195,10 +210,13 @@ is `SOLD`) instead of a foreign-key exception.
 | `updateBookingStatus(id, status)` | `src/features/booking/actions.ts` | `checkStaff()` |
 | `createVehicle(input)` | `src/features/admin/actions.ts` | `checkStaff(STAFF_ROLES)` |
 | `createShipment(input)` | `src/features/admin/actions.ts` | `checkStaff(STAFF_ROLES)` |
+| `createCostingItem(input)` | `src/features/admin/actions.ts` | `checkStaff(FINANCE_ROLES)` |
 
 `createVehicle` validates with `createVehicleSchema` (`src/features/admin/schemas.ts`), generates a unique URL slug (`YYYY-make-model`, numeric suffix on collision), writes `price` as a 2dp value into `numeric(14,2)`, and returns `{ ok: true, data: { id, slug } }`. A duplicate VIN returns `CONFLICT`; no Prisma error text is returned.
 
 `createShipment` validates with `createShipmentSchema` (`src/features/admin/schemas.ts`): `vehicleId` is required, `status` defaults to `pending`, and `origin`, `destination`, `vessel`, `eta` and `note` are optional. It returns `{ ok: true, data: { id } }`. A missing vehicle (Prisma `P2003`) returns `VALIDATION` with a `vehicleId` field error; every other failure returns the generic `INTERNAL` message.
+
+`createCostingItem` validates with `createCostingItemSchema` (`src/features/admin/schemas.ts`): a vehicle id, one of the five categories (`purchase`, `shipping`, `duty`, `clearing`, `prep`), a description, a 2dp amount and a `paid` flag. It returns `{ ok: true, data: { id } }`; a missing vehicle (Prisma `P2003`) returns `VALIDATION` with a `vehicleId` field error. The guard is `FINANCE_ROLES`, so `sales` can neither read nor write costing data (DESIGN.md Section 7.4).
 
 ### Admin read queries
 

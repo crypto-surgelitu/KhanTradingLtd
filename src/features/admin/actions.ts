@@ -1,6 +1,12 @@
 'use server';
 
+import { randomBytes } from 'node:crypto';
+
+import { Prisma } from '@prisma/client';
+import { headers } from 'next/headers';
 import { z } from 'zod';
+
+import { enforceRateLimit, getClientKey } from '@/lib/rate-limit';
 import { prisma } from '@/lib/prisma';
 import {
   toActionInput,
@@ -9,19 +15,25 @@ import {
   type ActionError,
   type ActionResult,
 } from '@/server/action-contract';
-import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
+import { checkStaff, FINANCE_ROLES, STAFF_ROLES } from '@/server/auth/guards';
+import { checkRateLimit, getClientIp } from '@/server/security/rate-limit';
 import {
+  createCostingItemSchema,
+  createReservationSchema,
   createShipmentSchema,
   createVehicleSchema,
   type CreateVehicleInput,
 } from './schemas';
 
-// Admin write actions (DESIGN.md Section 8; Admin Screens D and M) ->
-// `vehicles` and `shipments` (prisma/schema.prisma). Every action checks the
-// staff role itself: the admin layout and middleware are never the only gates
-// (AGENTS.md Section 8). `STAFF_ROLES` includes `sales`, which is correct —
-// inventory is a sales responsibility (DESIGN.md Section 7.4) — while costing
-// and payment data stay on `FINANCE_ROLES` in the query layer.
+// Write actions for admin inventory, finance and the public reserve flow
+// (DESIGN.md Sections 7.3 and 8; Admin Screens D, L and M) -> `vehicles`,
+// `shipments`, `costing_items`, `customers`, `deals` and `payments`
+// (prisma/schema.prisma). Every staff action checks its role itself — the
+// admin layout and middleware are never the only gates (AGENTS.md Section 8).
+// `createReservation` is deliberately public and is rate-limited instead.
+// `STAFF_ROLES` includes `sales`, which is correct — inventory is a sales
+// responsibility (DESIGN.md Section 7.4) — while costing and payment data
+// stay on `FINANCE_ROLES`.
 //
 // `slug` is a public identifier and unique in the database. The action checks
 // the catalogue first and appends a numeric suffix; if two creates race past
@@ -32,6 +44,18 @@ import {
 const VEHICLE_SAVE_FAILED = 'The vehicle could not be saved. Please try again.';
 const SHIPMENT_SAVE_FAILED =
   'The shipment could not be saved. Please try again.';
+const COSTING_SAVE_FAILED =
+  'The costing item could not be saved. Please try again.';
+const RESERVATION_FAILED =
+  'The reservation could not be created. Please try again.';
+const RESERVATION_UNAVAILABLE = 'That vehicle is no longer available.';
+
+const RESERVATION_PER_IP_LIMIT = { limit: 5, windowMs: 10 * 60 * 1000 };
+// Generous on purpose: a tight shared bucket is a denial-of-service against
+// the conversion path (same reasoning as the other public actions).
+const RESERVATION_GLOBAL_LIMIT = { limit: 200, windowMs: 10 * 60 * 1000 };
+const RESERVATION_RATE_LIMITED =
+  'Too many reservation requests from this connection. Please try again in a few minutes.';
 
 function validationError(error: z.ZodError): ActionError {
   const unknownFields = unrecognizedKeysError(error.issues);
@@ -121,6 +145,20 @@ function isForeignKeyError(error: unknown): boolean {
     error !== null &&
     (error as { code?: unknown }).code === 'P2003'
   );
+}
+
+/** Prisma P2002: a unique constraint (here, the deal reference) collided. */
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
+/** Example: RES-9F3A1C. Six random hex characters, uppercase. */
+function buildReservationReference(): string {
+  return `RES-${randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
 function vehicleCreateData(input: CreateVehicleInput, slug: string) {
@@ -278,6 +316,245 @@ export async function createShipment(
     return {
       ok: false,
       error: { code: 'INTERNAL', message: SHIPMENT_SAVE_FAILED },
+    };
+  }
+}
+
+/**
+ * Records one cost line against a vehicle (DESIGN.md Admin Screen L, Section
+ * 7.3). Restricted to the finance roles: sales must never see or write
+ * costing data (DESIGN.md Section 7.4). The amount arrives as a canonical 2dp
+ * string from the schema, so it never passes through a JavaScript float.
+ */
+export async function createCostingItem(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  const staff = await checkStaff(FINANCE_ROLES);
+
+  if (!staff.ok) {
+    return { ok: false, error: staff.error };
+  }
+
+  const parsed = createCostingItemSchema.safeParse(toActionInput(input));
+
+  if (!parsed.success) {
+    return { ok: false, error: validationError(parsed.error) };
+  }
+
+  try {
+    const created = await prisma.costingItem.create({
+      data: {
+        vehicleId: parsed.data.vehicleId,
+        category: parsed.data.category,
+        description: parsed.data.description,
+        amount: parsed.data.amount,
+        paid: parsed.data.paid,
+      },
+      select: { id: true },
+    });
+
+    return { ok: true, data: created };
+  } catch (error) {
+    if (isForeignKeyError(error)) {
+      return {
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          message: 'Please check the highlighted fields and try again.',
+          fieldErrors: { vehicleId: ['Select an existing vehicle.'] },
+        },
+      };
+    }
+
+    return {
+      ok: false,
+      error: { code: 'INTERNAL', message: COSTING_SAVE_FAILED },
+    };
+  }
+}
+
+/**
+ * Public reserve flow (DESIGN.md Screen 6): reuses or creates the customer by
+ * email, creates the deal at `VEHICLE_RESERVED`, and records the deposit as a
+ * payment when one was supplied. Deliberately has no staff guard — this is
+ * customer-facing — so it is rate-limited on the same two layers as the other
+ * public actions (AGENTS.md Section 8). The whole write is one transaction.
+ *
+ * Not yet enforced here, and required before the form ships: the consent
+ * checkbox (Kenya DPA 2019, DESIGN.md Section 4) and Turnstile. The schema has
+ * no fields for them yet, so they must be added with the form.
+ */
+export async function createReservation(
+  input: unknown,
+): Promise<ActionResult<{ dealId: string; reference: string }>> {
+  // Shared Upstash backstop before validation; fail-open when credentials are
+  // unset (src/lib/rate-limit.ts). The key is scoped to reservations so it
+  // does not consume the booking/enquiry buckets.
+  const sharedLimit = await enforceRateLimit(
+    `reservation:${await getClientKey()}`,
+    5,
+    '1 h',
+  );
+
+  if (!sharedLimit.ok) {
+    return {
+      ok: false,
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many requests. Please try again in a few minutes.',
+      },
+    };
+  }
+
+  const parsed = createReservationSchema.safeParse(toActionInput(input));
+
+  if (!parsed.success) {
+    return { ok: false, error: validationError(parsed.error) };
+  }
+
+  const ip = getClientIp({ headers: headers() });
+
+  if (!checkRateLimit(`reservation:${ip}`, RESERVATION_PER_IP_LIMIT).allowed) {
+    return {
+      ok: false,
+      error: { code: 'RATE_LIMITED', message: RESERVATION_RATE_LIMITED },
+    };
+  }
+
+  if (!checkRateLimit('reservation:global', RESERVATION_GLOBAL_LIMIT).allowed) {
+    return {
+      ok: false,
+      error: { code: 'RATE_LIMITED', message: RESERVATION_RATE_LIMITED },
+    };
+  }
+
+  try {
+    const vehicle = await prisma.vehicle.findUnique({
+      where: { id: parsed.data.vehicleId },
+      select: { id: true, price: true, status: true },
+    });
+
+    if (!vehicle || vehicle.status !== 'AVAILABLE') {
+      return {
+        ok: false,
+        error: { code: 'CONFLICT', message: RESERVATION_UNAVAILABLE },
+      };
+    }
+
+    // Decimal arithmetic, not floats: price and deposit are numeric(14,2).
+    // A deposit larger than the price would make `balanceDue` negative, which
+    // the ledger cannot represent meaningfully; reject it rather than hide it.
+    const deposit = new Prisma.Decimal(parsed.data.depositAmount ?? '0');
+    const price = vehicle.price;
+
+    if (price && deposit.gt(price)) {
+      return {
+        ok: false,
+        error: {
+          code: 'VALIDATION',
+          message: 'The deposit cannot exceed the vehicle price.',
+          fieldErrors: {
+            depositAmount: ['The deposit cannot exceed the vehicle price.'],
+          },
+        },
+      };
+    }
+
+    const balanceDue = price
+      ? price.minus(deposit)
+      : new Prisma.Decimal(0);
+    const hasDeposit = deposit.gt(0);
+
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      const reference = buildReservationReference();
+
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          // `customers.email` is nullable and NOT unique, so Prisma `upsert`
+          // cannot target it. Match case-insensitively and only among live
+          // rows; a soft-deleted customer is never resurrected.
+          const existing = await tx.customer.findFirst({
+            where: {
+              email: { equals: parsed.data.buyerEmail, mode: 'insensitive' },
+              deletedAt: null,
+            },
+            select: { id: true },
+          });
+
+          const customerId =
+            existing?.id ??
+            (
+              await tx.customer.create({
+                data: {
+                  name: parsed.data.buyerName,
+                  email: parsed.data.buyerEmail,
+                  phone: parsed.data.buyerPhone,
+                  source: 'WEBSITE',
+                },
+                select: { id: true },
+              })
+            ).id;
+
+          const deal = await tx.deal.create({
+            data: {
+              reference,
+              customerId,
+              vehicleId: vehicle.id,
+              type: 'LOCAL_STOCK',
+              stage: 'VEHICLE_RESERVED',
+              agreedPrice: price ? price.toFixed(2) : null,
+              depositPaid: deposit.toFixed(2),
+              balanceDue: balanceDue.toFixed(2),
+            },
+            select: { id: true },
+          });
+
+          if (hasDeposit) {
+            await tx.payment.create({
+              data: {
+                dealId: deal.id,
+                amount: deposit.toFixed(2),
+                // A deposit always has a method in the database; the reserve
+                // form defaults to the primary channel (bank transfer).
+                method: parsed.data.paymentMethod ?? 'bank_transfer',
+                reference: parsed.data.paymentReference ?? null,
+              },
+            });
+          }
+
+          return { dealId: deal.id, reference };
+        });
+
+        return { ok: true, data: result };
+      } catch (error) {
+        // The transaction rolled back, so retrying cannot duplicate anything.
+        if (isUniqueConstraintError(error) && attempt < 2) {
+          continue;
+        }
+
+        // The vehicle disappeared between the check and the insert.
+        if (isForeignKeyError(error)) {
+          return {
+            ok: false,
+            error: { code: 'CONFLICT', message: RESERVATION_UNAVAILABLE },
+          };
+        }
+
+        return {
+          ok: false,
+          error: { code: 'INTERNAL', message: RESERVATION_FAILED },
+        };
+      }
+    }
+
+    return {
+      ok: false,
+      error: { code: 'INTERNAL', message: RESERVATION_FAILED },
+    };
+  } catch {
+    return {
+      ok: false,
+      error: { code: 'INTERNAL', message: RESERVATION_FAILED },
     };
   }
 }

@@ -4,6 +4,18 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: createCostingItem + createReservation
+Delivered 2026-12-05 (backend).
+  `createCostingItemSchema` (`src/features/admin/schemas.ts`): `vehicleId` via `recordId()`, `category` one of `purchase|shipping|duty|clearing|prep`, required trimmed description (max 500), a required 2dp amount (number or string, max 12 integer digits, more than 2 decimals rejected — not rounded), and `paid` default false.
+  `createCostingItem(input)` (`src/features/admin/actions.ts`): guard `checkStaff(FINANCE_ROLES)` (not `STAFF_ROLES` — sales must never touch costing). Creates one `costing_items` row and returns `{ ok: true, data: { id } }`; Prisma `P2003` returns `VALIDATION` with a `vehicleId` field error.
+  `createReservationSchema`: `vehicleId`, `buyerName` (2–100), `buyerEmail` (email, lowercased), `buyerPhone` (10–20), optional `viewingDate` (`YYYY-MM-DD`, `''`/`null` → absent, impossible dates rejected), optional 2dp `depositAmount`, optional `paymentMethod` (`bank_transfer|cash|mobile_money`), optional `paymentReference` (max 100).
+  `createReservation(input)`: public — no staff guard. Rate-limited on the shared Upstash layer (5/h/IP) plus in-memory 5/10 min/IP and 200/10 min global. Rejects a missing or non-`AVAILABLE` vehicle; reuses a live customer matched case-insensitively by email or creates one with source `WEBSITE`; creates one `deals` row (`LOCAL_STOCK`, `VEHICLE_RESERVED`, reference `RES-XXXXXX`, `agreedPrice` from the vehicle, `depositPaid`, `balanceDue`) and, when `depositAmount > 0`, one `payments` row (method defaults to `bank_transfer`). One transaction; a deposit above the price is rejected. Returns `{ ok: true, data: { dealId, reference } }`.
+  Migration: none — `costing_items`, `deals`, `customers` and `payments` already have models and migrations.
+  **Runtime caveat:** `costing_items` and `payments` come from `20261204120000_add_payment_costing_shipment.sql`, and `customers`/`deals` from `20261202220500_add_customers_and_deals.sql`; none is verified as applied, so both actions return `INTERNAL` until the owner applies them.
+  **Launch blockers for the reserve form:** (1) no consent flag in `createReservationSchema` (Kenya DPA 2019 / DESIGN.md Section 4); (2) no Turnstile token — only rate limiting protects the endpoint; (3) `viewingDate` is validated but not persisted (no `deals` column, no `bookings` row); (4) `customers.email` is not unique, so the find-or-create can race; (5) the `AVAILABLE` check is not atomic, so two simultaneous reservations can both succeed.
+  Verification: `pnpm lint` → clean; `pnpm typecheck` → clean.
+  Frontend follow-up: wire the Reserve Vehicle form (DESIGN.md Screen 6) to `createReservation`; pass the vehicle id, buyer details, and optional viewing date/deposit/method/reference. Add the consent checkbox and Turnstile before launch.
+
 BACKEND-READY: createShipment — admin shipment creation
 Delivered 2026-12-05 (backend).
   `src/features/admin/schemas.ts`: new `createShipmentSchema` (`.strict()`). `vehicleId` uses the shared `recordId()` bound (1–64 chars, safe character set); `status` is a trimmed string (max 40) defaulting to `pending`; `origin`, `destination` and `vessel` are optional trimmed text (max 120, empty → absent); `eta` is an optional date coerced from a `YYYY-MM-DD` string (`''`/`null` → absent, invalid dates rejected); `note` is optional text (max 2000).
