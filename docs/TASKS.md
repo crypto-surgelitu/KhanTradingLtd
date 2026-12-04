@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Vehicle detail Reserve and Book Viewing links
+Status: Implemented. The existing vehicle-detail Reserve action remains linked to its vehicle-specific `/reserve` route. Desktop and mobile Book Viewing actions now link to `/book-viewing?vehicleId=<slug>`; the page validates the slug, resolves its real catalogue vehicle for the preview, and preselects it in the form. Home cards have no Reserve/Book Viewing actions, so they were left unchanged per the approved scope. No backend changes.
+Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.
+
 FRONTEND: Phase 12 — booking privacy + privacy policy page
 Status: Implemented. The standalone Book a Viewing form now submits the explicit booking payload through the existing `submitBooking` action, prevents native GET submission, displays action success, and maps known field errors to their inputs. Added `/privacy` with the requested six sections and clearly identified placeholder copy. No backend or schema changes.
 Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.

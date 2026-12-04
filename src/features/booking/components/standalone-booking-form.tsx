@@ -47,6 +47,18 @@ const stepEyebrowClasses =
 
 type FieldErrors = Record<string, string[]>;
 
+export type StandaloneBookingSelection = {
+  id: string;
+  optionLabel: string;
+  title: string;
+  price: string;
+  specs: string;
+  stock: string;
+  status: string;
+  image?: string;
+  imageAlt: string;
+};
+
 const INLINE_FIELDS = [
   "vehicleId",
   "date",
@@ -135,10 +147,14 @@ function slotChipClasses(selected: boolean) {
   );
 }
 
-export function StandaloneBookingForm() {
+export function StandaloneBookingForm({
+  selectedVehicle,
+}: {
+  selectedVehicle?: StandaloneBookingSelection;
+}) {
   const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   const [format, setFormat] = useState<"viewing" | "testdrive">("viewing");
-  const [vehicleId, setVehicleId] = useState("defender");
+  const [vehicleId, setVehicleId] = useState(selectedVehicle?.id ?? "defender");
   const [dayNum, setDayNum] = useState("22");
   const [slot, setSlot] = useState("02:00 PM");
   const [agreed, setAgreed] = useState(false);
@@ -148,9 +164,20 @@ export function StandaloneBookingForm() {
   const [confirmationId, setConfirmationId] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
+  const vehicleOptions = selectedVehicle
+    ? [selectedVehicle]
+    : standaloneBookingVehicles;
   const vehicle =
-    standaloneBookingVehicles.find((item) => item.id === vehicleId) ??
-    standaloneBookingVehicles[0];
+    vehicleOptions.find((item) => item.id === vehicleId) ??
+    vehicleOptions[0];
+  const vehicleImage =
+    selectedVehicle?.id === vehicleId
+      ? selectedVehicle.image
+      : "/images/book-viewing-standalone/preview-defender.webp";
+  const vehicleImageAlt =
+    selectedVehicle?.id === vehicleId
+      ? selectedVehicle.imageAlt
+      : "SAMPLE vehicle photo: refined contemporary Land Rover Defender 110 in Carpathian Grey parked inside a luxury automotive showroom under soft studio lighting.";
   const day =
     standaloneBookingDays.find((item) => item.num === dayNum) ??
     standaloneBookingDays[0];
@@ -340,7 +367,7 @@ export function StandaloneBookingForm() {
                   fieldErrors.vehicleId?.length && "border-danger",
                 )}
               >
-                {standaloneBookingVehicles.map((item) => (
+                {vehicleOptions.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.optionLabel}
                   </option>
@@ -358,13 +385,15 @@ export function StandaloneBookingForm() {
           <div className="flex flex-col gap-4 rounded-md bg-ivory p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-sm bg-stone">
-                <Image
-                  src="/images/book-viewing-standalone/preview-defender.webp"
-                  alt="SAMPLE vehicle photo: refined contemporary Land Rover Defender 110 in Carpathian Grey parked inside a luxury automotive showroom under soft studio lighting."
-                  fill
-                  sizes="80px"
-                  className="object-cover"
-                />
+                {vehicleImage ? (
+                  <Image
+                    src={vehicleImage}
+                    alt={vehicleImageAlt}
+                    fill
+                    sizes="80px"
+                    className="object-cover"
+                  />
+                ) : null}
               </div>
               <div>
                 <div className="mb-1 flex flex-wrap items-center gap-2">

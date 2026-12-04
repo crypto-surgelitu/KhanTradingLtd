@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-04 22:25 — vehicle detail booking links
+- **Task:** Wire the existing vehicle Reserve and Book Viewing actions to their correct routes and preselect the vehicle in the standalone booking form.
+- **Changes:** Kept Reserve on its existing `/vehicles/[slug]/reserve` route. Desktop and mobile Book Viewing actions now target `/book-viewing?vehicleId=[slug]`; the page validates and resolves the slug and supplies the real vehicle preview and initial selection. Confirmed Home cards have no Reserve/Book Viewing buttons and left them unchanged per the approved detail-only scope. Updated `docs/TASKS.md`; no backend changes.
+- **Reason:** Preserve the existing reserve flow and carry the selected catalogue vehicle through to the existing booking action.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes will be staged only; no commit.
+
 ### Session: Phase 12 — booking privacy + privacy policy page
 - **Task:** Prevent personal booking details from being submitted in a GET URL and make `/privacy` resolve.
 - **Changes:** The standalone Book a Viewing form now submits the explicit booking fields to the existing `submitBooking` action using POST semantics, shows success, and maps known action field errors to their inputs. Added a Privacy Policy page with the six requested sections and clearly identified placeholder copy. Updated `docs/TASKS.md`; no backend or schema changes.

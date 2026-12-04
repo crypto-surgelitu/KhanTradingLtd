@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import {
   Car,
   Clock,
@@ -10,8 +11,14 @@ import {
   Timer,
   UserCheck,
 } from "lucide-react";
+import { z } from "zod";
 import { siteConfig } from "@/config/site";
-import { StandaloneBookingForm } from "@/features/booking/components/standalone-booking-form";
+import { formatCurrency } from "@/lib/format";
+import { getVehicleBySlug } from "@/lib/vehicles";
+import {
+  StandaloneBookingForm,
+  type StandaloneBookingSelection,
+} from "@/features/booking/components/standalone-booking-form";
 
 export const metadata: Metadata = {
   title: "Book a Viewing",
@@ -24,8 +31,9 @@ export const metadata: Metadata = {
 // booking card shell and the showroom information card render here; every
 // interactive part of the form lives in the single client leaf
 // StandaloneBookingForm. Vehicle, date and time data is the labelled SAMPLE
-// mock in features/booking/mocks.ts. The shared (public) layout provides the
-// site header, <main> landmark and footer.
+// mock in features/booking/mocks.ts unless a vehicleId query selects a real
+// catalogue vehicle. The shared (public) layout provides the site header,
+// <main> landmark and footer.
 
 const trustItems = [
   {
@@ -47,7 +55,42 @@ const trustItems = [
 
 const progressSteps = ["Appointment Setup", "Schedule", "Client Dossier"];
 
-export default function BookViewingStandalonePage() {
+const vehicleSlugSchema = z.string().regex(/^[a-z0-9-]{1,120}$/);
+
+type BookViewingStandalonePageProps = {
+  searchParams: { vehicleId?: string | string[] };
+};
+
+export default async function BookViewingStandalonePage({
+  searchParams,
+}: BookViewingStandalonePageProps) {
+  let selectedVehicle: StandaloneBookingSelection | undefined;
+
+  if (searchParams.vehicleId !== undefined) {
+    const parsedVehicleId = vehicleSlugSchema.safeParse(searchParams.vehicleId);
+    if (!parsedVehicleId.success) notFound();
+
+    const vehicle = await getVehicleBySlug(parsedVehicleId.data);
+    if (!vehicle) notFound();
+
+    const price = vehicle.price > 0 ? formatCurrency(vehicle.price) : "Ask for price";
+    const mileage =
+      vehicle.mileageKm > 0
+        ? `${vehicle.mileageKm.toLocaleString("en-KE")} km`
+        : "Mileage not recorded";
+    selectedVehicle = {
+      id: vehicle.slug,
+      optionLabel: `${vehicle.title} — ${price}`,
+      title: vehicle.title,
+      price,
+      specs: `${vehicle.year} · ${vehicle.fuelType} · ${vehicle.transmission} · ${mileage}`,
+      stock: `Ref: ${vehicle.reference}`,
+      status: vehicle.gallery.statusLine,
+      image: vehicle.gallery.cover.src || undefined,
+      imageAlt: vehicle.gallery.cover.alt,
+    };
+  }
+
   return (
     <div className="flex w-full flex-col">
       {/* Atmospheric hero */}
@@ -150,7 +193,7 @@ export default function BookViewingStandalonePage() {
                 </li>
               ))}
             </ol>
-            <StandaloneBookingForm />
+            <StandaloneBookingForm selectedVehicle={selectedVehicle} />
           </div>
         </div>
       </section>

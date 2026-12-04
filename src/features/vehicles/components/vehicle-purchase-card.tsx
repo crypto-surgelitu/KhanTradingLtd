@@ -108,7 +108,7 @@ export function VehiclePurchaseCard({ vehicleId, vehicle, summary }: VehiclePurc
           Reserve this vehicle
         </Link>
         <Link
-          href={`/vehicles/${vehicleId}/book`}
+          href={`/book-viewing?vehicleId=${encodeURIComponent(vehicleId)}`}
           className={buttonVariants({ variant: "secondary" }) + " w-full gap-2"}
         >
           <CalendarDays aria-hidden="true" className="size-5" strokeWidth={1.5} />

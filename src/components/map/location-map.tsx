@@ -20,16 +20,23 @@ export function LocationMap({
 
   return (
     <figure className="overflow-hidden rounded-lg border border-stone bg-white">
-      <div style={{ height }}>
+      <div className="relative w-full overflow-hidden" style={{ height }}>
         <iframe
           title={title}
           src={src}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
-          style={{ width: "100%", height: "100%", border: 0 }}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            border: 0,
+          }}
         />
       </div>
-      <figcaption className="px-4 py-3 font-body text-caption text-slate">
+      <figcaption className="mt-1 px-4 pb-2 font-body text-caption text-slate">
         Map data ©{" "}
         <a
           href="https://www.openstreetmap.org/copyright"

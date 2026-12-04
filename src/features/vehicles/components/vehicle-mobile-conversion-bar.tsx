@@ -58,7 +58,7 @@ export function VehicleMobileConversionBar({
 
         <div className="flex shrink-0 items-center gap-2">
           <Link
-            href={`/vehicles/${vehicleId}/book`}
+            href={`/book-viewing?vehicleId=${encodeURIComponent(vehicleId)}`}
             tabIndex={visible ? 0 : -1}
             className={cn(
               buttonVariants({ variant: "secondary" }),
