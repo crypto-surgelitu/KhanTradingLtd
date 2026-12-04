@@ -6,6 +6,7 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 BACKEND-SCHEMA-GAP: Phase 2 — payments / costing / shipments queries NOT built (no models exist)
 Reported 2026-12-04 (backend). `prisma/schema.prisma` was read in full (257 lines). The models are: `User`, `Vehicle`, `SavedVehicle`, `Booking`, `Enquiry`, `SellSubmission`, `Customer`, `Deal`. There is **no `Payment`**, **no `Costing` / `CostItem`** and **no `Shipment`** model, and no cost, vessel, ETA or receipt columns on `vehicles`. No Prisma delegate exists for any of the three, so the requested queries cannot be written or typechecked (AGENTS.md Section 2.1: never invent a column or delegate).
+  **RE-VERIFIED 2026-12-04 11:51 (backend, same task re-run):** schema is still 257 lines with the same eight models, and `supabase/migrations/` (4 files) contains no `payments` / `cost_items` / `shipments` migration. All three verdicts remain **NEEDS-SCHEMA**; `src/features/admin/queries.ts` remains **UNCHANGED**. This task cannot proceed past the schema check without an owner-approved migration.
   Payment query: **NEEDS-SCHEMA** — no `Payment` model (DESIGN.md Section 7 `Payment`: method, reference, paid_at, status, proof_url, received_by, receipt_url).
   Costing query: **NEEDS-SCHEMA** — no `Costing` / `CostItem` model and no cost columns on `vehicles` (DESIGN.md Section 7 `CostItem`, Section 7.3 categories).
   Shipment query: **NEEDS-SCHEMA** — no `Shipment` model (DESIGN.md Section 7 `Shipment`, Section 7.2 stages).
