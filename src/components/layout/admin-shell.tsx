@@ -88,6 +88,7 @@ function AdminSidebarNav({ current }: { current?: string }) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex min-h-11 items-center gap-3 rounded-sm px-3 font-body text-small transition-colors",
