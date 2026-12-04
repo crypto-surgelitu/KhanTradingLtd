@@ -14,7 +14,7 @@ export function ShipmentCosts() {
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="font-body text-eyebrow uppercase text-slate">{shipmentDetail.costsTitle}</h3>
         <Link
-          href="/admin/costing"
+          href="/staff/costing"
           className="inline-flex items-center gap-1 font-body text-caption text-champagne-dark underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {shipmentDetail.costsLinkLabel}

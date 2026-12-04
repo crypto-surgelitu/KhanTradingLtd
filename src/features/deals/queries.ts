@@ -468,7 +468,7 @@ function mapDealDetail(deal: DealDetailWithRelations): DealDetail {
       whatsappHref: `https://wa.me/${deal.customer.phone.replace(/\D/g, '')}`,
       email: deal.customer.email ?? '—',
       previous: '—',
-      profileHref: `/admin/customers/${deal.customer.id}`,
+      profileHref: `/staff/customers/${deal.customer.id}`,
     },
     vehicle: {
       id: deal.vehicle.id,

@@ -66,18 +66,18 @@ export function DashboardToolbar({
 
       <div className="flex flex-wrap items-center gap-3">
         <Link
-          href="/admin/enquiries"
+          href="/staff/enquiries"
           className={buttonVariants({ variant: "secondary" })}
         >
           <MessageCircle aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
           View enquiries
         </Link>
-        <Link href="/admin/deals" className={buttonVariants({ variant: "secondary" })}>
+        <Link href="/staff/deals" className={buttonVariants({ variant: "secondary" })}>
           <ListPlus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
           New deal
         </Link>
         <Link
-          href="/admin/add-vehicle"
+          href="/staff/add-vehicle"
           className={buttonVariants({ variant: "primary" })}
         >
           <PlusCircle aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />

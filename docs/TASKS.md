@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Phase 9D — rename admin routes to staff
+Status: Implemented. Moved the route segment from `/admin/` to `/staff/`, updated internal route URLs, and changed middleware route matching so staff authentication remains enforced. The configured staff-login path and legacy `/admin/login` 404 behavior are preserved. No schema or data changes.
+Verification: `pnpm lint` and `pnpm typecheck` passed. Typecheck passed after clearing stale generated route types for the moved routes. No auditors run.
+
 FRONTEND: Phase 9C — dashboard ranges and live admin lists
 Status: Implemented. Dashboard Today/This Month controls filter the live enquiry and booking rows by Nairobi date; inventory/arrival snapshots and summary KPIs retain their existing scopes. Deals keeps the live `getDealsPipeline()` board and removes its sample concierge selector because the query does not expose concierge assignments. Vehicle Requests uses `getAllEnquiries()` rows with non-null `vehicleId`. Viewings is now a live booking list with validated start/end date filters; calendar view controls were removed. No backend or schema changes.
 Verification: `pnpm lint` passed with no warnings/errors; `pnpm typecheck` passed. No auditors run.

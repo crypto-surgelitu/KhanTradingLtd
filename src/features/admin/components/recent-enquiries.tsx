@@ -12,7 +12,7 @@ export function RecentEnquiries({ rows }: { rows: EnquiryRow[] }) {
       <AdminSectionHeader
         title="Recent enquiries"
         caption={`${rows.length} recent`}
-        viewAllHref="/admin/enquiries"
+        viewAllHref="/staff/enquiries"
       />
 
       <div className="overflow-x-auto rounded-md border border-stone bg-white">

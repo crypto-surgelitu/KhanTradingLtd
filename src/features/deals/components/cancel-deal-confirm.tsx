@@ -19,7 +19,7 @@ export function CancelDealConfirm({ dealId }: { dealId: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState("");
-  const dealHref = `/admin/deals/${dealId}`;
+  const dealHref = `/staff/deals/${dealId}`;
 
   async function handleCancel() {
     if (pending) return;

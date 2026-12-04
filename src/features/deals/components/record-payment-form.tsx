@@ -83,7 +83,7 @@ export function RecordPaymentForm({
           </h2>
         </div>
         <Link
-          href={`/admin/deals/${dealId}`}
+          href={`/staff/deals/${dealId}`}
           className={buttonVariants({ variant: "secondary" })}
         >
           Close
@@ -102,7 +102,7 @@ export function RecordPaymentForm({
               Payment recorded.
             </p>
             <Link
-              href={`/admin/deals/${dealId}`}
+              href={`/staff/deals/${dealId}`}
               className="font-body text-small text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
             >
               Back to the deal
@@ -172,7 +172,7 @@ export function RecordPaymentForm({
               {pending ? "Saving..." : "Record payment"}
             </button>
             <Link
-              href={`/admin/deals/${dealId}`}
+              href={`/staff/deals/${dealId}`}
               className={buttonVariants({ variant: "secondary" })}
             >
               Cancel

@@ -47,7 +47,7 @@ export function InventoryToolbar({ summary }: { summary: AdminInventorySummary }
             Export CSV
           </button>
           <Link
-            href="/admin/add-vehicle"
+            href="/staff/add-vehicle"
             className={buttonVariants({ variant: "primary" })}
           >
             <Plus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />

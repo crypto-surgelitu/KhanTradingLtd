@@ -91,7 +91,7 @@ export function CustomerProfileHeader({
               WhatsApp Client
             </a>
             <Link
-              href={`/admin/customers/${profile.customerId}?edit=customer`}
+              href={`/staff/customers/${profile.customerId}?edit=customer`}
               className={actionClasses}
             >
               Edit

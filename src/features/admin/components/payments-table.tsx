@@ -17,7 +17,7 @@ function DealDetails({ payment }: { payment: AdminPaymentRow }) {
   return (
     <>
       <Link
-        href={`/admin/deals/${payment.dealId}`}
+        href={`/staff/deals/${payment.dealId}`}
         className="font-body text-small font-medium text-champagne-dark transition-colors hover:text-ink"
       >
         {payment.deal.reference ?? "Open deal"}

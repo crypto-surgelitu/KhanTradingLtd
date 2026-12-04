@@ -138,7 +138,7 @@ export function AddCustomerForm() {
             Add Customer
           </h2>
         </div>
-        <Link href="/admin/customers" className={buttonVariants({ variant: "secondary" })}>
+        <Link href="/staff/customers" className={buttonVariants({ variant: "secondary" })}>
           Close
         </Link>
       </div>
@@ -155,7 +155,7 @@ export function AddCustomerForm() {
               Customer created.
             </p>
             <Link
-              href={`/admin/customers/${createdId}`}
+              href={`/staff/customers/${createdId}`}
               className="font-body text-small text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
             >
               Open customer profile
@@ -350,7 +350,7 @@ export function AddCustomerForm() {
             >
               {pending ? "Saving..." : "Save customer"}
             </button>
-            <Link href="/admin/customers" className={buttonVariants({ variant: "secondary" })}>
+            <Link href="/staff/customers" className={buttonVariants({ variant: "secondary" })}>
               Cancel
             </Link>
           </div>

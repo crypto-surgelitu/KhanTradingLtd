@@ -33,7 +33,7 @@ export function CustomerDealCard({ deal }: { deal: CustomerDealCardData }) {
             {deal.eyebrow}
           </p>
           <Link
-            href={`/admin/deals/${deal.dealId}`}
+            href={`/staff/deals/${deal.dealId}`}
             className="inline-flex min-h-11 items-center gap-1 font-body text-small font-medium text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
           >
             Open Deal Detail

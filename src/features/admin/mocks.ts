@@ -1497,7 +1497,7 @@ export const dealDetail = {
     whatsappHref: "https://wa.me/254712345678",
     email: "d.kamau@mutualaw.co.ke",
     previous: "2019 Range Rover Sport (Reg KCP 912K)",
-    profileHref: "/admin/customers/david-kamau",
+    profileHref: "/staff/customers/david-kamau",
   },
   vehicle: {
     id: "lr-992",

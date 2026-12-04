@@ -81,5 +81,5 @@ export async function signInAction(
     };
   }
 
-  redirect('/admin/dashboard');
+  redirect('/staff/dashboard');
 }

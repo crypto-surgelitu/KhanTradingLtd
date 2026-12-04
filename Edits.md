@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Phase 9D — rename admin routes to staff
+- **Task:** Rename `/admin/` routes to `/staff/` and keep navigation and staff authentication behavior aligned.
+- **Changes:** Moved `src/app/(admin)/admin/` to `src/app/(admin)/staff/`, updated internal route URLs and redirects, and updated the middleware gate to protect `/staff/*`. The hidden configured login path and intentional `/admin/login` 404 are preserved. No schema or data changes.
+- **Reason:** The route rename must preserve the existing staff-only middleware gate and keep generated customer profile links and navigation destinations valid.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed after removing stale generated route types. No auditors run. Changes will be staged only; no commit.
+
 ### Session: Phase 9C — dashboard ranges and live admin lists
 - **Task:** Make Dashboard date controls functional, remove sample concierge options from Deals, show vehicle-linked enquiries in Vehicle Requests, and replace the Viewings calendar with a date-filtered list.
 - **Changes:** Dashboard Today/This Month controls now filter live enquiry and booking rows by Nairobi calendar date; inventory/arrival snapshots and summary KPIs retain their existing scopes. Deals continues using its live pipeline query and no longer shows sample concierge assignments. Vehicle Requests uses real enquiries with a non-null `vehicleId`. Viewings now renders real bookings in a list and validates GET-based Start Date / End Date filters.

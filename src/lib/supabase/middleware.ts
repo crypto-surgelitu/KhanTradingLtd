@@ -20,8 +20,8 @@ const STAFF_ROLES: readonly string[] = [
   'sales',
 ]
 
-function isAdminRoute(pathname: string) {
-  return pathname === '/admin' || pathname.startsWith('/admin/')
+function isStaffRoute(pathname: string) {
+  return pathname === '/staff' || pathname.startsWith('/staff/')
 }
 
 // Normalise before comparing so trailing slashes, `trailingSlash: true` or
@@ -153,19 +153,19 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const adminRoute = isAdminRoute(pathname)
+  const staffRoute = isStaffRoute(pathname) && pathname !== loginPath
 
-  // getUser() costs a network round-trip: only pay it on admin routes.
+  // getUser() costs a network round-trip: only pay it on staff routes.
   // Public pages still get the cookie-based session refresh above.
   let user: { app_metadata?: Record<string, unknown> } | null = null
-  if (adminRoute) {
+  if (staffRoute) {
     const {
       data: { user: authUser },
     } = await supabase.auth.getUser()
     user = authUser
   }
 
-  if (adminRoute) {
+  if (staffRoute) {
     const role = user?.app_metadata?.role as string | undefined
     const authorized =
       Boolean(user) && typeof role === 'string' && STAFF_ROLES.includes(role)

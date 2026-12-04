@@ -75,7 +75,7 @@ export function DealsToolbar() {
         </button>
       </div>
 
-      <Link href="/admin/deals?add=deal" className={buttonVariants({ variant: "primary" })}>
+      <Link href="/staff/deals?add=deal" className={buttonVariants({ variant: "primary" })}>
         <Plus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
         New Deal
       </Link>

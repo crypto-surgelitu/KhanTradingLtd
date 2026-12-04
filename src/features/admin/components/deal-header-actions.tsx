@@ -128,7 +128,7 @@ export function DealHeaderActions({
             </button>
             <Link
               role="menuitem"
-              href={`/admin/deals/${dealId}?cancel=deal`}
+              href={`/staff/deals/${dealId}?cancel=deal`}
               onClick={() => setMenuOpen(false)}
               className="flex w-full items-center gap-2 px-4 py-2.5 font-body text-small text-danger transition-colors hover:bg-danger/10"
             >
@@ -140,14 +140,14 @@ export function DealHeaderActions({
       </div>
 
       <Link
-        href={`/admin/deals/${dealId}?record=payment`}
+        href={`/staff/deals/${dealId}?record=payment`}
         className="flex h-11 items-center gap-2 rounded-md bg-white px-4 font-body text-button text-ink shadow-sm transition-colors hover:bg-stone/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <Banknote aria-hidden="true" className="size-5 text-champagne" strokeWidth={1.5} />
         Record Payment
       </Link>
       <Link
-        href={`/admin/deals/${dealId}?move=stage`}
+        href={`/staff/deals/${dealId}?move=stage`}
         className="flex h-11 items-center gap-2 rounded-md bg-ink px-6 font-body text-button text-white shadow-md transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         Move to Next Stage

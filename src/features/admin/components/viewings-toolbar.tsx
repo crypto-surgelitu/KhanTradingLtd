@@ -64,7 +64,7 @@ export function ViewingsToolbar({
             ))}
           </div>
           <Link
-            href="/admin/settings"
+            href="/staff/settings"
             className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-stone bg-white px-4 font-body text-small font-medium text-ink transition-colors hover:bg-champagne-tint"
           >
             <Settings aria-hidden="true" className="size-5" strokeWidth={1.5} />

@@ -38,7 +38,7 @@ export type SettingsHubCard = {
 export const settingsHubCards: SettingsHubCard[] = [
   {
     id: "payments",
-    href: "/admin/settings/payments",
+    href: "/staff/settings/payments",
     icon: CreditCard,
     badge: "3 Accounts Active",
     title: "Payments & Financial Routing",
@@ -58,7 +58,7 @@ export const settingsHubCards: SettingsHubCard[] = [
   {
     id: "team",
     // TODO: sub-screen not yet built
-    href: "/admin/settings/team",
+    href: "/staff/settings/team",
     icon: UserCheck,
     badge: "14 Staff Members",
     title: "Team & Role Permissions",
@@ -81,7 +81,7 @@ export const settingsHubCards: SettingsHubCard[] = [
   {
     id: "notifications",
     // TODO: sub-screen not yet built
-    href: "/admin/settings/notifications",
+    href: "/staff/settings/notifications",
     icon: BellRing,
     badge: "SMS & WhatsApp Live",
     title: "Notification Pipelines",
@@ -102,7 +102,7 @@ export const settingsHubCards: SettingsHubCard[] = [
   {
     id: "security",
     // TODO: sub-screen not yet built
-    href: "/admin/settings/security",
+    href: "/staff/settings/security",
     icon: Shield,
     badge: "KRA Compliant",
     title: "Security & Legal Compliance",
@@ -122,7 +122,7 @@ export const settingsHubCards: SettingsHubCard[] = [
   {
     id: "integrations",
     // TODO: sub-screen not yet built
-    href: "/admin/settings/integrations",
+    href: "/staff/settings/integrations",
     icon: Network,
     badge: "5 Connected Services",
     title: "Integrations & APIs",
@@ -141,7 +141,7 @@ export const settingsHubCards: SettingsHubCard[] = [
   {
     id: "showrooms",
     // TODO: sub-screen not yet built
-    href: "/admin/settings/showrooms",
+    href: "/staff/settings/showrooms",
     icon: Store,
     badge: "Westlands HQ",
     title: "Dealership & Showrooms",

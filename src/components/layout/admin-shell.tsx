@@ -47,29 +47,29 @@ const navGroups = [
   {
     label: "Sales",
     items: [
-      { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/admin/deals", label: "Deals", icon: Handshake },
-      { href: "/admin/enquiries", label: "Enquiries", icon: Mail },
-      { href: "/admin/viewings", label: "Viewings", icon: CalendarDays },
-      { href: "/admin/customers", label: "Customers", icon: Users },
+      { href: "/staff/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/staff/deals", label: "Deals", icon: Handshake },
+      { href: "/staff/enquiries", label: "Enquiries", icon: Mail },
+      { href: "/staff/viewings", label: "Viewings", icon: CalendarDays },
+      { href: "/staff/customers", label: "Customers", icon: Users },
     ],
   },
   {
     label: "Stock",
     items: [
-      { href: "/admin/inventory", label: "Inventory", icon: Car },
-      { href: "/admin/add-vehicle", label: "Add Vehicle", icon: PlusCircle },
-      { href: "/admin/shipments", label: "Shipments", icon: Truck },
-      { href: "/admin/costing", label: "Costing", icon: Receipt },
+      { href: "/staff/inventory", label: "Inventory", icon: Car },
+      { href: "/staff/add-vehicle", label: "Add Vehicle", icon: PlusCircle },
+      { href: "/staff/shipments", label: "Shipments", icon: Truck },
+      { href: "/staff/costing", label: "Costing", icon: Receipt },
     ],
   },
   {
     label: "Finance",
-    items: [{ href: "/admin/payments", label: "Payments", icon: CreditCard }],
+    items: [{ href: "/staff/payments", label: "Payments", icon: CreditCard }],
   },
   {
     label: "System",
-    items: [{ href: "/admin/settings", label: "Settings", icon: Settings }],
+    items: [{ href: "/staff/settings", label: "Settings", icon: Settings }],
   },
 ] as const;
 
@@ -215,7 +215,7 @@ export function AdminShell({ children, current, topBarTitle, action }: AdminShel
             </button>
             {action ?? (
               <Link
-                href="/admin/add-vehicle"
+                href="/staff/add-vehicle"
                 className={buttonVariants({ variant: "accent" })}
               >
                 <Plus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />

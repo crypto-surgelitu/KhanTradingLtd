@@ -146,7 +146,7 @@ export function EditCustomerForm({ customer }: { customer: CustomerDetail }) {
           </h2>
         </div>
         <Link
-          href={`/admin/customers/${customer.id}`}
+          href={`/staff/customers/${customer.id}`}
           className={buttonVariants({ variant: "secondary" })}
         >
           Close
@@ -165,7 +165,7 @@ export function EditCustomerForm({ customer }: { customer: CustomerDetail }) {
               Customer updated.
             </p>
             <Link
-              href={`/admin/customers/${customer.id}`}
+              href={`/staff/customers/${customer.id}`}
               className="font-body text-small text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
             >
               Back to the profile
@@ -374,7 +374,7 @@ export function EditCustomerForm({ customer }: { customer: CustomerDetail }) {
               {pending ? "Saving..." : "Save changes"}
             </button>
             <Link
-              href={`/admin/customers/${customer.id}`}
+              href={`/staff/customers/${customer.id}`}
               className={buttonVariants({ variant: "secondary" })}
             >
               Cancel

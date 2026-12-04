@@ -107,7 +107,7 @@ export function CustomersToolbar({ stats }: { stats: CustomerStat[] }) {
           <Download aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
           Export CSV
         </button>
-        <Link href="/admin/customers?add=customer" className={buttonVariants({ variant: "primary" })}>
+        <Link href="/staff/customers?add=customer" className={buttonVariants({ variant: "primary" })}>
           <UserPlus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
           Add Customer
         </Link>

@@ -11,7 +11,7 @@ export function RecentVehicles({ vehicles }: { vehicles: RecentVehicle[] }) {
       <AdminSectionHeader
         title="Recently added vehicles"
         caption="Showroom updates"
-        viewAllHref="/admin/inventory"
+        viewAllHref="/staff/inventory"
         viewAllLabel="Inventory catalog"
       />
 

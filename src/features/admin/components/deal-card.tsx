@@ -45,7 +45,7 @@ export function DealCard({ deal }: { deal: DealCardData }) {
         )}
       </div>
 
-      <Link href={`/admin/deals/${deal.id}`} className="flex gap-3">
+      <Link href={`/staff/deals/${deal.id}`} className="flex gap-3">
         <div className="relative h-12 w-16 shrink-0 overflow-hidden rounded-sm">
           <Image
             src={deal.image}

@@ -31,7 +31,7 @@ export default async function StaffAccessPage({
   // instead of being asked to sign in again (QA finding S3d-3); the admin
   // guard re-checks the role there.
   if (await isStaffAuthenticated()) {
-    redirect('/admin/dashboard');
+    redirect('/staff/dashboard');
   }
 
   // The middleware stamps the client IP it used (never trust a

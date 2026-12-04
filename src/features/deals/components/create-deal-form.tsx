@@ -192,7 +192,7 @@ export function CreateDealForm() {
             New Deal
           </h2>
         </div>
-        <Link href="/admin/deals" className={buttonVariants({ variant: "secondary" })}>
+        <Link href="/staff/deals" className={buttonVariants({ variant: "secondary" })}>
           Close
         </Link>
       </div>
@@ -209,7 +209,7 @@ export function CreateDealForm() {
               Deal created.
             </p>
             <Link
-              href={`/admin/deals/${createdId}`}
+              href={`/staff/deals/${createdId}`}
               className="font-body text-small text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
             >
               Open deal detail
@@ -405,7 +405,7 @@ export function CreateDealForm() {
             >
               {pending ? "Saving..." : "Create deal"}
             </button>
-            <Link href="/admin/deals" className={buttonVariants({ variant: "secondary" })}>
+            <Link href="/staff/deals" className={buttonVariants({ variant: "secondary" })}>
               Cancel
             </Link>
           </div>

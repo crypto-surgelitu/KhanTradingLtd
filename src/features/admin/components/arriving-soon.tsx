@@ -13,7 +13,7 @@ export function ArrivingSoon({ rows }: { rows: ShipmentRow[] }) {
       <AdminSectionHeader
         title="Arriving Soon"
         icon={Ship}
-        viewAllHref="/admin/shipments"
+        viewAllHref="/staff/shipments"
       />
 
       {rows.length === 0 ? (
@@ -41,7 +41,7 @@ export function ArrivingSoon({ rows }: { rows: ShipmentRow[] }) {
       )}
 
       <Link
-        href="/admin/shipments"
+        href="/staff/shipments"
         className="mt-6 inline-flex min-h-11 items-center gap-1 font-body text-small font-medium text-ink underline decoration-champagne decoration-1 underline-offset-4 transition-colors hover:text-champagne-dark"
       >
         Manage pipeline logistics
