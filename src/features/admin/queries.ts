@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type {
   Booking,
   BookingStatus,
+  DealStage,
   Enquiry,
   EnquiryStatus,
   Prisma,
@@ -17,7 +18,7 @@ import {
   statusToUi,
   transmissionToDisplay,
 } from '@/lib/vehicles';
-import { checkStaff, STAFF_ROLES } from '@/server/auth/guards';
+import { checkStaff, FINANCE_ROLES, STAFF_ROLES } from '@/server/auth/guards';
 import type {
   DashboardStat,
   EnquiryRow,
@@ -602,5 +603,97 @@ export async function searchVehicles(
     }));
   } catch {
     return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Payments (Phase 4) — Admin Screen K
+// ---------------------------------------------------------------------------
+
+export type AdminPaymentRow = {
+  id: string;
+  dealId: string;
+  /** Decimal serialized to a number for the server/client boundary. */
+  amount: number;
+  method: string;
+  reference: string | null;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deal: {
+    id: string;
+    reference: string | null;
+    stage: DealStage;
+  };
+};
+
+export type AdminPaymentsResult = {
+  items: AdminPaymentRow[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+/**
+ * Paginated payments ledger, newest first. Rows are soft-deleted payments
+ * excluded, and `amount` / timestamps are serialized (Decimal → number,
+ * Date → ISO string) so the result is safe to hand to a client component.
+ *
+ * Guarded by `FINANCE_ROLES`, not `STAFF_ROLES`: payments are finance data and
+ * `STAFF_ROLES` includes `sales` (DESIGN.md Section 7.4; AGENTS.md Section 8).
+ * Returns the honest empty page when the caller is not finance staff or the
+ * `payments` table is not reachable (it is not applied to the live database
+ * yet, docs/DATABASE.md).
+ */
+export async function getPayments(
+  page = 1,
+  limit = 20,
+): Promise<AdminPaymentsResult> {
+  const safePage = Math.max(1, Math.trunc(page) || 1);
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 20, 1), 100);
+
+  const empty = (): AdminPaymentsResult => ({
+    items: [],
+    total: 0,
+    page: safePage,
+    limit: safeLimit,
+  });
+
+  const staff = await checkStaff(FINANCE_ROLES);
+  if (!staff.ok) return empty();
+
+  try {
+    const where: Prisma.PaymentWhereInput = { deletedAt: null };
+    const [rows, total] = await Promise.all([
+      prisma.payment.findMany({
+        where,
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          deal: { select: { id: true, reference: true, stage: true } },
+        },
+      }),
+      prisma.payment.count({ where }),
+    ]);
+
+    return {
+      items: rows.map((payment) => ({
+        id: payment.id,
+        dealId: payment.dealId,
+        amount: Number(payment.amount),
+        method: payment.method,
+        reference: payment.reference,
+        note: payment.note,
+        createdAt: payment.createdAt.toISOString(),
+        updatedAt: payment.updatedAt.toISOString(),
+        deal: payment.deal,
+      })),
+      total,
+      page: safePage,
+      limit: safeLimit,
+    };
+  } catch {
+    return empty();
   }
 }
