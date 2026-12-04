@@ -193,6 +193,9 @@ is `SOLD`) instead of a foreign-key exception.
 | `updateEnquiryStatus(id, status)` | `src/features/contact/actions.ts` | `checkStaff()` |
 | `updateSellSubmissionStatus(id, status)` | `src/features/trade-in/actions.ts` | `checkStaff()` |
 | `updateBookingStatus(id, status)` | `src/features/booking/actions.ts` | `checkStaff()` |
+| `createVehicle(input)` | `src/features/admin/actions.ts` | `checkStaff(STAFF_ROLES)` |
+
+`createVehicle` validates with `createVehicleSchema` (`src/features/admin/schemas.ts`), generates a unique URL slug (`YYYY-make-model`, numeric suffix on collision), writes `price` as a 2dp value into `numeric(14,2)`, and returns `{ ok: true, data: { id, slug } }`. A duplicate VIN returns `CONFLICT`; no Prisma error text is returned.
 
 ### Admin read queries
 
