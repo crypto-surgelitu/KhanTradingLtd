@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Phase 10 — OpenStreetMap showroom maps
+- **Task:** Replace the Home and Contact map placeholders with a reusable OpenStreetMap embed for the Mombasa showroom.
+- **Changes:** Added `src/components/map/location-map.tsx` with the supplied editable coordinates, iframe title/lazy loading, and required OSM attribution. Contact now shows the map beside the address card; Home's static map image was replaced with the 260px map teaser. Updated the Contact showroom metadata and `docs/TASKS.md`. No backend, schema, dependency, configuration, or environment changes.
+- **Reason:** Provide a real no-key interactive location map while keeping showroom details and attribution visible.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes will be staged only; no commit.
+
 ### Session: Phase 9D — rename admin routes to staff
 - **Task:** Rename `/admin/` routes to `/staff/` and keep navigation and staff authentication behavior aligned.
 - **Changes:** Moved `src/app/(admin)/admin/` to `src/app/(admin)/staff/`, updated internal route URLs and redirects, and updated the middleware gate to protect `/staff/*`. The hidden configured login path and intentional `/admin/login` 404 are preserved. No schema or data changes.

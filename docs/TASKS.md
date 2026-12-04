@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Phase 10 — OpenStreetMap showroom maps
+Status: Implemented. Added a reusable server-rendered OpenStreetMap iframe with the supplied Mombasa coordinates and required attribution. Contact now places the map beside its address card; Home's static map image is replaced with the compact interactive map. No backend, schema, dependency, configuration, or environment changes.
+Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.
+
 FRONTEND: Phase 9D — rename admin routes to staff
 Status: Implemented. Moved the route segment from `/admin/` to `/staff/`, updated internal route URLs, and changed middleware route matching so staff authentication remains enforced. The configured staff-login path and legacy `/admin/login` 404 behavior are preserved. No schema or data changes.
 Verification: `pnpm lint` and `pnpm typecheck` passed. Typecheck passed after clearing stale generated route types for the moved routes. No auditors run.

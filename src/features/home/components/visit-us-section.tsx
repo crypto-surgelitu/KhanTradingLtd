@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { LocationMap } from "@/components/map/location-map";
 import { buttonVariants } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 
@@ -17,20 +17,17 @@ export function VisitUsSection() {
     <section className="bg-ivory py-14 sm:py-18 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-12">
-          <div className="relative h-96 overflow-hidden rounded-md shadow-md">
-            <Image
-              src="/images/home/visit-map.webp"
-              alt="Map showing the KHANS TRADING Ltd showroom location area"
-              fill
-              sizes="(min-width: 1024px) 50vw, calc(100vw - 32px)"
-              className="object-cover"
-            />
-          </div>
+          <LocationMap
+            height="260px"
+            title="Map showing the KHANS TRADING Ltd Mombasa showroom"
+          />
           <div>
             <p className="mb-2 font-body text-eyebrow uppercase text-champagne-dark">
               Showroom
             </p>
-            <h2 className="font-heading text-h2 lg:text-h2-lg">Visit us in person</h2>
+            <h2 className="font-heading text-h2 lg:text-h2-lg">
+              Visit our Mombasa showroom
+            </h2>
             <ul className="mt-6 flex flex-col gap-3 font-body text-body text-slate">
               {contactRows.map((row) => (
                 <li key={row.value} className="flex items-start gap-3">

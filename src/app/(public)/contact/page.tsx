@@ -7,12 +7,12 @@ import { ContactHero } from "@/features/contact/components/contact-hero";
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Speak with our Nairobi showroom team regarding vehicle enquiries, viewings, financing, or trade-ins.",
+    "Speak with our Mombasa showroom team regarding vehicle enquiries, viewings, financing, or trade-ins.",
 };
 
 // DESIGN.md Screen 5 — Contact Us. Server Component (the only interactive leaf
 // is the shared ConsentGate); the <main> landmark comes from the (public)
-// layout. Sections: hero, form + contact cards and map block, quick FAQs.
+// layout. Sections: hero, form + contact details and map, quick FAQs.
 
 export default function ContactPage() {
   return (
