@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Phase 6 — live admin list queries
+- **Task:** Wire the existing admin queries into Enquiries, Viewings and Inventory, and check the Add Vehicle submit action.
+- **Changes:** Enquiries now calls `getAllEnquiries(1, 50)` and maps the real enquiry fields into the table; it opens on Enquiries and omits SAMPLE KPI/filter controls. Viewings now calls `getAllBookings(1, 50)` alongside its real weekly stats, maps bookings into the calendar, shows live details for the latest booking in the week and an empty state, and removes SAMPLE staff/type/filter and drawer data. Inventory explicitly calls `getAdminInventory({}, 1, 20)`, has an empty state and no-image fallback, removes the mock-selected bulk bar, removes SAMPLE counts from filter labels and matches the page-size selector to the query limit.
+- **Blocked:** Add Vehicle remains a presentational form because no existing `createVehicle` action was found and this task excludes backend changes; its existing NEEDS-BACKEND handoff remains open.
+- **Verification:** `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes will be staged only; direct commits to `main` are prohibited by AGENTS.md Section 12.
+
 ### Session: Phase 5 — wire real queries into admin screens
 - **Task:** Replace mock-backed admin Payments and Costing data; remove fabricated Settings and Shipments content.
 - **Changes:** Payments page now calls `getPayments(1, 20)` and displays returned payment/deal fields with an empty state. Costing calls `getCostingLedger()` and displays returned rows without mock KPIs, filters, pagination or a mock cost-sheet drawer. Shipments continues to use its existing pipeline/stats queries; sample feed metadata, count labels and mock detail drawer were removed, with empty states for the board and list. Settings now shows an honest configuration-pending state instead of sample figures and service claims.

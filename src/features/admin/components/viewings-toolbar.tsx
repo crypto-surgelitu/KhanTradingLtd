@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Filter, Settings, Timer } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings, Timer } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { viewingsToolbarOptions } from "@/features/admin/mocks";
 import type { ViewingsStat } from "@/features/viewings/queries";
 
 // DESIGN.md Screen I scheduling header: the range's stats, the section
@@ -10,11 +9,6 @@ import type { ViewingsStat } from "@/features/viewings/queries";
 // getViewingsStats / the page's EAT week window; the controls stay
 // presentational native elements — TODO(KHANS TRADING Ltd / backend): wire to
 // the viewings list query (docs/TASKS.md).
-// TODO(backend): real filter options — the concierge/status/type labels in
-// viewingsToolbarOptions (staff names included) are SAMPLE mock values; the
-// viewings queries provide no staff list or filter counts, so the labels are
-// deliberately left untouched (never fabricated).
-
 const selectClasses =
   "h-11 w-full appearance-none rounded-sm border border-stone bg-white px-3 font-body text-small text-ink shadow-sm transition-colors hover:border-slate/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
@@ -105,49 +99,20 @@ export function ViewingsToolbar({
             {rangeLabel}
           </p>
           <p className="font-body text-caption text-slate">
-            {viewingsToolbarOptions.timezone}
+            EAT (UTC+3)
           </p>
         </div>
-
-        <label htmlFor="viewings-concierge" className="sr-only">
-          Concierge
-        </label>
-        <select id="viewings-concierge" defaultValue={viewingsToolbarOptions.concierges[0]} className={`${selectClasses} w-auto`}>
-          {viewingsToolbarOptions.concierges.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
 
         <label htmlFor="viewings-status" className="sr-only">
           Status
         </label>
-        <select id="viewings-status" defaultValue={viewingsToolbarOptions.statuses[0]} className={`${selectClasses} w-auto`}>
-          {viewingsToolbarOptions.statuses.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
+        <select id="viewings-status" defaultValue="all" className={`${selectClasses} w-auto`}>
+          <option value="all">All statuses</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="pending">Requested</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
         </select>
-
-        <label htmlFor="viewings-type" className="sr-only">
-          Type
-        </label>
-        <div className="relative">
-          <select id="viewings-type" defaultValue={viewingsToolbarOptions.types[0]} className={`${selectClasses} w-auto pr-10`}>
-            {viewingsToolbarOptions.types.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-          <Filter
-            aria-hidden="true"
-            className="pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-slate"
-            strokeWidth={1.5}
-          />
-        </div>
 
         <p className="flex items-center gap-2 font-body text-caption text-slate">
           <Timer aria-hidden="true" className="size-5 text-champagne" strokeWidth={1.5} />

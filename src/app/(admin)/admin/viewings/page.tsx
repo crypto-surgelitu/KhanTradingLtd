@@ -6,7 +6,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { ViewingsCalendar, type ViewingDay } from "@/features/admin/components/viewings-calendar";
 import { ViewingsDrawer } from "@/features/admin/components/viewings-drawer";
 import { ViewingsToolbar } from "@/features/admin/components/viewings-toolbar";
-import { getViewingsAgenda, getViewingsStats } from "@/features/viewings/queries";
+import type { ViewingEvent } from "@/features/admin/mocks";
+import { getAllBookings, type AdminBookingRow } from "@/features/admin/queries";
+import { getViewingsStats } from "@/features/viewings/queries";
 import { requireStaff } from '../_auth';
 
 export const metadata: Metadata = {
@@ -85,10 +87,15 @@ export default async function AdminViewingsPage() {
   await requireStaff();
 
   const week = eatWeek(new Date());
-  const [events, stats] = await Promise.all([
-    getViewingsAgenda(week.start, week.end),
+  const [bookings, stats] = await Promise.all([
+    getAllBookings(1, 50),
     getViewingsStats(week.start, week.end),
   ]);
+  const weekBookings = bookings.items.filter((booking) => {
+    const date = new Date(booking.date);
+    return date >= week.start && date <= week.end;
+  });
+  const events = weekBookings.map(toViewingEvent);
 
   return (
     <AdminShell
@@ -121,9 +128,56 @@ export default async function AdminViewingsPage() {
           <ViewingsCalendar events={events} days={week.days} rangeLabel={week.rangeLabel} />
         </div>
         <div className="xl:col-span-4">
-          <ViewingsDrawer />
+          <ViewingsDrawer booking={weekBookings[0] ?? null} />
         </div>
       </div>
     </AdminShell>
   );
+}
+
+const BOOKING_PRESENTATION: Record<
+  AdminBookingRow["status"],
+  { label: string; tone: ViewingEvent["statusTone"] }
+> = {
+  CONFIRMED: { label: "Confirmed", tone: "success" },
+  PENDING: { label: "Requested", tone: "warning" },
+  COMPLETED: { label: "Completed", tone: "muted" },
+  CANCELLED: { label: "Cancelled", tone: "danger" },
+};
+
+function toViewingEvent(booking: AdminBookingRow): ViewingEvent {
+  const date = new Date(booking.date);
+  const day = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Nairobi",
+    weekday: "short",
+  }).format(date).toLowerCase().slice(0, 3);
+  const hour = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    hour: "2-digit",
+    hour12: false,
+  }).format(date);
+  const time = date.toLocaleTimeString("en-KE", {
+    timeZone: "Africa/Nairobi",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const status = BOOKING_PRESENTATION[booking.status];
+  const avatar = booking.customerName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+
+  return {
+    id: booking.id,
+    day,
+    hour: `${hour}:00`,
+    time,
+    status: status.label,
+    statusTone: status.tone,
+    vehicle: `${booking.vehicle.year} ${booking.vehicle.make} ${booking.vehicle.model}`,
+    client: booking.customerName,
+    avatar,
+  };
 }

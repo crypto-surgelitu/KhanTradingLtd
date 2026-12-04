@@ -1,9 +1,5 @@
 import { cn } from "@/lib/utils";
-import {
-  viewingsHours,
-  viewingsLegend,
-  type ViewingEvent,
-} from "@/features/admin/mocks";
+import { viewingsHours, type ViewingEvent } from "@/features/admin/mocks";
 
 // DESIGN.md Screen I calendar grid: hour rows across the week columns with
 // the booking blocks, plus a vertical agenda on mobile (task allowance).
@@ -20,6 +16,13 @@ const toneStyles: Record<ViewingEvent["statusTone"], string> = {
   muted: "bg-stone text-slate border-stone",
   danger: "bg-danger/10 text-danger border-danger/30",
 };
+
+const legend = [
+  { label: "Confirmed", tone: "success" },
+  { label: "Requested", tone: "warning" },
+  { label: "Completed", tone: "muted" },
+  { label: "Cancelled", tone: "danger" },
+] as const;
 
 function EventBlock({ event }: { event: ViewingEvent }) {
   return (
@@ -60,7 +63,12 @@ export function ViewingsCalendar({
 }) {
   return (
     <section aria-label="Weekly viewings calendar">
-      {/* Desktop week grid */}
+      {events.length === 0 ? (
+        <p role="status" className="rounded-md border border-stone bg-white px-4 py-10 text-center font-body text-small text-slate">
+          No bookings scheduled for this week.
+        </p>
+      ) : (
+      <>
       <div className="hidden overflow-x-auto rounded-md border border-stone bg-white md:block">
         <div role="grid" aria-label={`Week of ${rangeLabel}`} className="min-w-4xl">
           <div role="row" className="grid grid-cols-8 border-b border-stone bg-ivory">
@@ -120,9 +128,11 @@ export function ViewingsCalendar({
           </li>
         ))}
       </ul>
+      </>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
-        {viewingsLegend.map((entry) => (
+        {legend.map((entry) => (
           <p key={entry.label} className="flex items-center gap-2 font-body text-caption text-slate">
             <span
               aria-hidden="true"

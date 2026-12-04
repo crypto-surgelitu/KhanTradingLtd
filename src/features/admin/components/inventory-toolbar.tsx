@@ -82,7 +82,7 @@ export function InventoryToolbar({ summary }: { summary: AdminInventorySummary }
         <select id="inventory-status" defaultValue="" className={`${selectClasses} w-auto`}>
           {inventoryStatusOptions.map((option) => (
             <option key={option.label} value={option.value}>
-              {option.label}
+              {option.label.replace(/\s\(\d+\)$/, "")}
             </option>
           ))}
         </select>
@@ -93,7 +93,7 @@ export function InventoryToolbar({ summary }: { summary: AdminInventorySummary }
         <select id="inventory-make" defaultValue="" className={`${selectClasses} w-auto`}>
           {inventoryMakeOptions.map((option) => (
             <option key={option.label} value={option.value}>
-              {option.label}
+              {option.label.replace(/\s\(\d+\)$/, "")}
             </option>
           ))}
         </select>

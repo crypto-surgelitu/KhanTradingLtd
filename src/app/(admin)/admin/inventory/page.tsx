@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { AdminShell } from "@/components/layout/admin-shell";
-import { InventoryBulkBar } from "@/features/admin/components/inventory-bulk-bar";
 import { InventoryPagination } from "@/features/admin/components/inventory-pagination";
 import { InventoryTable } from "@/features/admin/components/inventory-table";
 import { InventoryToolbar } from "@/features/admin/components/inventory-toolbar";
@@ -21,13 +20,12 @@ export const metadata: Metadata = {
 export default async function AdminInventoryPage() {
   await requireStaff();
 
-  const { items, total, page, pageCount, limit, summary } = await getAdminInventory();
+  const { items, total, page, pageCount, limit, summary } = await getAdminInventory({}, 1, 20);
 
   return (
     <AdminShell current="/admin/inventory">
       <section aria-label="Inventory" className="flex flex-col gap-6 pb-12">
         <InventoryToolbar summary={summary} />
-        <InventoryBulkBar />
         <InventoryTable rows={items} />
         <InventoryPagination
           page={page}

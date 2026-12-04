@@ -1,5 +1,4 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { inventoryPageSizeOptions } from "@/features/admin/mocks";
 
 // DESIGN.md Screen C pagination: result range, page-size selector and the
 // previous / numbered / next controls. Range and page numbers come from the
@@ -44,6 +43,7 @@ export function InventoryPagination({
 }: InventoryPaginationProps) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
+  const pageSizeOptions = [8, 16, 20, 32, 50];
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
@@ -57,12 +57,12 @@ export function InventoryPagination({
         </label>
         <select
           id="inventory-page-size"
-          defaultValue={inventoryPageSizeOptions[0]}
+          defaultValue={`${pageSize} per page`}
           className="h-11 rounded-sm border border-stone bg-white px-3 font-body text-small text-ink shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
-          {inventoryPageSizeOptions.map((option) => (
-            <option key={option} value={option}>
-              {option}
+          {pageSizeOptions.map((option) => (
+            <option key={option} value={`${option} per page`}>
+              {option} per page
             </option>
           ))}
         </select>

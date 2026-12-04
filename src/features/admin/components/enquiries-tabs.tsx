@@ -3,13 +3,18 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { enquiriesTabs } from "@/features/admin/components/enquiries-mocks";
 
 // DESIGN.md Section 8 Admin Screen E tab strip (Enquiries / Reservations /
 // Vehicle Requests). Small interactive leaf: only the active tab panel is
 // swapped here; each panel is rendered by the server page and passed in.
 
-type TabId = (typeof enquiriesTabs)[number]["id"];
+const tabs = [
+  { id: "enquiries", label: "Enquiries" },
+  { id: "reservations", label: "Reservations" },
+  { id: "requests", label: "Vehicle Requests", icon: true },
+] as const;
+
+type TabId = (typeof tabs)[number]["id"];
 
 type EnquiriesTabsProps = {
   toolbar?: React.ReactNode;
@@ -17,7 +22,7 @@ type EnquiriesTabsProps = {
 };
 
 export function EnquiriesTabs({ toolbar, panels }: EnquiriesTabsProps) {
-  const [active, setActive] = useState<TabId>("requests");
+  const [active, setActive] = useState<TabId>("enquiries");
 
   return (
     <div>
@@ -27,7 +32,7 @@ export function EnquiriesTabs({ toolbar, panels }: EnquiriesTabsProps) {
           aria-label="Enquiry sections"
           className="flex items-center gap-1"
         >
-        {enquiriesTabs.map((tab) => {
+        {tabs.map((tab) => {
           const selected = active === tab.id;
           return (
             <button
@@ -45,7 +50,7 @@ export function EnquiriesTabs({ toolbar, panels }: EnquiriesTabsProps) {
                   : "border-transparent text-slate hover:text-ink",
               )}
             >
-              {tab.icon ? (
+              {"icon" in tab && tab.icon ? (
                 <Search
                   aria-hidden="true"
                   className={cn("size-5", selected ? "text-champagne-dark" : "text-mist")}
@@ -53,26 +58,15 @@ export function EnquiriesTabs({ toolbar, panels }: EnquiriesTabsProps) {
                 />
               ) : null}
               <span>{tab.label}</span>
-              <span
-                className={cn(
-                  "rounded-full px-2 py-0.5 font-body text-caption",
-                  selected ? "bg-ink font-semibold text-white" : "bg-stone/70 text-slate",
-                )}
-              >
-                {tab.count}
-              </span>
             </button>
           );
         })}
         </div>
-        <p className="hidden pb-2 font-body text-caption text-mist sm:block">
-          Showing requests from direct showroom &amp; digital concierge
-        </p>
       </div>
 
       {toolbar ? <div className="pt-6">{toolbar}</div> : null}
 
-      {enquiriesTabs.map((tab) => (
+      {tabs.map((tab) => (
         <div
           key={tab.id}
           role="tabpanel"

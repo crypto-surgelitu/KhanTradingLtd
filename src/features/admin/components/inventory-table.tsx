@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { MoreVertical } from "lucide-react";
+import { CarFront, MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { InventoryRow } from "@/features/admin/mocks";
@@ -42,7 +42,13 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.length === 0 ? (
+            <tr>
+              <td colSpan={7} className="px-4 py-10 text-center font-body text-small text-slate">
+                No vehicles found in inventory.
+              </td>
+            </tr>
+          ) : rows.map((row) => (
             <tr
               key={row.id}
               className={cn(
@@ -60,14 +66,18 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
                     aria-label={`Select ${row.title}`}
                     className="size-4 rounded border-stone accent-ink"
                   />
-                  <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-sm">
-                    <Image
-                      src={row.image}
-                      alt={row.imageAlt}
-                      fill
-                      sizes="96px"
-                      className="object-cover"
-                    />
+                  <div className="relative flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-ivory">
+                    {row.image ? (
+                      <Image
+                        src={row.image}
+                        alt={row.imageAlt}
+                        fill
+                        sizes="96px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <CarFront aria-hidden="true" className="size-8 text-mist" strokeWidth={1.5} />
+                    )}
                   </div>
                   {row.selected ? (
                     <span className="font-body text-caption text-champagne-dark">

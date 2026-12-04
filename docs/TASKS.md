@@ -4,6 +4,11 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Phase 6 — wire live enquiries, viewings and inventory
+Status: Done. Enquiries uses `getAllEnquiries(1, 50)` and displays real customer, vehicle, message, date and status fields by default. Viewings uses `getAllBookings(1, 50)` with current-week stats and real booking details; sample-only staff/type options and drawer data were removed. Inventory explicitly calls `getAdminInventory({}, 1, 20)`, shows an empty state and safe no-image placeholder, and no longer renders a mock-selected bulk bar or sample count labels.
+Add Vehicle remains blocked: the approved scope excludes backend changes, and no existing `createVehicle` action was found in the inspected action paths. The existing NEEDS-BACKEND handoff remains open.
+Verification: `pnpm lint` passed; `pnpm typecheck` passed. No auditors run.
+
 FRONTEND-READY: Phase 5 — wire real queries into admin screens
 Status: Done. Payments now calls `getPayments(1, 20)` and renders its returned rows with an empty state; Costing calls `getCostingLedger()` and renders its rows with an empty state. Shipments continues to pass `getShipmentPipeline()` and `getShipmentStats()` results to the UI; sample-only feed, batch, filter-count and detail-drawer content was removed and empty states were added. Settings now shows a configuration-pending state instead of mock values. No backend or schema changes.
 Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors were run.
@@ -206,12 +211,12 @@ Screen / component: Admin Screen E (`/admin/enquiries`), Admin Screen H (`/admin
   `customers/[id]/page.tsx` calls `getCustomerById(params.id)` (`notFound()` on null) and maps `CustomerDetail` into typed props for the five detail leaves (`customer-profile-header`, `customer-deal-card`, `customer-timeline`, `customer-preferences`, `customer-tabs` — previously mock-internal and prop-less; markup and classes unchanged). Honest substitutions: the KRA badge reads "(On file)" (the schema has no verification state), stage names derive from DESIGN.md Section 7.1 (the contract returns the raw enum), fields the schema cannot hold render '—', the empty activity timeline renders "No data yet.", customers with no deals get the existing Inbox empty state, and the Marketing toggle reflects opt-in absence (no marketing channel exists in `notificationPrefs`). The SAMPLE DPA consent date, sample interests and sample executive are gone.
   Verification: `pnpm lint` -> "✔ No ESLint warnings or errors"; `pnpm typecheck` -> `tsc --noEmit` clean (task scope; test/build not run).
 
-NEEDS-BACKEND: Enquiries display contract, reservations + vehicle-request lists, customer activity data (Phase 9b follow-up)
+NEEDS-BACKEND: Reservations + vehicle-request lists, enquiry/reservation counts, customer activity data (Phase 9b follow-up)
 Screen / component: Admin Screen E (Enquiries/Reservations/Vehicle Requests tabs, KPI strip), Admin Screen J (activity timeline, Payments/Enquiries/Documents/Notes tabs), Admin Screen H (ledger/timeline fill).
-Data needed: (1) `getEnquiriesList` rows (or a sibling contract) need `id`, `email` and the message body — the table's contact and message columns render empty today; (2) a reservations list contract (vehicle + hold note + date + status) and a vehicle-requests list/selection contract for the two remaining tabs (the requests drawer also still needs its SAMPLE detail — Phase 8b flagged the same gap for the shipment drawer); (3) enquiry/reservation counts for the Screen E KPI strip and tab captions (still labelled SAMPLE figures); (4) a customer activity-log contract for the timeline (empty today) and data for the Payments/Enquiries/Documents/Notes tabs; (5) payments + updates tables so the deal ledger and timeline leave their honest-empty state (per Phase 9a).
+Data needed: (1) a reservations list contract (vehicle + hold note + date + status) and a vehicle-requests list/selection contract for the two remaining tabs (the requests drawer still needs its SAMPLE detail — Phase 8b flagged the same gap for the shipment drawer); (2) enquiry/reservation counts for the Screen E KPI strip and tab captions; (3) a customer activity-log contract for the timeline (empty today) and data for the Payments/Enquiries/Documents/Notes tabs; (4) payments + updates tables so the deal ledger and timeline leave their honest-empty state (per Phase 9a).
 Actions needed: none for wiring (queries only).
 Permissions: staff (`checkStaff(STAFF_ROLES)`); customer PII per Kenya DPA 2019.
-Until ready: honest empty/"No data yet." states and '—' placeholders as above; the flagged sections keep their clearly-labelled SAMPLE mocks where a "nothing to show" spec does not exist yet.
+Until ready: the Enquiries tab displays the real paginated admin query; the reservations tab remains empty, and the vehicle-requests tab remains labelled SAMPLE. The KPI strip stays removed until real counts exist; other detail pages retain their honest empty/"No data yet." states and '—' placeholders.
 
 BACKEND-READY: Phase 9a — enquiries list, honest costing contract, deal & customer detail
 Functions:
@@ -834,14 +839,14 @@ Screen / component: `src/app/(admin)/admin/add-vehicle/page.tsx` + `src/features
 Data needed: none read; vehicle create/update payload = the form fields (make, model, trim, year, body type, price / price-on-request / negotiable, mileage, transmission, fuel, engine cc, drivetrain, colour, seats, doors, listing status, featured, new-arrival, photos[], overview text, features[])
 Actions needed: `createVehicle(input)` / `updateVehicle(id, input)` in `features/vehicles/actions.ts` (Zod schema in `schemas.ts`), photo upload endpoint with server-side type/size/signature validation (AGENTS.md Section 8), draft save, publish; real field validation (the Asking Price error and the "248 characters" counter are the designed preview states)
 Permissions: owner, manager, sales (role matrix, DESIGN.md Section 7.4)
-Until ready: form is a presentational client leaf with a `TODO(KHANS TRADING Ltd / backend)` comment at the submit boundary; the demo gallery/upload progress is the export's designed SAMPLE state
+Until ready: form is a presentational client leaf with a `TODO(KHANS TRADING Ltd / backend)` comment at the submit boundary; no existing `createVehicle` action is available in the inspected action files, and photo upload alone does not create a vehicle. The demo gallery/upload progress is the export's designed SAMPLE state.
 
 NEEDS-BACKEND: Inventory list query + mutations (bulk actions, feature toggle, delete, CSV export)
 Screen / component: `src/app/(admin)/admin/inventory/page.tsx` + `src/features/admin/components/inventory-*` (DESIGN.md Section 8 Admin Screen C)
 Data needed: paginated inventory rows (the `InventoryRow` shape in `src/features/admin/mocks.ts`) with search/status/make/sort/page_size filters and the summary counts
 Actions needed: `markVehiclesSold(ids)`, `setVehiclesFeatured(ids, featured)`, `deleteVehicle(id)` (soft-delete rules per AGENTS.md Section 8), `exportInventoryCsv(filters)`; row actions menu (Edit, Mark as sold, Duplicate, Delete) behind `requireRole`
 Permissions: owner, manager, sales (delete restricted per role matrix, DESIGN.md Section 7.4)
-Until ready: labelled SAMPLE rows/counts in `src/features/admin/mocks.ts`; table form and bulk bar are presentational with TODO comments (the deletion dialog is a working UI leaf in `inventory-delete-dialog.tsx`)
+Until ready: inventory rows and summary counts come from `getAdminInventory`; search/filter/sort controls, selection, bulk mutations and CSV export remain presentational and need their actions/contracts before they can be wired.
 
 NEEDS-BACKEND: Admin dashboard data queries
 Screen / component: `src/app/(admin)/admin/dashboard/page.tsx` + `src/features/admin/components/*` + `src/components/layout/admin-shell.tsx` (DESIGN.md Section 8 Admin Screen B)
