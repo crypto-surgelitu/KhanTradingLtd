@@ -13,6 +13,10 @@ Delivered 2026-12-05 (backend).
   Verification: `pnpm lint` → clean; `pnpm typecheck` → clean.
   Frontend follow-up: wire the Shipments screen (DESIGN.md Admin Screen M) "Add shipment" form to this action. `status` stays free text by design; the shipment queries normalise unknown values.
 
+FRONTEND: Shipment creation dialog
+Status: Implemented. Replaced the inert "+ New Shipment" button with a modal form that submits the vehicle ID, status, origin, destination, vessel, ETA and note to the existing `createShipment` action. Action validation errors are shown at their fields; successful creation resets and closes the form and refreshes the shipment list. No backend or schema changes.
+Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.
+
 FRONTEND: Vehicle detail Reserve and Book Viewing links
 Status: Implemented. The existing vehicle-detail Reserve action remains linked to its vehicle-specific `/reserve` route. Desktop and mobile Book Viewing actions now link to `/book-viewing?vehicleId=<slug>`; the page validates the slug, resolves its real catalogue vehicle for the preview, and preselects it in the form. Home cards have no Reserve/Book Viewing actions, so they were left unchanged per the approved scope. No backend changes.
 Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.

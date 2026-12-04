@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Shipment creation dialog
+- **Task:** Wire the Staff Shipments "+ New Shipment" control to the existing `createShipment` action.
+- **Changes:** Replaced the inert button with a modal form for vehicle ID, status, origin, destination, vessel, ETA and note. Displays action and field validation errors; on success resets and closes the form and refreshes the shipment list. Updated `docs/TASKS.md`; no backend or schema changes.
+- **Reason:** Make shipment creation use the existing server-validated contract and reflect newly created records in the list.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes staged only; no commit.
+
 ### Session: 2026-12-04 22:25 — vehicle detail booking links
 - **Task:** Wire the existing vehicle Reserve and Book Viewing actions to their correct routes and preselect the vehicle in the standalone booking form.
 - **Changes:** Kept Reserve on its existing `/vehicles/[slug]/reserve` route. Desktop and mobile Book Viewing actions now target `/book-viewing?vehicleId=[slug]`; the page validates and resolves the slug and supplies the real vehicle preview and initial selection. Confirmed Home cards have no Reserve/Book Viewing buttons and left them unchanged per the approved detail-only scope. Updated `docs/TASKS.md`; no backend changes.
