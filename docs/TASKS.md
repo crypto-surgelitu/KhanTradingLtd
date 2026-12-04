@@ -4,6 +4,26 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-SCHEMA-GAP: Phase 2 — payments / costing / shipments queries NOT built (no models exist)
+Reported 2026-12-04 (backend). `prisma/schema.prisma` was read in full (257 lines). The models are: `User`, `Vehicle`, `SavedVehicle`, `Booking`, `Enquiry`, `SellSubmission`, `Customer`, `Deal`. There is **no `Payment`**, **no `Costing` / `CostItem`** and **no `Shipment`** model, and no cost, vessel, ETA or receipt columns on `vehicles`. No Prisma delegate exists for any of the three, so the requested queries cannot be written or typechecked (AGENTS.md Section 2.1: never invent a column or delegate).
+  Payment query: **NEEDS-SCHEMA** — no `Payment` model (DESIGN.md Section 7 `Payment`: method, reference, paid_at, status, proof_url, received_by, receipt_url).
+  Costing query: **NEEDS-SCHEMA** — no `Costing` / `CostItem` model and no cost columns on `vehicles` (DESIGN.md Section 7 `CostItem`, Section 7.3 categories).
+  Shipment query: **NEEDS-SCHEMA** — no `Shipment` model (DESIGN.md Section 7 `Shipment`, Section 7.2 stages).
+  `src/features/admin/queries.ts`: **UNCHANGED** — nothing was added. Stubs returning `[]` were deliberately NOT written: honest-empty contracts already exist at `src/features/costing/queries.ts` (`getCostingLedger`, `getCostSheet`) and `src/features/shipments/queries.ts` (`getShipmentPipeline`, `getShipmentStats`) from Phase 9a/8a, each already returning `[]` / zero-valued cards at the documented swap-in point. A second set of empty stubs in `admin/queries.ts` would duplicate the contract and leave the frontend two swap-in points for one table.
+  Deal money today is `Deal.depositPaid` / `Deal.balanceDue` (Decimal 14,2) mutated by `recordPayment(dealId, amount)` in the deals actions. A real payment ledger row (method, reference, proof, received-by, receipt) does NOT exist, so `/admin/payments` and the deal-detail ledger keep their honest-empty state.
+  **Security note for whoever builds the costing query:** the costing guard must be `FINANCE_ROLES` (already exported by `src/server/auth/guards.ts`), **not** `STAFF_ROLES`. `STAFF_ROLES` includes `sales`, and DESIGN.md Section 7.4 plus AGENTS.md Section 8 make costing and profit invisible to sales — enforced by the query/RLS, never by hiding the screen.
+Actions needed to unblock (owner approval required — AGENTS.md Section 1.7 and Section 8: every schema change is a new timestamped migration, never a hand edit):
+  1. `payments` table → `getPayments(page, limit) -> { items, total, page, limit }`.
+  2. `cost_items` table (vehicle_id, category, amount, currency, exchange_rate, incurred_on, note, receipt_url) plus a vehicle asking-price source → `getCostingItems(vehicleId?)`.
+  3. `shipments` table (vehicle_id, supplier_ref, vessel_or_container_ref, stage, eta, arrived_at, documents[]) → `getShipments(status?)`.
+Until ready: no UI change is required — Screens L and M and the deal ledger stay on their existing honest-empty state.
+
+DONE 2026-12-04 (frontend, Phase 1 — admin navigation speed)
+  `src/components/layout/admin-shell.tsx`: enabled `prefetch={true}` on the shared sidebar `<Link>` mapped over every `navGroups` item.
+  Added `loading.tsx` with four reduced-motion-aware `h-32 bg-stone` skeleton cards to the nine approved admin routes: dashboard, deals, customers, viewings, enquiries, payments, costing, shipments and settings.
+  `add-vehicle/loading.tsx` was excluded per the owner's confirmation that only the nine explicitly listed creation paths were approved.
+  Verification requested: `pnpm lint` and `pnpm typecheck` only. No auditor was invoked.
+
 BACKEND-READY: Phase 4 — Upstash shared rate limiter on the public form actions (fail-open)
 Dependency: `@upstash/ratelimit` 2.2.4 + `@upstash/redis` 1.41.1 (owner-instructed install; package.json + lockfile committed).
 NEW `src/lib/rate-limit.ts`:
