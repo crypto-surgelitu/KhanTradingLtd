@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  AlertCircle,
   BadgeCheck,
   Calendar,
   CheckCircle,
@@ -18,6 +19,11 @@ import {
 import { cn } from "@/lib/utils";
 import { siteConfig } from "@/config/site";
 import {
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/shared/turnstile-widget";
+import { submitBooking } from "@/features/booking/actions";
+import {
   standaloneBookingDays,
   standaloneBookingLanguages,
   standaloneBookingMonth,
@@ -28,11 +34,8 @@ import {
 // DESIGN.md Screen 6C — standalone Book a Viewing flow
 // (docs/design/book-viewing-standalone.json). The single client leaf for this
 // screen: appointment-format toggle, vehicle dropdown with live preview, date
-// strip and time-slot picker, contact fields and the consent gate. Presentational
-// only. TODO(KHANS TRADING Ltd / backend): wire this form to the viewing-booking
-// server action in features/viewings/actions.ts (docs/TASKS.md) — no submit
-// logic is invented here, and the export's confirmation dialog (below) opens
-// only once that wiring lands.
+// strip and time-slot picker, contact fields and the consent gate. Submits the
+// explicitly mapped fields to the existing booking action.
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -41,6 +44,62 @@ const labelClasses = "font-body text-small font-medium text-ink";
 
 const stepEyebrowClasses =
   "mb-1 block font-body text-eyebrow uppercase text-champagne-dark";
+
+type FieldErrors = Record<string, string[]>;
+
+const INLINE_FIELDS = [
+  "vehicleId",
+  "date",
+  "name",
+  "phone",
+  "email",
+  "notes",
+  "consent",
+];
+
+const SLOT_PATTERN = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/;
+
+function resolveBookingDate(dayNum: string, slot: string): string | null {
+  const targetDay = Number.parseInt(dayNum, 10);
+  const match = SLOT_PATTERN.exec(slot);
+  if (!Number.isInteger(targetDay) || !match) return null;
+
+  const hour =
+    (Number.parseInt(match[1], 10) % 12) +
+    (match[3].toUpperCase() === "PM" ? 12 : 0);
+  const minute = Number.parseInt(match[2], 10);
+  const now = new Date();
+
+  for (let offset = 0; offset < 4; offset += 1) {
+    const probe = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const year = probe.getFullYear();
+    const monthIndex = probe.getMonth();
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    if (targetDay < 1 || targetDay > daysInMonth) continue;
+
+    if (Date.UTC(year, monthIndex, targetDay, hour - 3, minute) <= now.getTime()) {
+      continue;
+    }
+
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${year}-${pad(monthIndex + 1)}-${pad(targetDay)}T${pad(hour)}:${pad(minute)}:00+03:00`;
+  }
+
+  return null;
+}
+
+function renderFieldErrors(messages: string[] | undefined, id: string) {
+  if (!messages?.length) return null;
+  return messages.map((message, index) => (
+    <p
+      key={`${id}-${index}`}
+      id={index === 0 ? id : `${id}-${index}`}
+      className="font-body text-small text-danger"
+    >
+      {message}
+    </p>
+  ));
+}
 
 function formatChipClasses(selected: boolean) {
   return cn(
@@ -77,11 +136,17 @@ function slotChipClasses(selected: boolean) {
 }
 
 export function StandaloneBookingForm() {
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   const [format, setFormat] = useState<"viewing" | "testdrive">("viewing");
   const [vehicleId, setVehicleId] = useState("defender");
   const [dayNum, setDayNum] = useState("22");
   const [slot, setSlot] = useState("02:00 PM");
   const [agreed, setAgreed] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [confirmationId, setConfirmationId] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
   const vehicle =
     standaloneBookingVehicles.find((item) => item.id === vehicleId) ??
@@ -89,10 +154,117 @@ export function StandaloneBookingForm() {
   const day =
     standaloneBookingDays.find((item) => item.num === dayNum) ??
     standaloneBookingDays[0];
+  const extraMessages = Object.entries(fieldErrors)
+    .filter(([key]) => !INLINE_FIELDS.includes(key))
+    .flatMap(([, messages]) => messages)
+    .filter((message) => message !== formError);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !agreed) return;
+
+    const formData = new FormData(event.currentTarget);
+    const date = resolveBookingDate(dayNum, slot);
+    if (!date) {
+      setFormError("Please choose a valid date and time slot.");
+      return;
+    }
+
+    setPending(true);
+    setFormError("");
+    setFieldErrors({});
+
+    try {
+      const result = await submitBooking({
+        vehicleId,
+        name: String(formData.get("name") ?? ""),
+        email: String(formData.get("email") ?? ""),
+        phone: String(formData.get("phone") ?? ""),
+        date,
+        notes: String(formData.get("notes") ?? ""),
+        consent: formData.get("consent") === "on",
+        ...(turnstileToken ? { turnstileToken } : {}),
+      });
+
+      if (!result.ok) {
+        setFieldErrors(result.error.fieldErrors ?? {});
+        setFormError(result.error.message);
+      } else {
+        setConfirmationId(result.data.id);
+      }
+    } catch {
+      setFormError("We could not request that booking. Please try again.");
+    } finally {
+      turnstileRef.current?.reset();
+      setPending(false);
+    }
+  }
 
   return (
     <>
-      <form className="flex flex-col gap-12" noValidate>
+      {confirmationId ? (
+        <article
+          role="status"
+          className="flex flex-col gap-4 rounded-md border border-stone bg-white p-6 shadow-sm sm:p-8"
+        >
+          <div className="flex items-start gap-3">
+            <CheckCircle
+              aria-hidden="true"
+              className="size-6 shrink-0 text-success"
+              strokeWidth={1.5}
+            />
+            <div className="flex flex-col gap-1">
+              <h2 className="font-heading text-h3">Viewing Requested</h2>
+              <p className="font-body text-small text-slate">
+                Your booking request was received. The showroom will confirm
+                your appointment by WhatsApp or SMS.
+              </p>
+              <p className="font-body text-caption text-slate">
+                Reference: {confirmationId}
+              </p>
+            </div>
+          </div>
+          <dl className="space-y-2 rounded-md bg-ivory p-4 font-body text-small">
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate">Vehicle:</dt>
+              <dd className="text-right font-medium text-ink">{vehicle.title}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate">Requested time:</dt>
+              <dd className="text-right font-medium text-ink">
+                {day.label} at {slot}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate">Showroom:</dt>
+              <dd className="text-right font-medium text-ink">{siteConfig.address}</dd>
+            </div>
+          </dl>
+        </article>
+      ) : (
+      <form
+        method="post"
+        className="flex flex-col gap-12"
+        noValidate
+        onSubmit={handleSubmit}
+      >
+        {formError ? (
+          <div role="alert" className="flex items-start gap-2 rounded-sm bg-danger/10 p-3">
+            <AlertCircle
+              aria-hidden="true"
+              className="size-5 shrink-0 text-danger"
+              strokeWidth={1.5}
+            />
+            <div className="flex flex-col gap-1">
+              <p className="font-body text-small text-danger">{formError}</p>
+              {extraMessages.map((message, index) => (
+                <p key={`${message}-${index}`} className="font-body text-small text-danger">
+                  {message}
+                </p>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {/* STEP 1: Appointment format and vehicle selection */}
         <section aria-label="Appointment type and vehicle" className="flex flex-col gap-6">
           <div className="flex items-baseline justify-between gap-4">
@@ -160,7 +332,13 @@ export function StandaloneBookingForm() {
                 name="vehicle"
                 value={vehicleId}
                 onChange={(event) => setVehicleId(event.target.value)}
-                className={cn(inputClasses, "appearance-none pr-10")}
+                aria-invalid={fieldErrors.vehicleId?.length ? true : undefined}
+                aria-describedby={fieldErrors.vehicleId?.length ? "standalone-vehicle-error" : undefined}
+                className={cn(
+                  inputClasses,
+                  "appearance-none pr-10",
+                  fieldErrors.vehicleId?.length && "border-danger",
+                )}
               >
                 {standaloneBookingVehicles.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -174,6 +352,7 @@ export function StandaloneBookingForm() {
                 strokeWidth={1.5}
               />
             </div>
+            {renderFieldErrors(fieldErrors.vehicleId, "standalone-vehicle-error")}
           </div>
 
           <div className="flex flex-col gap-4 rounded-md bg-ivory p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -270,10 +449,9 @@ export function StandaloneBookingForm() {
                 </button>
               ))}
             </div>
-            <input type="hidden" name="date" value={day.label} />
           </div>
 
-          <div>
+          <div aria-describedby={fieldErrors.date?.length ? "standalone-date-error" : undefined}>
             <div className="mb-3 flex items-center justify-between gap-2">
               <span id="slot-label" className={labelClasses}>
                 Select Dedicated Time Slot
@@ -302,6 +480,7 @@ export function StandaloneBookingForm() {
               <Lock aria-hidden="true" className="size-4 text-champagne-dark" strokeWidth={1.5} />
               60 minutes private slot reserved exclusively for your party.
             </p>
+            {renderFieldErrors(fieldErrors.date, "standalone-date-error")}
           </div>
         </section>
 
@@ -325,9 +504,12 @@ export function StandaloneBookingForm() {
                 type="text"
                 autoComplete="name"
                 required
+                aria-invalid={fieldErrors.name?.length ? true : undefined}
+                aria-describedby={fieldErrors.name?.length ? "standalone-name-error" : undefined}
                 placeholder="e.g. David Mwangi Kariuki"
-                className={inputClasses}
+                className={cn(inputClasses, fieldErrors.name?.length && "border-danger")}
               />
+              {renderFieldErrors(fieldErrors.name, "standalone-name-error")}
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="standalone-phone" className={labelClasses}>
@@ -346,9 +528,16 @@ export function StandaloneBookingForm() {
                   type="tel"
                   autoComplete="tel"
                   required
+                  aria-invalid={fieldErrors.phone?.length ? true : undefined}
+                  aria-describedby={fieldErrors.phone?.length ? "standalone-phone-error" : undefined}
                   placeholder="712 345 678"
-                  className={cn(inputClasses, "pl-16")}
+                  className={cn(
+                    inputClasses,
+                    "pl-16",
+                    fieldErrors.phone?.length && "border-danger",
+                  )}
                 />
+                {renderFieldErrors(fieldErrors.phone, "standalone-phone-error")}
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -361,9 +550,12 @@ export function StandaloneBookingForm() {
                 type="email"
                 autoComplete="email"
                 required
+                aria-invalid={fieldErrors.email?.length ? true : undefined}
+                aria-describedby={fieldErrors.email?.length ? "standalone-email-error" : undefined}
                 placeholder="name@domain.co.ke"
-                className={inputClasses}
+                className={cn(inputClasses, fieldErrors.email?.length && "border-danger")}
               />
+              {renderFieldErrors(fieldErrors.email, "standalone-email-error")}
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="standalone-language" className={labelClasses}>
@@ -397,9 +589,15 @@ export function StandaloneBookingForm() {
                 id="standalone-notes"
                 name="notes"
                 rows={3}
+                aria-invalid={fieldErrors.notes?.length ? true : undefined}
+                aria-describedby={fieldErrors.notes?.length ? "standalone-notes-error" : undefined}
                 placeholder="Provide vehicle details if trading in, request export documentation, or mention dietary preferences for lounge refreshments..."
-                className="w-full rounded-sm border border-stone bg-white px-4 py-3 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className={cn(
+                  "w-full rounded-sm border border-stone bg-white px-4 py-3 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                  fieldErrors.notes?.length && "border-danger",
+                )}
               />
+              {renderFieldErrors(fieldErrors.notes, "standalone-notes-error")}
             </div>
           </div>
 
@@ -414,7 +612,12 @@ export function StandaloneBookingForm() {
               required
               checked={agreed}
               onChange={(event) => setAgreed(event.target.checked)}
-              className="mt-1 size-4 rounded border-stone accent-ink"
+              aria-invalid={fieldErrors.consent?.length ? true : undefined}
+              aria-describedby={fieldErrors.consent?.length ? "standalone-consent-error" : undefined}
+              className={cn(
+                "mt-1 size-4 rounded border-stone accent-ink",
+                fieldErrors.consent?.length && "border-danger",
+              )}
             />
             <span>
               I agree to the confidential processing of my contact information in
@@ -428,17 +631,23 @@ export function StandaloneBookingForm() {
               and authorize viewing appointment reminders.
             </span>
           </label>
+          {renderFieldErrors(fieldErrors.consent, "standalone-consent-error")}
         </section>
+
+        <TurnstileWidget
+          ref={turnstileRef}
+          onChange={setTurnstileToken}
+        />
 
         {/* Primary submit action */}
         <div className="flex flex-col items-center gap-3 border-t border-stone pt-6">
           <button
             type="submit"
-            disabled={!agreed}
+            disabled={!agreed || pending}
             className="flex h-12 w-full items-center justify-center gap-3 rounded-sm bg-ink px-8 font-body text-button text-white transition-colors hover:bg-graphite active:scale-98 disabled:cursor-not-allowed disabled:bg-mist sm:w-auto"
           >
             <Calendar aria-hidden="true" className="size-5 text-champagne" strokeWidth={1.5} />
-            Confirm Showroom Appointment
+            {pending ? "Submitting Request..." : "Confirm Showroom Appointment"}
           </button>
           <p className="flex items-center gap-2 font-body text-caption text-slate">
             <ShieldCheck aria-hidden="true" className="size-4 text-success" strokeWidth={1.5} />
@@ -447,56 +656,7 @@ export function StandaloneBookingForm() {
           </p>
         </div>
       </form>
-
-      {/* Export's confirmation dialog (success state). Hidden until the
-          backend submission wiring above lands; then it opens with the
-          selected values. */}
-      <div
-        hidden
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="standalone-success-title"
-        className="fixed inset-0 z-50 bg-ink/60 p-4"
-      >
-        <div className="mx-auto mt-24 w-full max-w-lg rounded-lg bg-white p-8 shadow-lg">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-champagne-tint text-champagne-dark">
-            <CheckCircle aria-hidden="true" className="size-8" strokeWidth={1.5} />
-          </div>
-          <h2
-            id="standalone-success-title"
-            className="mb-2 text-center font-heading text-h2 lg:text-h2-lg"
-          >
-            Viewing Requested
-          </h2>
-          <p className="mb-6 text-center font-body text-body text-slate">
-            Your appointment dossier has been reserved. A confirmation SMS and
-            WhatsApp calendar pass will be transmitted to your registered Kenyan
-            number.
-          </p>
-          <dl className="mb-6 space-y-2 rounded-md bg-ivory p-4 font-body text-small">
-            <div className="flex justify-between gap-4">
-              <dt className="text-mist">Vehicle:</dt>
-              <dd className="font-medium text-ink">{vehicle.title}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-mist">Reserved Time:</dt>
-              <dd className="font-medium text-ink">
-                {day.label} at {slot}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-mist">Showroom:</dt>
-              <dd className="font-medium text-ink">{siteConfig.address}</dd>
-            </div>
-          </dl>
-          <button
-            type="button"
-            className="h-12 w-full rounded-sm bg-ink font-body text-button text-white transition-colors hover:bg-graphite"
-          >
-            Return to Overview
-          </button>
-        </div>
-      </div>
+      )}
     </>
   );
 }

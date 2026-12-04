@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Phase 12 — booking privacy + privacy policy page
+Status: Implemented. The standalone Book a Viewing form now submits the explicit booking payload through the existing `submitBooking` action, prevents native GET submission, displays action success, and maps known field errors to their inputs. Added `/privacy` with the requested six sections and clearly identified placeholder copy. No backend or schema changes.
+Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.
+
 FRONTEND: Phase 10 — OpenStreetMap showroom maps
 Status: Implemented. Added a reusable server-rendered OpenStreetMap iframe with the supplied Mombasa coordinates and required attribution. Contact now places the map beside its address card; Home's static map image is replaced with the compact interactive map. No backend, schema, dependency, configuration, or environment changes.
 Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.

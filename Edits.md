@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Phase 12 — booking privacy + privacy policy page
+- **Task:** Prevent personal booking details from being submitted in a GET URL and make `/privacy` resolve.
+- **Changes:** The standalone Book a Viewing form now submits the explicit booking fields to the existing `submitBooking` action using POST semantics, shows success, and maps known action field errors to their inputs. Added a Privacy Policy page with the six requested sections and clearly identified placeholder copy. Updated `docs/TASKS.md`; no backend or schema changes.
+- **Reason:** Keep booking PII out of URLs and provide a route for the existing privacy links.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes will be staged only; no commit.
+
 ### Session: Phase 10 — OpenStreetMap showroom maps
 - **Task:** Replace the Home and Contact map placeholders with a reusable OpenStreetMap embed for the Mombasa showroom.
 - **Changes:** Added `src/components/map/location-map.tsx` with the supplied editable coordinates, iframe title/lazy loading, and required OSM attribution. Contact now shows the map beside the address card; Home's static map image was replaced with the 260px map teaser. Updated the Contact showroom metadata and `docs/TASKS.md`. No backend, schema, dependency, configuration, or environment changes.
