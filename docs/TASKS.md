@@ -4,9 +4,14 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND-READY: Phase 8 — wire Add Vehicle form to createVehicle
+Status: Done. The form now submits the fields supported by the existing `createVehicle` action, displays action validation errors against their fields, reports success or a safe generic failure, and resets after success. Unsupported schema fields and nonfunctional draft controls were removed rather than presented as persisted features. The form's existing photo uploads remain separate from vehicle creation.
+Remaining backend handoff: expand the create/update contract for negotiable, engine size, drivetrain, colour, seats, doors, new-arrival, and feature-list data; add update and draft actions if those workflows are required. No backend or schema changes were made in this task.
+Verification: pending `pnpm lint` and `pnpm typecheck`. No auditors run.
+
 FRONTEND: Phase 6 — wire live enquiries, viewings and inventory
 Status: Done. Enquiries uses `getAllEnquiries(1, 50)` and displays real customer, vehicle, message, date and status fields by default. Viewings uses `getAllBookings(1, 50)` with current-week stats and real booking details; sample-only staff/type options and drawer data were removed. Inventory explicitly calls `getAdminInventory({}, 1, 20)`, shows an empty state and safe no-image placeholder, and no longer renders a mock-selected bulk bar or sample count labels.
-Add Vehicle remains blocked: the approved scope excludes backend changes, and no existing `createVehicle` action was found in the inspected action paths. The existing NEEDS-BACKEND handoff remains open.
+Add Vehicle was subsequently wired to the Phase 7 `createVehicle` action in Phase 8; remaining unsupported fields and draft/update workflows are listed in the handoff below.
 Verification: `pnpm lint` passed; `pnpm typecheck` passed. No auditors run.
 
 FRONTEND-READY: Phase 5 — wire real queries into admin screens
@@ -840,12 +845,12 @@ Actions needed: `submitReservation(input)` in `features/reservation/actions.ts` 
 Permissions: public (authenticated-or-anonymous enquiry path; role checks inside the action)
 Until ready: presentational client leaf `reserve-form.tsx` with a `TODO(KHANS TRADING Ltd / backend)` comment at the submit boundary; bank coordinates render from `src/config/site.ts` placeholders; buyer/vehicle data are the labelled SAMPLE mock
 
-NEEDS-BACKEND: Vehicle create/update action + photo upload
+NEEDS-BACKEND: Extend vehicle create/update fields and draft workflow
 Screen / component: `src/app/(admin)/admin/add-vehicle/page.tsx` + `src/features/admin/components/add-vehicle-form.tsx` (DESIGN.md Section 8 Admin Screen D)
-Data needed: none read; vehicle create/update payload = the form fields (make, model, trim, year, body type, price / price-on-request / negotiable, mileage, transmission, fuel, engine cc, drivetrain, colour, seats, doors, listing status, featured, new-arrival, photos[], overview text, features[])
-Actions needed: `createVehicle(input)` / `updateVehicle(id, input)` in `features/vehicles/actions.ts` (Zod schema in `schemas.ts`), photo upload endpoint with server-side type/size/signature validation (AGENTS.md Section 8), draft save, publish; real field validation (the Asking Price error and the "248 characters" counter are the designed preview states)
+Data needed: extend the existing `createVehicleSchema` and create action to support negotiable, engine cc, drivetrain, colour, seats, doors, new-arrival, and features[] if these fields are approved for persistence. The current action already supports make, model, trim, year, body type, price, mileage, transmission, fuel, status, VIN, description, images, and featured.
+Actions needed: update action and schema; draft-save action only if draft workflow remains in scope. Photo upload already uses the staff upload action with server-side validation.
 Permissions: owner, manager, sales (role matrix, DESIGN.md Section 7.4)
-Until ready: form is a presentational client leaf with a `TODO(KHANS TRADING Ltd / backend)` comment at the submit boundary; no existing `createVehicle` action is available in the inspected action files, and photo upload alone does not create a vehicle. The demo gallery/upload progress is the export's designed SAMPLE state.
+Until ready: Add Vehicle submits only fields accepted by the current strict schema. Unsupported controls are omitted, and the form does not claim to save drafts or update existing vehicles.
 
 NEEDS-BACKEND: Inventory list query + mutations (bulk actions, feature toggle, delete, CSV export)
 Screen / component: `src/app/(admin)/admin/inventory/page.tsx` + `src/features/admin/components/inventory-*` (DESIGN.md Section 8 Admin Screen C)

@@ -6,22 +6,24 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
+  type FormEvent,
 } from "react";
 import Image from "next/image";
 import {
   Bold,
   Car,
   ChevronDown,
+  CheckCircle,
   Eraser,
   Eye,
   GripVertical,
   Images,
   Italic,
   List,
-  ListPlus,
   LoaderCircle,
   PenLine,
   Plus,
+  AlertCircle,
   SlidersHorizontal,
   Star,
   Trash2,
@@ -29,14 +31,12 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { createVehicle } from "@/features/admin/actions";
 import { deletePhoto, uploadPhoto } from "@/features/documents/actions";
 
 // DESIGN.md Section 8 Admin Screen D — Add Vehicle form. The single client
-// leaf for this screen: photo uploads use the staff upload action; the other
-// fields and publish state remain the export's designed demo state (SAMPLE).
-// The page around it stays a Server Component.
-// TODO(KHANS TRADING Ltd / backend): wire to the vehicle create/update
-// server action and attach the uploaded photo paths (docs/TASKS.md).
+// leaf for this screen. Photo uploads use the staff upload action and the
+// publish form submits fields supported by createVehicle.
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -74,26 +74,41 @@ function SelectField({
   required = false,
   defaultValue,
   className = "",
+  name = id,
+  errors,
 }: {
   label: string;
   id: string;
-  options: readonly string[];
+  options: readonly (string | { value: string; label: string })[];
   required?: boolean;
   defaultValue?: string;
   className?: string;
+  name?: string;
+  errors?: FieldErrors;
 }) {
+  const fieldMessages = errors?.[name];
+  const errorId = `${id}-error`;
+
   return (
     <Field label={label} htmlFor={id} required={required} className={className}>
       <div className="relative">
         <select
           id={id}
-          name={id}
-          defaultValue={defaultValue ?? options[0]}
-          className={`${inputClasses} appearance-none pr-10`}
+          name={name}
+          defaultValue={
+            defaultValue ??
+            (typeof options[0] === "string" ? options[0] : options[0]?.value)
+          }
+          aria-invalid={fieldMessages?.length ? true : undefined}
+          aria-describedby={fieldMessages?.length ? errorId : undefined}
+          className={`${inputClasses} appearance-none pr-10${fieldMessages?.length ? " border-danger" : ""}`}
         >
           {options.map((option) => (
-            <option key={option} value={option}>
-              {option}
+            <option
+              key={typeof option === "string" ? option : option.value}
+              value={typeof option === "string" ? option : option.value}
+            >
+              {typeof option === "string" ? option : option.label}
             </option>
           ))}
         </select>
@@ -103,6 +118,7 @@ function SelectField({
           strokeWidth={1.5}
         />
       </div>
+      {renderFieldErrors(fieldMessages, errorId)}
     </Field>
   );
 }
@@ -113,13 +129,20 @@ function ToggleRow({
   description,
   icon: Icon,
   defaultChecked = false,
+  name = id,
+  errors,
 }: {
   id: string;
   title: string;
   description: string;
   icon?: React.ElementType;
   defaultChecked?: boolean;
+  name?: string;
+  errors?: FieldErrors;
 }) {
+  const fieldMessages = errors?.[name];
+  const errorId = `${id}-error`;
+
   return (
     <div className="flex items-start justify-between gap-4 rounded-md border border-stone bg-white p-4">
       <div className="flex flex-col gap-1">
@@ -131,12 +154,15 @@ function ToggleRow({
       </div>
       <input
         id={id}
-        name={id}
+        name={name}
         type="checkbox"
         role="switch"
         defaultChecked={defaultChecked}
+        aria-invalid={fieldMessages?.length ? true : undefined}
+        aria-describedby={fieldMessages?.length ? errorId : undefined}
         className="mt-1 size-5 shrink-0 rounded-full border-stone accent-ink"
       />
+      {renderFieldErrors(fieldMessages, errorId)}
     </div>
   );
 }
@@ -171,30 +197,6 @@ function SectionCard({
   );
 }
 
-// Designed demo gallery state from the export (SAMPLE).
-const demoPhotos = [
-  {
-    src: "/images/admin-add-vehicle/prado-front.webp",
-    alt: "Prestigious white Toyota Land Cruiser Prado front three quarter luxury studio photography, pristine clean reflections, dramatic architectural rim lighting, neutral studio floor, professional automotive catalog asset",
-    cover: true,
-  },
-  {
-    src: "/images/admin-add-vehicle/prado-rear.webp",
-    alt: "Rear profile three quarter view of white luxury SUV showing clean taillights and badging in sharp focus with subtle ambient lighting, professional showroom photography",
-    cover: false,
-  },
-  {
-    src: "/images/admin-add-vehicle/interior-cabin.webp",
-    alt: "Interior luxury cabin view focusing on black stitched leather dashboard, central touch infotainment display, fine wood trim and steering wheel, high resolution editorial car interior",
-    cover: false,
-  },
-  {
-    src: "/images/admin-add-vehicle/alloy-wheel.webp",
-    alt: "Close up macro shot of dual-tone multi-spoke alloy wheel with high performance tire and visible pristine brake calliper, clean studio lighting",
-    cover: false,
-  },
-];
-
 const MAX_VEHICLE_PHOTO_BYTES = 8 * 1024 * 1024;
 const ACCEPTED_VEHICLE_PHOTO_TYPES = [
   "image/jpeg",
@@ -215,32 +217,34 @@ type GalleryPhoto = {
   previewUrl?: string;
 };
 
-const featureOptions = [
-  "Sunroof / Panoramic Roof",
-  "Leather Upholstery",
-  "360-Degree Camera System",
-  "Apple CarPlay & Android Auto",
-  "Adaptive Cruise Control",
-  "Heated & Ventilated Seats",
-  "Keyless Entry & Push Start",
-  "Third Row Power Folding",
-  "LED Matrix Headlights",
-  "Premium Audio (JBL / Burmester)",
-  "Lane Departure Warning",
-  "Tow Hitch & Roof Rails",
-];
+type FieldErrors = Record<string, string[]>;
+
+function renderFieldErrors(messages: string[] | undefined, id: string) {
+  if (!messages?.length) return null;
+
+  return messages.map((message, index) => (
+    <p
+      key={`${id}-${index}`}
+      id={index === 0 ? id : `${id}-${index}`}
+      className="font-body text-small text-danger"
+    >
+      {message}
+    </p>
+  ));
+}
+
+function fieldClass(field: string, errors: FieldErrors) {
+  return `${inputClasses}${errors[field]?.length ? " border-danger" : ""}`;
+}
 
 export function AddVehicleForm() {
-  const [photos, setPhotos] = useState<GalleryPhoto[]>(() =>
-    demoPhotos.map((photo) => ({
-      ...photo,
-      id: photo.src,
-      fileName: photo.src.split("/").pop() ?? "Sample photo",
-      fileSize: "SAMPLE",
-    })),
-  );
+  const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [uploadError, setUploadError] = useState("");
   const [uploadPending, setUploadPending] = useState(false);
+  const [submitPending, setSubmitPending] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formSuccess, setFormSuccess] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrls = useRef(new Set<string>());
 
@@ -417,8 +421,88 @@ export function AddVehicleForm() {
     setPhotos((current) => current.filter((item) => item.id !== photo.id));
   }
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitPending || uploadPending) return;
+
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setSubmitPending(true);
+    setFormError("");
+    setFormSuccess("");
+    setFieldErrors({});
+
+    try {
+      const result = await createVehicle({
+        make: String(data.get("make") ?? ""),
+        model: String(data.get("model") ?? ""),
+        trim: String(data.get("trim") ?? ""),
+        year: String(data.get("year") ?? ""),
+        price:
+          data.get("vehicle-price-on-request") === "on"
+            ? undefined
+            : String(data.get("price") ?? ""),
+        mileage: String(data.get("mileage") ?? ""),
+        fuelType: String(data.get("fuelType") ?? ""),
+        transmission: String(data.get("transmission") ?? ""),
+        bodyType: String(data.get("bodyType") ?? ""),
+        status: String(data.get("status") ?? ""),
+        vin: String(data.get("vin") ?? ""),
+        description: String(data.get("description") ?? ""),
+        images: photos
+          .filter((photo) => photo.status === "uploaded" && photo.path)
+          .sort((left, right) => Number(right.cover) - Number(left.cover))
+          .map((photo) => photo.src),
+        featured: data.get("featured") === "on",
+      });
+
+      if (!result.ok) {
+        setFieldErrors(result.error.fieldErrors ?? {});
+        setFormError(
+          result.error.code === "VALIDATION"
+            ? result.error.message
+            : "Failed to add vehicle. Please try again.",
+        );
+        return;
+      }
+
+      form.reset();
+      setPhotos([]);
+      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.current.clear();
+      setFieldErrors({});
+      setFormSuccess("Vehicle added successfully.");
+    } catch {
+      setFormError("Failed to add vehicle. Please try again.");
+    } finally {
+      setSubmitPending(false);
+    }
+  }
+
   return (
-    <form className="flex flex-col gap-8" noValidate>
+    <form
+      onSubmit={handleSubmit}
+      aria-busy={submitPending}
+      className="flex flex-col gap-8"
+      noValidate
+    >
+      {formError ? (
+        <div role="alert" className="flex items-start gap-2 rounded-sm bg-danger/10 p-3">
+          <AlertCircle
+            aria-hidden="true"
+            className="size-5 shrink-0 text-danger"
+            strokeWidth={1.5}
+          />
+          <p className="font-body text-small text-danger">{formError}</p>
+        </div>
+      ) : null}
+      {formSuccess ? (
+        <p role="status" className="flex items-center gap-2 rounded-sm bg-success/10 p-3 font-body text-small text-ink">
+          <CheckCircle aria-hidden="true" className="size-5 text-success" strokeWidth={1.5} />
+          {formSuccess}
+        </p>
+      ) : null}
+
       <SectionCard
         icon={Car}
         title="Basic Information"
@@ -428,28 +512,58 @@ export function AddVehicleForm() {
           <SelectField
             label="Make"
             id="vehicle-make"
+            name="make"
             required
             options={["Toyota", "Land Rover", "Mercedes-Benz", "BMW", "Porsche", "Audi", "Lexus"]}
+            errors={fieldErrors}
           />
           <Field label="Model" htmlFor="vehicle-model" required>
-            <input id="vehicle-model" name="model" type="text" required className={inputClasses} />
+            <input
+              id="vehicle-model"
+              name="model"
+              type="text"
+              required
+              aria-invalid={fieldErrors.model?.length ? true : undefined}
+              aria-describedby={fieldErrors.model?.length ? "vehicle-model-error" : undefined}
+              className={fieldClass("model", fieldErrors)}
+            />
+            {renderFieldErrors(fieldErrors.model, "vehicle-model-error")}
           </Field>
           <Field label="Trim / Edition" htmlFor="vehicle-trim">
-            <input id="vehicle-trim" name="trim" type="text" className={inputClasses} />
+            <input
+              id="vehicle-trim"
+              name="trim"
+              type="text"
+              aria-invalid={fieldErrors.trim?.length ? true : undefined}
+              aria-describedby={fieldErrors.trim?.length ? "vehicle-trim-error" : undefined}
+              className={fieldClass("trim", fieldErrors)}
+            />
+            {renderFieldErrors(fieldErrors.trim, "vehicle-trim-error")}
           </Field>
           <SelectField
             label="Year of Manufacture"
             id="vehicle-year"
+            name="year"
             required
             options={["2024", "2023", "2022", "2021", "2020", "2019", "2018"]}
+            errors={fieldErrors}
           />
           <SelectField
             label="Body Type"
             id="vehicle-body-type"
+            name="bodyType"
             required
-            options={["SUV", "Sedan", "Hatchback", "Pickup", "Van", "Luxury Saloon"]}
+            options={[
+              { value: "SUV", label: "SUV" },
+              { value: "SEDAN", label: "Sedan" },
+              { value: "HATCHBACK", label: "Hatchback" },
+              { value: "PICKUP", label: "Pickup" },
+              { value: "VAN", label: "Van" },
+              { value: "LUXURY", label: "Luxury Saloon" },
+            ]}
+            errors={fieldErrors}
           />
-          <Field label="Asking Price (KSh)" htmlFor="vehicle-price" required>
+          <Field label="Asking Price (KSh)" htmlFor="vehicle-price">
             <div className="relative">
               <span
                 aria-hidden="true"
@@ -462,17 +576,12 @@ export function AddVehicleForm() {
                 name="price"
                 type="text"
                 inputMode="numeric"
-                required
-                aria-invalid="true"
-                aria-describedby="vehicle-price-error"
-                className={`${inputClasses} border-danger pl-14`}
+                aria-invalid={fieldErrors.price?.length ? true : undefined}
+                aria-describedby={fieldErrors.price?.length ? "vehicle-price-error" : undefined}
+                className={`${fieldClass("price", fieldErrors)} pl-14`}
               />
             </div>
-            <p id="vehicle-price-error" className="flex flex-col gap-1 font-body text-small text-danger">
-              <span className="font-medium">Invalid amount</span>
-              Please enter a valid asking price greater than KSh 500,000 or
-              toggle &quot;Price on request&quot;.
-            </p>
+            {renderFieldErrors(fieldErrors.price, "vehicle-price-error")}
           </Field>
         </div>
 
@@ -481,11 +590,6 @@ export function AddVehicleForm() {
             id="vehicle-price-on-request"
             title="Price on request"
             description="Hides numeric price and displays 'Ask for price' to customers"
-          />
-          <ToggleRow
-            id="vehicle-negotiable"
-            title="Negotiable"
-            description="Indicates price flexibility in vehicle details"
           />
         </div>
       </SectionCard>
@@ -497,68 +601,80 @@ export function AddVehicleForm() {
       >
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <Field label="Mileage (km)" htmlFor="vehicle-mileage">
-            <input id="vehicle-mileage" name="mileage" type="text" inputMode="numeric" className={inputClasses} />
+            <input
+              id="vehicle-mileage"
+              name="mileage"
+              type="text"
+              inputMode="numeric"
+              aria-invalid={fieldErrors.mileage?.length ? true : undefined}
+              aria-describedby={fieldErrors.mileage?.length ? "vehicle-mileage-error" : undefined}
+              className={fieldClass("mileage", fieldErrors)}
+            />
+            {renderFieldErrors(fieldErrors.mileage, "vehicle-mileage-error")}
           </Field>
           <SelectField
             label="Transmission"
             id="vehicle-transmission"
-            options={["Automatic", "Manual", "Dual-Clutch / PDK", "CVT"]}
+            name="transmission"
+            options={[
+              { value: "AUTOMATIC", label: "Automatic" },
+              { value: "MANUAL", label: "Manual" },
+              { value: "SEMI_AUTO", label: "Semi-automatic" },
+            ]}
+            errors={fieldErrors}
           />
           <SelectField
             label="Fuel Type"
             id="vehicle-fuel"
-            options={["Diesel", "Petrol", "Hybrid", "Electric"]}
+            name="fuelType"
+            options={[
+              { value: "DIESEL", label: "Diesel" },
+              { value: "PETROL", label: "Petrol" },
+              { value: "HYBRID", label: "Hybrid" },
+              { value: "ELECTRIC", label: "Electric" },
+              { value: "LPG", label: "LPG" },
+            ]}
+            errors={fieldErrors}
           />
-          <Field label="Engine Size (cc)" htmlFor="vehicle-engine">
-            <input id="vehicle-engine" name="engine" type="text" inputMode="numeric" className={inputClasses} />
+          <Field label="VIN" htmlFor="vehicle-vin">
+            <input
+              id="vehicle-vin"
+              name="vin"
+              type="text"
+              aria-invalid={fieldErrors.vin?.length ? true : undefined}
+              aria-describedby={fieldErrors.vin?.length ? "vehicle-vin-error" : undefined}
+              className={fieldClass("vin", fieldErrors)}
+            />
+            {renderFieldErrors(fieldErrors.vin, "vehicle-vin-error")}
           </Field>
-          <SelectField
-            label="Drivetrain"
-            id="vehicle-drivetrain"
-            options={["4WD", "AWD", "2WD (RWD)", "2WD (FWD)"]}
-          />
-          <Field label="Exterior Colour" htmlFor="vehicle-colour">
-            <input id="vehicle-colour" name="colour" type="text" className={inputClasses} />
-          </Field>
-          <SelectField
-            label="Number of Seats"
-            id="vehicle-seats"
-            options={["2 Seats", "4 Seats", "5 Seats", "7 Seats", "8 Seats"]}
-          />
-          <SelectField
-            label="Number of Doors"
-            id="vehicle-doors"
-            options={["2 Doors", "4 Doors", "5 Doors"]}
-          />
         </div>
       </SectionCard>
 
       <SectionCard
         icon={Eye}
         title="Status & Public Visibility"
-        description="Manage inventory state, catalog placement, and highlight tags."
+        description="Set inventory status and homepage visibility."
       >
         <SelectField
           label="Listing Status"
           id="vehicle-status"
+          name="status"
           options={[
-            "In Stock (Available for Viewing & Sale)",
-            "Reserved (Deposit Received)",
-            "Sold (Archived Deal)",
-            "Incoming (In Transit / High Seas)",
+            { value: "AVAILABLE", label: "In Stock (Available for Viewing & Sale)" },
+            { value: "RESERVED", label: "Reserved (Deposit Received)" },
+            { value: "SOLD", label: "Sold (Archived Deal)" },
+            { value: "PENDING", label: "Incoming (In Transit / High Seas)" },
           ]}
+          errors={fieldErrors}
         />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <ToggleRow
             id="vehicle-featured"
+            name="featured"
             icon={Star}
             title="Featured on Homepage"
             description="Showcase in the curated 8-vehicle carousel on the main landing page"
-          />
-          <ToggleRow
-            id="vehicle-new-arrival"
-            title="New Arrival Badge"
-            description="Display high-contrast 'New Arrival' badge across listings for 14 days"
+            errors={fieldErrors}
           />
         </div>
       </SectionCard>
@@ -610,6 +726,7 @@ export function AddVehicleForm() {
             {uploadError}
           </p>
         ) : null}
+        {renderFieldErrors(fieldErrors.images, "vehicle-images-error")}
 
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {photos.map((photo) => (
@@ -706,8 +823,8 @@ export function AddVehicleForm() {
 
       <SectionCard
         icon={PenLine}
-        title="Editorial Description & Key Features"
-        description="Detailed vehicle provenance, condition notes, and factory options."
+        title="Vehicle Description"
+        description="Add a customer-facing description for this vehicle."
       >
         <div className="flex flex-col gap-2">
           <label htmlFor="vehicle-overview" className={labelClasses}>
@@ -732,49 +849,30 @@ export function AddVehicleForm() {
           </div>
           <textarea
             id="vehicle-overview"
-            name="overview"
+            name="description"
             rows={8}
-            defaultValue="Immaculate condition Japanese auction grade 4.5B import with verified mileage, full service logs, panoramic glass sunroof, adaptive cruise control, and clean customs inspection certification. Exceptionally maintained one-owner executive utility vehicle ready for immediate registration and showroom delivery."
-            className="w-full rounded-sm border border-stone bg-white px-4 py-3 font-body text-body text-ink shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            aria-invalid={fieldErrors.description?.length ? true : undefined}
+            aria-describedby={fieldErrors.description?.length ? "vehicle-description-error" : undefined}
+          className={`w-full rounded-sm border border-stone bg-white px-4 py-3 font-body text-body text-ink shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink${fieldErrors.description?.length ? " border-danger" : ""}`}
           />
-          <p className="self-end font-body text-caption text-mist">248 characters</p>
+          {renderFieldErrors(fieldErrors.description, "vehicle-description-error")}
         </div>
 
-        <fieldset className="flex flex-col gap-3">
-          <legend className={labelClasses}>Factory &amp; Optional Features</legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {featureOptions.map((feature) => (
-              <label
-                key={feature}
-                className="flex min-h-11 cursor-pointer select-none items-center gap-2 font-body text-small text-ink"
-              >
-                <input type="checkbox" name="features" value={feature} className="size-4 rounded border-stone accent-ink" />
-                <span>{feature}</span>
-              </label>
-            ))}
-          </div>
-          <Button type="button" variant="secondary" className="self-start">
-            <ListPlus aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
-            Add
-          </Button>
-        </fieldset>
       </SectionCard>
 
       <div className="sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-3 border-t border-stone bg-white px-6 py-4 shadow-sm">
-        <p className="flex flex-wrap items-center gap-1 font-body text-caption text-slate">
-          <span className="font-medium text-ink">Unsaved changes:</span>
-          Draft automatically saved 1 minute ago
-        </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="secondary">
-            Cancel
-          </Button>
-          <Button type="button" variant="secondary">
-            Save draft
-          </Button>
-          <Button type="submit" variant="primary">
-            <Upload aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
-            Publish vehicle
+          <Button type="submit" variant="primary" disabled={submitPending || uploadPending}>
+            {submitPending ? (
+              <LoaderCircle
+                aria-hidden="true"
+                className="mr-2 size-5 animate-spin"
+                strokeWidth={1.5}
+              />
+            ) : (
+              <Upload aria-hidden="true" className="mr-2 size-5" strokeWidth={1.5} />
+            )}
+            {submitPending ? "Adding vehicle…" : "Publish vehicle"}
           </Button>
         </div>
       </div>

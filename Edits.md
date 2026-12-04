@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: Phase 8 — wire Add Vehicle form to createVehicle
+- **Task:** Connect the Add Vehicle form to the existing `createVehicle` server action without backend changes.
+- **Changes:** The form submits supported schema fields, maps validation errors to their inputs, reports success or a safe generic error, and resets on success. Removed unsupported form controls and nonfunctional draft controls; documented the remaining schema/action handoff in `docs/TASKS.md`.
+- **Reason:** The existing action's schema is strict and does not persist all fields previously shown by the form; avoid rejecting extra keys or implying unsupported data was saved.
+- **Status:** Implemented; awaiting lint and typecheck. No auditors run. Changes will be staged only because AGENTS.md Section 12 prohibits direct commits to `main`.
+
 ### Session: Phase 6 — live admin list queries
 - **Task:** Wire the existing admin queries into Enquiries, Viewings and Inventory, and check the Add Vehicle submit action.
 - **Changes:** Enquiries now calls `getAllEnquiries(1, 50)` and maps the real enquiry fields into the table; it opens on Enquiries and omits SAMPLE KPI/filter controls. Viewings now calls `getAllBookings(1, 50)` alongside its real weekly stats, maps bookings into the calendar, shows live details for the latest booking in the week and an empty state, and removes SAMPLE staff/type/filter and drawer data. Inventory explicitly calls `getAdminInventory({}, 1, 20)`, has an empty state and no-image fallback, removes the mock-selected bulk bar, removes SAMPLE counts from filter labels and matches the page-size selector to the query limit.
