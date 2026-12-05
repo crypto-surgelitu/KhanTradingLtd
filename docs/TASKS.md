@@ -4,6 +4,12 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: SEO discoverability foundation
+Status: Implemented. Added a validated site-origin helper with the requested localhost fallback; set root metadataBase, title template, Open Graph/Twitter defaults and `lang="en"`. Added unique Mombasa-focused metadata and canonical URLs to Home, Vehicles, vehicle detail, About, Contact, Book Viewing, FAQ and Sell or Trade In. Vehicle detail now emits safe Car and BreadcrumbList JSON-LD from its existing vehicle data; Home and About emit AutoDealer JSON-LD using the shared showroom coordinates; Home also emits FAQPage JSON-LD from the exact FAQ content rendered on the page. Expanded sitemap with public static pages and paginated vehicle details; robots allows public paths and disallows `/staff` and `/admin`. No OG preview image asset was found. Sitemap excludes staff, booking/reservation subroutes and per-reference tracker pages.
+Site URL: `NEXT_PUBLIC_SITE_URL` is configured as a valid absolute HTTP(S) URL in `.env.local`; its value was not included in output. The code falls back to `http://localhost:3000` when unset.
+Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run. Stage-only requested; no commit.
+Additional verification: `pnpm test --run` passed (59/59). `pnpm build` compiled successfully but failed during page-data collection with `PageNotFoundError: Cannot find module for page: /staff/costing`; the source route exists at `src/app/(admin)/staff/costing/page.tsx`. Next also reports an existing unrecognized `serverActions` config key. No unrelated route/config changes were made.
+
 BACKEND-READY: explicit select projections for admin list queries
 Delivered 2026-12-05 (backend).
   `getAdminInventory` (`src/features/admin/queries.ts`): explicit vehicle select for id, year, make, model, trim, fuelType, transmission, mileage, vin, price, status, createdAt, featured and `images`. Dropped `description`, `features`, `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `bodyType`, `negotiable`, `newArrival`, `slug` and `updatedAt`. `images` is kept because `InventoryTable` renders a thumbnail, so the handoff's "omit images" was overridden by the verified consumer.

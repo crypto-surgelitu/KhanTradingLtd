@@ -2,6 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { Jost, Inter } from "next/font/google";
 import "./globals.css";
 import { siteConfig } from "@/config/site";
+import { siteUrl } from "@/lib/seo";
+
+const defaultTitle = "KHANS TRADING Ltd | New & Used Cars in Mombasa, Kenya";
+const defaultDescription =
+  "Browse new and used cars available from KHANS TRADING Ltd in Mombasa, Kenya.";
 
 const jost = Jost({
   subsets: ["latin"],
@@ -22,11 +27,24 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: siteConfig.name,
+    default: defaultTitle,
     template: `%s | ${siteConfig.name}`,
   },
-  description: siteConfig.tagline,
+  description: defaultDescription,
+  openGraph: {
+    type: "website",
+    siteName: siteConfig.name,
+    locale: "en_KE",
+    title: defaultTitle,
+    description: defaultDescription,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: defaultTitle,
+    description: defaultDescription,
+  },
   icons: {
     icon: [
       { url: "/favicon.ico" },

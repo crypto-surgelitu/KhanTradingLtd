@@ -6,6 +6,13 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-05 12:03 — SEO discoverability
+- **Task:** Add page metadata, canonical URLs, structured data, sitemap and robots directives for public discovery.
+- **Changes:** Added validated site-origin/metadata helpers, root metadata defaults, Mombasa-focused metadata and canonicals for Home, Vehicles, vehicle detail, About, Contact, Book Viewing, FAQ and Sell or Trade In. Added AutoDealer JSON-LD on Home/About, Car and BreadcrumbList JSON-LD on vehicle detail, and FAQPage JSON-LD from the existing Home FAQ content. Added paginated inventory URLs and public routes in sitemap, and `/staff` plus `/admin` exclusions in robots. Shared the existing showroom coordinates between the map and JSON-LD. No design, backend, schema or environment-file changes; `.env.local` had a valid absolute `NEXT_PUBLIC_SITE_URL` (value withheld), and no OG image asset was present.
+- **Reason:** Improve public search and social discovery while avoiding query-string duplicates and ensuring staff routes are excluded from indexing.
+- **Status:** Implemented; `pnpm lint`, `pnpm typecheck`, and `pnpm test --run` passed (59/59). `pnpm build` compiled but failed during page-data collection with a missing generated `/staff/costing` page module; the source route exists. Next also reports an existing unrecognized `serverActions` config key. Staged only; no commit. No auditors run.
+- **Next Session:** None.
+
 ### Session: 2026-12-05 — inventory row actions menu
 - **Task:** Ensure Inventory three-dot menu actions either navigate or are explicitly unavailable.
 - **Changes:** Replaced the inert trigger with a disclosure menu; Edit links to `/staff/vehicles/[id]/edit`. Mark as sold and Delete are disabled and show “Coming soon” tooltips because the backend has neither `updateVehicle` nor `deleteVehicle`. Added a backend handoff noting the existing edit page is SAMPLE-backed and must not claim persistence. No backend changes.

@@ -1,16 +1,16 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Home, Search, SearchX } from "lucide-react";
 import { FaqAccordion } from "@/features/faq/components/faq-accordion";
 import { FaqCta } from "@/features/faq/components/faq-cta";
 import { HowToBuySteps } from "@/features/faq/components/how-to-buy-steps";
 import { faqCategories, searchFaq } from "@/features/faq/components/faq-mocks";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "FAQ and How to Buy",
-  description:
-    "Everything you need to know about purchasing, vehicle inspection, financing, trade-in valuations, and handover at Khans Trading Ltd.",
-};
+export const metadata = createPageMetadata(
+  "FAQ and How to Buy",
+  "Everything you need to know about purchasing, vehicle inspection, financing, trade-in valuations, and handover at Khans Trading Ltd.",
+  "/faq",
+);
 
 const popularSearches = [
   "Deposit refund policy",

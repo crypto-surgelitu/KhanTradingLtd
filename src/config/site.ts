@@ -1,3 +1,8 @@
+export const showroomCoordinates = {
+  latitude: -4.0435,
+  longitude: 39.6682,
+} as const;
+
 export const siteConfig = {
   name: "KHANS TRADING Ltd",
   tagline: "Premium vehicles. Honest dealing.",

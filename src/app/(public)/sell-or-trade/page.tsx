@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -17,12 +16,13 @@ import {
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { TradeInForm } from "@/features/trade-in/components/trade-in-form";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Sell or Trade In",
-  description:
-    "Receive a competitive, transparent valuation from Khans Trading Ltd. Upgrade effortlessly to our curated showroom inventory or secure instant RTGS bank settlement with absolute institutional security.",
-};
+export const metadata = createPageMetadata(
+  "Sell or Trade In Your Car in Mombasa",
+  "Contact KHANS TRADING Ltd to discuss selling or trading in your car in Mombasa, Kenya, and explore vehicles available in our inventory.",
+  "/sell-or-trade",
+);
 
 const steps = [
   {

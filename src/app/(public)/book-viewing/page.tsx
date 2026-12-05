@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   Car,
@@ -19,12 +18,13 @@ import {
   StandaloneBookingForm,
   type StandaloneBookingSelection,
 } from "@/features/booking/components/standalone-booking-form";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Book a Viewing",
-  description:
-    "Schedule a private showroom viewing or accompanied test drive at KHANS TRADING Ltd in Nairobi.",
-};
+export const metadata = createPageMetadata(
+  "Book a Car Viewing in Mombasa",
+  "Arrange a vehicle viewing or test drive with KHANS TRADING Ltd in Mombasa, Kenya.",
+  "/book-viewing",
+);
 
 // DESIGN.md Screen 6C — standalone Book a Viewing screen
 // (docs/design/book-viewing-standalone.json). Server Component: the hero, the

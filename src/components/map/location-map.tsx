@@ -1,7 +1,7 @@
 "use client";
 
-const SHOWROOM_LAT = -4.0435;
-const SHOWROOM_LON = 39.6682;
+import { showroomCoordinates } from "@/config/site";
+
 const SPAN = 0.02;
 
 export type LocationMapProps = {
@@ -12,8 +12,8 @@ export type LocationMapProps = {
 };
 
 export function LocationMap({
-  lat = SHOWROOM_LAT,
-  lon = SHOWROOM_LON,
+  lat = showroomCoordinates.latitude,
+  lon = showroomCoordinates.longitude,
   title = "KHANS TRADING Ltd showroom location",
 }: LocationMapProps) {
   const bbox = `${lon - SPAN},${lat - SPAN / 2},${lon + SPAN},${lat + SPAN / 2}`;

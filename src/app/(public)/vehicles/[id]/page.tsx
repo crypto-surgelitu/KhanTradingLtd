@@ -1,9 +1,13 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { BadgeCheck, ChevronRight, FileText, ShieldCheck } from "lucide-react";
+import { JsonLd } from "@/components/seo/json-ld";
 import { siteConfig } from "@/config/site";
+import { formatCurrency } from "@/lib/format";
+import { absoluteSiteUrl, createPageMetadata } from "@/lib/seo";
 import { getVehicleBySlug } from "@/lib/vehicles";
 import type { VehicleDetailData } from "@/lib/vehicles";
 import type { SavedVehicleSummary } from "@/hooks/use-saved-vehicles";
@@ -16,20 +20,37 @@ import { VehicleMobileConversionBar } from "@/features/vehicles/components/vehic
 import { VehiclePurchaseCard } from "@/features/vehicles/components/vehicle-purchase-card";
 import { SimilarVehicles } from "@/features/vehicles/components/similar-vehicles";
 
-export const metadata: Metadata = {
-  title: "Vehicle Details",
-  description:
-    "Inspect verified mileage, full specifications, equipment list and reservation options at KHANS TRADING Ltd.",
-};
-
 // AGENTS.md Section 7: validate the route boundary with Zod before the id is
 // used — it is interpolated into /vehicles/[id]/reserve and /book links, so
 // only plain slug segments may pass (dots, slashes or encoding must 404
 // before they can alter a link target). Mirrors SLUG_PATTERN in
 // src/hooks/use-saved-vehicles.ts (second use; share at the third).
 const vehicleIdSchema = z.string().regex(/^[a-z0-9-]{1,120}$/);
+const getCachedVehicleBySlug = cache(getVehicleBySlug);
 
 const verificationIcons = [BadgeCheck, FileText, ShieldCheck] as const;
+
+export async function generateMetadata({
+  params,
+}: Readonly<{ params: { id: string } }>): Promise<Metadata> {
+  const parsedId = vehicleIdSchema.safeParse(params.id);
+  if (!parsedId.success) notFound();
+
+  const vehicle = await getCachedVehicleBySlug(parsedId.data);
+  if (!vehicle) notFound();
+
+  const price = vehicle.price > 0 ? formatCurrency(vehicle.price) : "Price on request";
+  const mileage =
+    vehicle.mileageKm > 0
+      ? `${vehicle.mileageKm.toLocaleString("en-KE")} km`
+      : "mileage not listed";
+
+  return createPageMetadata(
+    `${vehicle.year} ${vehicle.make} ${vehicle.model} for Sale in Mombasa`,
+    `${vehicle.title} for sale in Mombasa, Kenya. ${price}; ${mileage}. View specifications and contact KHANS TRADING Ltd.`,
+    `/vehicles/${vehicle.slug}`,
+  );
+}
 
 // Saved-vehicle summary for the Phase D2 localStorage store (the card data
 // the shared VehicleCard renders). Engine size is not carried by the detail
@@ -56,39 +77,73 @@ function toSavedSummary(vehicle: VehicleDetailData): SavedVehicleSummary {
   };
 }
 
-function buildVehicleJsonLd(vehicle: Awaited<ReturnType<typeof getVehicleBySlug>>) {
-  if (!vehicle) return "";
+function buildVehicleJsonLd(vehicle: VehicleDetailData): Record<string, unknown> {
   const availability =
     vehicle.gallery.status === "in_stock"
       ? "https://schema.org/InStock"
       : "https://schema.org/OutOfStock";
-  return (
-    JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "Car",
-      name: vehicle.title,
-      brand: { "@type": "Brand", name: vehicle.make },
-      model: vehicle.trim ? `${vehicle.model} ${vehicle.trim}` : vehicle.model,
-      vehicleModelDate: String(vehicle.year),
-      mileageFromOdometer: {
-        "@type": "QuantitativeValue",
-        value: vehicle.mileageKm,
-        unitCode: "KMT",
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Car",
+    name: vehicle.title,
+    brand: { "@type": "Brand", name: vehicle.make },
+    model: vehicle.trim ? `${vehicle.model} ${vehicle.trim}` : vehicle.model,
+    vehicleModelDate: String(vehicle.year),
+    vehicleTransmission: vehicle.transmission,
+    fuelType: vehicle.fuelType,
+    ...(vehicle.mileageKm > 0
+      ? {
+          mileageFromOdometer: {
+            "@type": "QuantitativeValue",
+            value: vehicle.mileageKm,
+            unitCode: "KMT",
+          },
+        }
+      : {}),
+    ...(vehicle.gallery.cover.src
+      ? { image: absoluteSiteUrl(vehicle.gallery.cover.src) }
+      : {}),
+    url: absoluteSiteUrl(`/vehicles/${vehicle.slug}`),
+    ...(vehicle.price > 0
+      ? {
+          offers: {
+            "@type": "Offer",
+            priceCurrency: "KES",
+            price: vehicle.price,
+            availability,
+            seller: { "@type": "Organization", name: siteConfig.name },
+          },
+        }
+      : {}),
+  };
+}
+
+function buildBreadcrumbJsonLd(vehicle: VehicleDetailData): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: absoluteSiteUrl("/"),
       },
-      vehicleTransmission: vehicle.transmission,
-      fuelType: vehicle.fuelType,
-      offers: {
-        "@type": "Offer",
-        priceCurrency: "KES",
-        price: vehicle.price,
-        availability,
-        seller: { "@type": "Organization", name: siteConfig.name },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Vehicles",
+        item: absoluteSiteUrl("/vehicles"),
       },
-      // "<" is escaped so the JSON can never terminate the script element
-      // early (AGENTS.md Section 13: sanitise dangerouslySetInnerHTML
-      // content).
-    }).replace(/</g, "\u003c")
-  );
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: vehicle.title,
+        item: absoluteSiteUrl(`/vehicles/${vehicle.slug}`),
+      },
+    ],
+  };
 }
 
 export default async function VehicleDetailPage({
@@ -98,24 +153,15 @@ export default async function VehicleDetailPage({
   const parsedId = vehicleIdSchema.safeParse(params.id);
   if (!parsedId.success) notFound();
 
-  const vehicle = await getVehicleBySlug(parsedId.data);
+  const vehicle = await getCachedVehicleBySlug(parsedId.data);
   if (!vehicle) notFound();
 
-  // One saved-vehicle summary feeds both hearts on this screen (gallery and
-  // purchase card) — the Phase D2 localStorage store snapshots card data.
   const savedSummary = toSavedSummary(vehicle);
-
-  const vehicleJsonLd = buildVehicleJsonLd(vehicle);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        // Serialised from the DB record above; no user input reaches this
-        // markup, and "<" is escaped so the script element cannot be
-        // terminated early.
-        dangerouslySetInnerHTML={{ __html: vehicleJsonLd }}
-      />
+      <JsonLd data={buildVehicleJsonLd(vehicle)} />
+      <JsonLd data={buildBreadcrumbJsonLd(vehicle)} />
       <article aria-labelledby="vehicle-title">
         <div className="w-full bg-champagne-tint/40">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
@@ -164,9 +210,8 @@ export default async function VehicleDetailPage({
           aria-label="Vehicle information"
           className="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pb-24"
         >
-          {/* Mobile: gallery, then the purchase card, then the detail sections
-              (task rule: sidebar stacks below the gallery). Desktop: 8/4 grid
-              with the card sticky across both rows. */}
+          {/* Mobile stacks the purchase card below the gallery; desktop keeps
+              the purchase card sticky beside the vehicle details. */}
           <div className="grid grid-cols-1 gap-y-12 lg:grid-cols-12 lg:gap-x-8">
             <div className="min-w-0 lg:col-span-8 lg:row-start-1">
               <VehicleGallery

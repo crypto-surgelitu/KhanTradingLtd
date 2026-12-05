@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import { JsonLd, createAutoDealerJsonLd } from "@/components/seo/json-ld";
+import { createPageMetadata } from "@/lib/seo";
 import { SectionHeader } from "@/components/shared/section-header";
 import { VehicleCard } from "@/components/shared/vehicle-card";
 import { BodyTypeTiles } from "@/features/home/components/body-type-tiles";
@@ -13,9 +14,11 @@ import { VisitUsSection } from "@/features/home/components/visit-us-section";
 import { WhyChooseUs } from "@/features/home/components/why-choose-us";
 import { getVehicles, parseVehicleListSearch } from "@/lib/vehicles";
 
-export const metadata: Metadata = {
-  description: "Premium vehicles. Honest dealing. Curated for Kenyan roads.",
-};
+export const metadata = createPageMetadata(
+  "New & Used Cars for Sale in Mombasa",
+  "Browse new and used cars for sale in Mombasa, Kenya. Explore the KHANS TRADING Ltd vehicle inventory and find a car that suits your needs.",
+  "/",
+);
 
 // DESIGN.md Screen 1 — Home. Sections in the specified order, server-rendered
 // (ARCHITECTURE.md Section 4). Vehicle data comes from the Prisma-backed
@@ -29,6 +32,7 @@ export default async function HomePage() {
   ]);
   return (
     <>
+      <JsonLd data={createAutoDealerJsonLd()} />
       <HeroSection />
       <TrustStrip />
       <BodyTypeTiles />

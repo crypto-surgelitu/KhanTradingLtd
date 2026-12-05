@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { VehicleCard } from "@/components/shared/vehicle-card";
 import { VehicleActiveFilters } from "@/features/vehicles/components/vehicle-active-filters";
 import { VehicleFilterSidebar } from "@/features/vehicles/components/vehicle-filter-sidebar";
@@ -6,12 +5,13 @@ import { VehicleListEmpty } from "@/features/vehicles/components/vehicle-list-em
 import { VehicleListPagination } from "@/features/vehicles/components/vehicle-list-pagination";
 import { VehicleListToolbar } from "@/features/vehicles/components/vehicle-list-toolbar";
 import { parseVehicleListSearch, getVehicles } from "@/lib/vehicles";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Vehicles",
-  description:
-    "Inspected, certified luxury and commercial vehicles available for immediate delivery in Nairobi.",
-};
+export const metadata = createPageMetadata(
+  "Browse Our Car Inventory in Mombasa",
+  "Browse cars for sale in Mombasa, Kenya. Explore the current KHANS TRADING Ltd inventory by make, model, price, year, and vehicle type.",
+  "/vehicles",
+);
 
 // DESIGN.md Screen 2 — Vehicles. Server Component: filters and sorting run
 // through the Zod-validated search-param boundary (src/lib/vehicles.ts) and

@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/seo";
 import { ContactDetails } from "@/features/contact/components/contact-details";
 import { ContactFaq } from "@/features/contact/components/contact-faq";
 import { ContactForm } from "@/features/contact/components/contact-form";
 import { ContactHero } from "@/features/contact/components/contact-hero";
 
-export const metadata: Metadata = {
-  title: "Contact Us",
-  description:
-    "Speak with our Mombasa showroom team regarding vehicle enquiries, viewings, financing, or trade-ins.",
-};
+export const metadata = createPageMetadata(
+  "Contact Our Mombasa Showroom",
+  "Contact KHANS TRADING Ltd in Mombasa, Kenya, about available cars, vehicle viewings, financing, or trade-ins.",
+  "/contact",
+);
 
 // DESIGN.md Screen 5 — Contact Us. Server Component (the only interactive leaf
 // is the shared ConsentGate); the <main> landmark comes from the (public)
