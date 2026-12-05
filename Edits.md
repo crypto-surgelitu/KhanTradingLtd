@@ -6,6 +6,13 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-05 11:21 — wire Reserve form to live action
+- **Task:** Replace Reserve page demo data with the updated `createReservation` contract and require consent.
+- **Changes:** Replaced the static buyer summary and payment wizard with actual buyer detail inputs, optional viewing date/deposit/payment fields, required Privacy Policy consent, submission/error handling and a reference confirmation. The route now loads the selected vehicle by its URL slug and passes real vehicle data to the summary. Removed the unused reservation mock data file. No backend changes.
+- **Reason:** Submit accurate reservation data through the existing slug-and-consent action instead of presenting demo details as buyer or vehicle information.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes staged only; no commit.
+- **Next Session:** None.
+
 ### Session: 2026-12-05 10:53 — staff logout and inactivity timeout
 - **Task:** Add a staff Logout button and automatically sign out after 15 minutes of inactivity.
 - **Changes:** Added a Logout control in the admin top bar using the existing `signOutAction`; created a client inactivity wrapper that resets a 15-minute timer on mouse, keyboard, scroll and touch events; added the missing staff route layout to wrap staff pages. Updated `docs/TASKS.md`. No backend or schema changes.
