@@ -4,11 +4,15 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Costing build diagnostic and Next.js config correction
+Status: Resolved the Next.js config warning by placing `serverActions.bodySizeLimit` under `experimental`, as required by the installed Next.js 14.2.35 config types. The earlier `/staff/costing` `PageNotFoundError` did not reproduce in either production build run during this task; both builds generated `/staff/costing` successfully, so no route-source change was justified.
+Verification: `pnpm build` passed with no config warning; `pnpm lint` and `pnpm typecheck` passed. No visual or backend changes. No auditors run. Stage-only requested; no commit.
+
 FRONTEND: SEO discoverability foundation
 Status: Implemented. Added a validated site-origin helper with the requested localhost fallback; set root metadataBase, title template, Open Graph/Twitter defaults and `lang="en"`. Added unique Mombasa-focused metadata and canonical URLs to Home, Vehicles, vehicle detail, About, Contact, Book Viewing, FAQ and Sell or Trade In. Vehicle detail now emits safe Car and BreadcrumbList JSON-LD from its existing vehicle data; Home and About emit AutoDealer JSON-LD using the shared showroom coordinates; Home also emits FAQPage JSON-LD from the exact FAQ content rendered on the page. Expanded sitemap with public static pages and paginated vehicle details; robots allows public paths and disallows `/staff` and `/admin`. No OG preview image asset was found. Sitemap excludes staff, booking/reservation subroutes and per-reference tracker pages.
 Site URL: `NEXT_PUBLIC_SITE_URL` is configured as a valid absolute HTTP(S) URL in `.env.local`; its value was not included in output. The code falls back to `http://localhost:3000` when unset.
 Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run. Stage-only requested; no commit.
-Additional verification: `pnpm test --run` passed (59/59). `pnpm build` compiled successfully but failed during page-data collection with `PageNotFoundError: Cannot find module for page: /staff/costing`; the source route exists at `src/app/(admin)/staff/costing/page.tsx`. Next also reports an existing unrecognized `serverActions` config key. No unrelated route/config changes were made.
+Additional verification: `pnpm test --run` passed (59/59). The earlier build attempt failed during page-data collection with `PageNotFoundError: Cannot find module for page: /staff/costing`; this transient failure did not reproduce in two subsequent builds, and the `serverActions` config warning was resolved by the costing-build task entry above.
 
 BACKEND-READY: explicit select projections for admin list queries
 Delivered 2026-12-05 (backend).

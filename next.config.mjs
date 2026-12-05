@@ -12,11 +12,11 @@ const nextConfig = {
       },
     ],
   },
-  serverActions: {
-    bodySizeLimit: '2mb', // Safety net; trade-in photos now upload direct-to-bucket (Phase 2b)
-  },
   experimental: {
     optimizePackageImports: ['lucide-react', 'react-icons/tb', '@upstash/ratelimit'],
+    serverActions: {
+      bodySizeLimit: '2mb', // Safety net; trade-in photos now upload direct-to-bucket (Phase 2b)
+    },
   },
 };
 
