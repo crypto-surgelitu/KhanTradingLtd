@@ -380,9 +380,9 @@ export async function createCostingItem(
  * customer-facing — so it is rate-limited on the same two layers as the other
  * public actions (AGENTS.md Section 8). The whole write is one transaction.
  *
- * Not yet enforced here, and required before the form ships: the consent
- * checkbox (Kenya DPA 2019, DESIGN.md Section 4) and Turnstile. The schema has
- * no fields for them yet, so they must be added with the form.
+ * Not yet enforced here, and required before the form ships: Turnstile.
+ * Consent is required by the schema (`consent === true`) and re-checked below
+ * (Kenya DPA 2019, DESIGN.md Section 4).
  */
 export async function createReservation(
   input: unknown,
@@ -412,6 +412,20 @@ export async function createReservation(
     return { ok: false, error: validationError(parsed.error) };
   }
 
+  // Defence in depth: the schema already requires `consent === true`, but the
+  // action refuses to proceed unless the caller explicitly opted in (Kenya DPA
+  // 2019, DESIGN.md Section 4).
+  if (parsed.data.consent !== true) {
+    return {
+      ok: false,
+      error: {
+        code: 'VALIDATION',
+        message: 'You must accept the privacy policy',
+        fieldErrors: { consent: ['You must accept the privacy policy'] },
+      },
+    };
+  }
+
   const ip = getClientIp({ headers: headers() });
 
   if (!checkRateLimit(`reservation:${ip}`, RESERVATION_PER_IP_LIMIT).allowed) {
@@ -430,7 +444,7 @@ export async function createReservation(
 
   try {
     const vehicle = await prisma.vehicle.findUnique({
-      where: { id: parsed.data.vehicleId },
+      where: { slug: parsed.data.vehicleSlug },
       select: { id: true, price: true, status: true },
     });
 

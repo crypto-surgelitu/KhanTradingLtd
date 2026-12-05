@@ -4,6 +4,13 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: createReservation accepts vehicle slug + consent
+Delivered 2026-12-05 (backend).
+  `createReservationSchema` (`src/features/admin/schemas.ts`): `vehicleId` replaced by required `vehicleSlug` (trimmed, 1–120 chars, lowercase letters/digits/hyphens — matches the generated slugs); added required `consent` (accepts `true`/`'on'`/`'true'`, must be `true`; message "You must accept the privacy policy").
+  `createReservation(input)` (`src/features/admin/actions.ts`): resolves the vehicle by `slug` (`prisma.vehicle.findUnique({ where: { slug } })`) instead of by id, re-checks `consent === true` before any write, and otherwise keeps the existing customer find-or-create, deal creation and optional payment logic.
+  **Frontend follow-up:** the Reserve Vehicle form can now submit the route slug directly and must include the consent checkbox. Turnstile, `viewingDate` persistence, the non-unique customer email and the non-atomic availability check remain launch blockers.
+  Verification: `pnpm lint` → clean; `pnpm typecheck` → clean.
+
 FRONTEND: Staff logout and inactivity timeout
 Status: Implemented. Added a top-bar Logout button and a shared staff-route wrapper that automatically submits the existing sign-out action after 15 minutes without mouse, keyboard, scroll or touch activity. Activity resets the timer. No backend or schema changes.
 Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run.

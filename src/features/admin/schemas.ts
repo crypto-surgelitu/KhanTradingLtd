@@ -331,7 +331,9 @@ export type CreateCostingItemInput = z.infer<typeof createCostingItemSchema>;
 // Contract for the public reserve flow -> `customers`, `deals` and (when a
 // deposit is supplied) `payments` (prisma/schema.prisma; DESIGN.md Screen 6).
 // This is customer-facing and intentionally has no staff guard: the action
-// enforces rate limits instead (src/features/admin/actions.ts).
+// enforces rate limits instead (src/features/admin/actions.ts). `vehicleSlug`
+// is the public identifier the action resolves to a vehicle, and `consent`
+// must be true (DESIGN.md Section 4, Kenya Data Protection Act 2019).
 //
 // `viewingDate` is validated but not persisted yet: `deals` has no
 // viewing-date column and this action does not create a `bookings` row. It
@@ -343,9 +345,24 @@ export const PAYMENT_METHODS = [
   'mobile_money',
 ] as const;
 
+// The consent checkbox is enforced at the boundary as well as in the UI
+// (DESIGN.md Section 4, Kenya Data Protection Act 2019). A form sends 'on'
+// when checked, so normalise it before the boolean check.
+const consentSchema = z.preprocess(
+  (value) => (value === 'on' || value === 'true' ? true : value),
+  z.boolean().refine((value) => value === true, {
+    message: 'You must accept the privacy policy',
+  }),
+);
+
 export const createReservationSchema = z
   .object({
-    vehicleId: recordId('Select a vehicle.'),
+    vehicleSlug: z
+      .string({ required_error: 'Select a vehicle.' })
+      .trim()
+      .min(1, 'Select a vehicle.')
+      .max(120, 'Select a valid vehicle.')
+      .regex(/^[a-z0-9-]+$/, 'Select a valid vehicle.'),
     buyerName: z
       .string({ required_error: 'Enter your full name.' })
       .trim()
@@ -374,6 +391,7 @@ export const createReservationSchema = z
       100,
       'Please use 100 characters or fewer for the payment reference.',
     ),
+    consent: consentSchema,
   })
   .strict();
 

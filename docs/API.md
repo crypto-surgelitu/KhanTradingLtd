@@ -172,15 +172,16 @@ require `consent === true` at the boundary (DESIGN.md Section 4, Kenya DPA
 
 `createReservation(input)` (`createReservationSchema` in
 `src/features/admin/schemas.ts`) is the public reserve flow (DESIGN.md Screen
-6). It rejects a vehicle that is missing or not `AVAILABLE`, reuses a live
-customer matched case-insensitively by email (or creates one with source
-`WEBSITE`), then creates one `deals` row (`LOCAL_STOCK`, `VEHICLE_RESERVED`,
-reference `RES-XXXXXX`) and, when `depositAmount > 0`, one `payments` row. The
-whole write is a single transaction; money is passed to `numeric(14,2)` as
-canonical 2dp strings, and a deposit above the vehicle price is rejected.
-**Not yet implemented, and required before the form ships:** the consent
-checkbox and Turnstile (the schema has no fields for either). `viewingDate` is
-validated but not persisted: `deals` has no viewing-date column and no
+6). It takes the public `vehicleSlug` (looked up with
+`prisma.vehicle.findUnique({ where: { slug } })`) and requires
+`consent === true`; a vehicle that is missing or not `AVAILABLE` is rejected.
+It reuses a live customer matched case-insensitively by email (or creates one
+with source `WEBSITE`), then creates one `deals` row (`LOCAL_STOCK`,
+`VEHICLE_RESERVED`, reference `RES-XXXXXX`) and, when `depositAmount > 0`, one
+`payments` row. The whole write is a single transaction; money is passed to
+`numeric(14,2)` as canonical 2dp strings, and a deposit above the vehicle price
+is rejected. **Still required before the form ships:** Turnstile. `viewingDate`
+is validated but not persisted: `deals` has no viewing-date column and no
 `bookings` row is created. `customers.email` is not unique, so the
 find-or-create is not race-proof until a partial unique index is added.
 
