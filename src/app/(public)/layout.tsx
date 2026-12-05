@@ -1,6 +1,5 @@
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { ActivityNotification } from "@/components/shared/activity-notification";
 import { CompareBar } from "@/components/shared/compare-bar";
 import { CookieBanner } from "@/components/shared/cookie-banner";
 import { ScrollToTop } from "@/components/shared/scroll-to-top";
@@ -14,8 +13,8 @@ import { getVehicles, parseVehicleListSearch } from "@/lib/vehicles";
 // shared by every public screen. The dark header variant is the Home hero
 // treatment (Section 5.1); revisit the variant mechanism when more public
 // screens land (see docs/TASKS.md). The layout itself is a Server Component;
-// interactive utilities (ToastProvider, ScrollRevealObserver,
-// ActivityNotification, ScrollToTop, CookieBanner) are isolated in small
+// interactive utilities (ToastProvider, ScrollRevealObserver, ScrollToTop,
+// CookieBanner) are isolated in small
 // client leaves.
 export default async function PublicLayout({
   children,
@@ -30,7 +29,6 @@ export default async function PublicLayout({
       <main id="main-content" className="overflow-x-hidden motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-design">
         <ScrollRevealObserver />
         {children}
-        <ActivityNotification />
         <ScrollToTop />
       </main>
       <SiteFooter />

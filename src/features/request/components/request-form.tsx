@@ -14,11 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// DESIGN.md Screen 6D sourcing-request form. The single client leaf for this
-// screen: the four step sections, direct-import and timeline selectors and
-// the terms checkbox gating the submit button.
-// TODO(KHANS TRADING Ltd / backend): wire to the vehicle-request server
-// action in features/requests/actions.ts (docs/TASKS.md). No submit logic yet.
+// DESIGN.md Screen 6D sourcing-request form. Submission remains unavailable
+// until the vehicle-request action is delivered (docs/TASKS.md).
 
 const inputClasses =
   "h-12 w-full rounded-sm border border-stone bg-white px-4 font-body text-body text-ink shadow-sm transition-colors placeholder:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -128,9 +125,15 @@ function StepHeading({
 
 export function RequestForm() {
   const [agreed, setAgreed] = useState(false);
+  const [submissionUnavailable, setSubmissionUnavailable] = useState(false);
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmissionUnavailable(true);
+  }
 
   return (
-    <form className="flex flex-col gap-10" noValidate>
+    <form className="flex flex-col gap-10" noValidate onSubmit={handleSubmit}>
       <section aria-label="Vehicle specification" className="flex flex-col gap-6">
         <StepHeading number="1" title="Vehicle Specification" stepLabel="Step 1 of 4" />
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -363,6 +366,12 @@ export function RequestForm() {
           No upfront commitment required. Confidential dealership consultation.
         </p>
       </div>
+      {submissionUnavailable ? (
+        <p role="alert" className="font-body text-small text-danger">
+          This request form is not connected to a submission service yet. Your
+          details have not been sent; your entries remain on this page.
+        </p>
+      ) : null}
     </form>
   );
 }

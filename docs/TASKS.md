@@ -4,6 +4,18 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+NEEDS-BACKEND: Master QA — P0 dead public forms (2026-12-05)
+Source: docs/qa/master-qa.md (full evidence + scorecard)
+Screen / component: /request-vehicle (src/features/request/components/request-form.tsx), /track (src/features/tracking/components/track-form.tsx)
+Data needed: vehicle-request intake (make, model, budget, contact, consent) and purchase-lookup + OTP verification against real reservations
+Actions needed: createVehicleRequest(input) -> { ok, data: { reference } }; trackLookup(reference, phone) -> OTP step -> deal progress read. Both must be POST server actions (current forms are GET: PII lands in the URL query string).
+Permissions: public (rate-limited, Turnstile)
+Until ready: both forms currently discard input — Request-a-Vehicle does a plain GET navigation (no persistence, no success state), Track rejects real references with hard-coded SAMPLE error text (no actions.ts exists; source has TODO). P0 launch blockers.
+
+FRONTEND: Master QA — frontend fix backlog (2026-12-05)
+Status: Full read-only audit delivered in docs/qa/master-qa.md (Scorecard, Verdict, findings by phase, Fix backlog P0→P3). 24 findings: 2 P0 (both need backend too), 10 P1, 8 P2, 5 P3. Frontend-owned highlights: /cookies 404 (Screen 12B missing); 404 page bare (36 chars) + wrong title "Staff Access" (staff catch-all claims unmatched paths); champagne-dark eyebrow contrast 3.75:1 (AA fail); Nairobi/Mombasa copy conflict (needs owner); WhatsApp placeholder links; broken BMW X5 image; hero 5-slide autoplay vs spec static; carousel dots 10px; 1/0 photo counter; list-view rows 958px; fabricated "3 people viewing" widget; staff FCP 2.5-4.1s; inventory HTML 290KB; OG image missing.
+Verification: pnpm lint (0), pnpm typecheck (0), pnpm test --run (59/59), pnpm build (0) — all run 2026-12-05.
+
 FRONTEND: Wire business settings form
 Status: The staff settings page now loads `getSettings()` and renders editable business fields with project/schema defaults when no row is available. The form submits through the existing `saveSettings` action and displays action validation errors or a success status. No backend changes.
 Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run. Stage-only; no commit.
@@ -952,7 +964,7 @@ Screen / component: `src/app/(public)/request-vehicle/page.tsx` + `src/features/
 Data needed: none read; submission payload = the four form sections (make, model/trim, year min/max, body, powertrain, transmission, colour, budget min/max, asset-finance flag, must-haves, import acceptance, timeline window, name, phone, email, preferred channel, consent). SAMPLE confirmation/showcase shapes live in `src/features/request/mocks.ts`
 Actions needed: `submitVehicleRequest(input)` in `features/requests/actions.ts` (Zod schema in `schemas.ts`; status lifecycle new|sourcing|found|closed per DESIGN.md Section 7), tracking-code issuance, rate limiting + Turnstile (AGENTS.md Section 8); "Match from stock" admin action later
 Permissions: public (customer record created server-side)
-Until ready: presentational client leaf `request-form.tsx` with a `TODO(KHANS TRADING Ltd / backend)` comment; the confirmation card renders the export's designed state; the timeline/import/contact chips are UI state only
+Until ready: the request form prevents native GET submission and shows an explicit unavailable message without claiming success; sample confirmation/showcase components are not rendered
 
 NEEDS-BACKEND: Viewing booking action + availability query
 Screen / component: `src/app/(public)/vehicles/[id]/book/page.tsx` + `src/features/booking/components/{booking-form,booking-confirmation,booking-summary}` (DESIGN.md Screen 6C)
@@ -973,14 +985,14 @@ Screen / component: `src/app/(public)/track/[id]/page.tsx` + `src/features/track
 Data needed: verified-session read model — deal summary, stage timeline with timestamps, current-step explanation fields, document checklist with statuses/reject reasons, issued documents (signed URLs), updates feed, payments ledger + financing, notification prefs. The SAMPLE shapes live in `src/features/tracking/mocks.ts` (`trackSummary`, `trackStages`, `trackCurrentStep`, `trackDocuments`, `trackIssuedDocuments`, `trackUpdates`, `trackPayments`, `trackNotificationChannels`)
 Actions needed: `getTrackerDetail(reference)` (session-gated), `uploadClientDocument(...)`, `uploadProofOfPayment(...)`, `saveNotificationPrefs(...)`; hashed OTP session, expiry, no user enumeration (AGENTS.md Section 8); personal data handling per the Kenya Data Protection Act
 Permissions: the verified tracker session only (role checks inside the actions)
-Until ready: presentational page over the labelled SAMPLE mock; `alert-settings.tsx` is the client leaf with a `TODO(KHANS TRADING Ltd / backend)` comment; uploads/downloads are designed-state buttons
+Until ready: do not render mock purchase details; `/track/[id]` shows an unavailable state until session-gated query/actions are implemented
 
 NEEDS-BACKEND: Purchase lookup + OTP verification
 Screen / component: `src/app/(public)/track/page.tsx` + `src/features/tracking/components/track-form.tsx` (DESIGN.md Screen 6A)
 Data needed: none read before verification (privacy rule: documents/payment details only after two-factor verification)
 Actions needed: `lookupPurchase(reference, phone)` returning a masked-vehicle hint + dispatching the OTP (`sendPurchaseOtp`), and `verifyPurchaseOtp(reference, phone, code)` issuing the tracker session — hashed codes, short expiry, limited attempts, no user-enumeration errors (AGENTS.md Section 8); rate limiting + Turnstile
 Permissions: public lookup; full deal data only for the verified session (Screen 6B)
-Until ready: the two-step lookup is a presentational client leaf with a `TODO(KHANS TRADING Ltd / backend)` comment; the error state, masked phone, ref and countdown are the export's designed SAMPLE state
+Until ready: the lookup form prevents native GET submission, displays no fabricated error/OTP details, and states that submitted details are not sent or checked
 
 NEEDS-BACKEND: Reserve Vehicle route ID and consent contract
 Screen / component: `src/app/(public)/vehicles/[id]/reserve/page.tsx` + `src/features/reservation/components/{reserve-form,reserve-summary}` (DESIGN.md Screen 6)

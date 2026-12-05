@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Car, Fuel, Gauge, MessageCircle, Settings2, Wrench } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
@@ -8,6 +7,7 @@ import { CompareButton } from "@/components/shared/compare-button";
 import { FavouriteToggleButton } from "@/components/shared/favourite-toggle-button";
 import type { SavedVehicleSummary } from "@/hooks/use-saved-vehicles";
 import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badge";
+import { VehicleCardImage } from "@/components/shared/vehicle-card-image";
 
 // Data shape for the card. The backend contract (features/vehicles/types.ts)
 // replaces this once the schema lands; kept minimal on purpose.
@@ -60,16 +60,12 @@ export function VehicleCard({ vehicle, priority = false }: VehicleCardProps) {
   return (
     <article className="group flex flex-col overflow-hidden rounded-md border border-stone bg-white transition-all duration-300 ease-design hover:border-ink/12 hover:shadow-md motion-safe:hover:-translate-y-1 motion-reduce:transition-none">
       <div className="relative aspect-card overflow-hidden bg-stone/40">
-        {vehicle.image ? (
-          <Image
-            src={vehicle.image}
-            alt={vehicle.imageAlt}
-            fill
-            priority={priority}
-            sizes="(min-width: 1280px) 296px, (min-width: 768px) 45vw, calc(100vw - 32px)"
-            className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-design motion-safe:group-hover:scale-105"
-          />
-        ) : null}
+        <VehicleCardImage
+          key={vehicle.image}
+          src={vehicle.image}
+          alt={vehicle.imageAlt}
+          priority={priority}
+        />
         <StatusBadge
           status={vehicle.status}
           className="absolute top-3 left-3 z-10 shadow-sm"

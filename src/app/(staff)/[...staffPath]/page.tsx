@@ -12,11 +12,23 @@ import {
 import { LoginForm } from '@/components/shared/login-form';
 import { PinForm } from '@/components/shared/pin-form';
 
-export const metadata: Metadata = {
-  title: 'Staff Access',
-  description: 'Internal staff portal for KHANS TRADING Ltd dealership operations.',
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: { staffPath: string[] };
+}): Promise<Metadata> {
+  const isLoginPath = `/${params.staffPath.join('/')}` === staffLoginPath();
+
+  return {
+    title: isLoginPath
+      ? 'Staff Access'
+      : { absolute: 'Page Not Found | KHANS TRADING Ltd' },
+    description: isLoginPath
+      ? 'Internal staff portal for KHANS TRADING Ltd dealership operations.'
+      : 'The page you requested could not be found.',
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function StaffAccessPage({
   params,

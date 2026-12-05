@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { RequestConfirmation } from "@/features/request/components/request-confirmation";
 import { RequestForm } from "@/features/request/components/request-form";
 import { RequestGuarantee } from "@/features/request/components/request-guarantee";
 import { RequestProtocols } from "@/features/request/components/request-protocols";
-import { RequestRecent } from "@/features/request/components/request-recent";
 
 export const metadata: Metadata = {
   title: "Request a Vehicle",
@@ -15,8 +13,7 @@ export const metadata: Metadata = {
 
 // DESIGN.md Screen 6D — Request a Vehicle. Server Component (the <main>
 // landmark comes from the (public) layout); form interactivity lives in the
-// single client leaf RequestForm. SAMPLE confirmation and showcase data come
-// from features/request/mocks.ts.
+// single client leaf RequestForm.
 
 export default function RequestVehiclePage() {
   return (
@@ -51,9 +48,7 @@ export default function RequestVehiclePage() {
       <div className="flex flex-col gap-16">
         <RequestProtocols />
         <RequestForm />
-        <RequestConfirmation />
         <RequestGuarantee />
-        <RequestRecent />
       </div>
     </div>
   );
