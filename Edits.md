@@ -6,6 +6,13 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-05 — inventory row actions menu
+- **Task:** Ensure Inventory three-dot menu actions either navigate or are explicitly unavailable.
+- **Changes:** Replaced the inert trigger with a disclosure menu; Edit links to `/staff/vehicles/[id]/edit`. Mark as sold and Delete are disabled and show “Coming soon” tooltips because the backend has neither `updateVehicle` nor `deleteVehicle`. Added a backend handoff noting the existing edit page is SAMPLE-backed and must not claim persistence. No backend changes.
+- **Reason:** Avoid dead-click actions and unsupported destructive operations while respecting backend ownership and AGENTS.md Section 8 vehicle deletion rules.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. Staged only; no commit. No auditors run.
+- **Next Session:** Backend to implement role-checked vehicle update and safe removal/archive contracts, then bind the edit page to real records.
+
 ### Session: 2026-12-05 — dynamic showroom map loading
 - **Task:** Defer the Home and Contact OpenStreetMap embeds and address the requested image, font and admin-query optimizations.
 - **Changes:** Added a client-only dynamic map wrapper and switched the Home and Contact map consumers to it; marked the iframe component as a Client Component to support Next.js 14 `ssr: false`. Verified the Home slideshow already uses `next/image` with priority on its first slide and the root Jost/Inter fonts already use `display: "swap"`, so neither needed edits. Added a backend handoff for explicit `select` projections; did not edit backend query code. No design, schema, dependency or configuration changes.

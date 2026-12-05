@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { CarFront, MoreVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -115,13 +116,42 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
                 <p className="font-body text-caption text-mist">{row.addedAgo}</p>
               </td>
               <td className="px-4 py-4">
-                <button
-                  type="button"
-                  aria-label={`Actions for ${row.title}`}
-                  className="flex size-11 items-center justify-center rounded-full text-slate transition-colors hover:bg-champagne-tint hover:text-ink"
-                >
-                  <MoreVertical aria-hidden="true" className="size-5" strokeWidth={1.5} />
-                </button>
+                <details className="relative">
+                  <summary
+                    aria-label={`Actions for ${row.title}`}
+                    className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-slate transition-colors hover:bg-champagne-tint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    <MoreVertical aria-hidden="true" className="size-5" strokeWidth={1.5} />
+                  </summary>
+                  <div className="absolute right-0 top-full z-20 mt-1 flex min-w-40 flex-col rounded-md border border-stone bg-white p-1 shadow-md">
+                    <Link
+                      href={`/staff/vehicles/${row.id}/edit`}
+                      className="rounded-sm px-3 py-2 font-body text-small text-ink transition-colors hover:bg-champagne-tint focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink"
+                    >
+                      Edit
+                    </Link>
+                    <span title="Coming soon">
+                      <button
+                        type="button"
+                        disabled
+                        aria-label="Mark as sold (Coming soon)"
+                        className="w-full cursor-not-allowed rounded-sm px-3 py-2 text-left font-body text-small text-mist"
+                      >
+                        Mark as sold
+                      </button>
+                    </span>
+                    <span title="Coming soon">
+                      <button
+                        type="button"
+                        disabled
+                        aria-label="Delete (Coming soon)"
+                        className="w-full cursor-not-allowed rounded-sm px-3 py-2 text-left font-body text-small text-mist"
+                      >
+                        Delete
+                      </button>
+                    </span>
+                  </div>
+                </details>
               </td>
             </tr>
           ))}

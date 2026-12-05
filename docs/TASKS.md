@@ -4,6 +4,13 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+NEEDS-BACKEND: Inventory row actions
+Screen / component: `src/features/admin/components/inventory-table.tsx` and the existing edit route at `src/app/(admin)/staff/vehicles/[id]/edit/page.tsx`
+Data needed: The edit route currently renders the shared `editVehicle` SAMPLE record and does not resolve its `[id]` route parameter. Admin actions currently export neither `updateVehicle` nor `deleteVehicle`.
+Actions needed: Add a staff-checked update action and a safe inventory removal/archive action consistent with AGENTS.md Section 8 (a vehicle with linked deals must not be deleted); document schemas/results in the backend-owned files. Until then, the Inventory menu links Edit to the existing route and leaves Mark as sold/Delete disabled with “Coming soon” tooltips. Do not claim that edit data is saved.
+Permissions: Staff roles per the existing inventory guard; destructive/removal permissions must follow DESIGN.md Section 7.4.
+Until ready: Only route navigation works; Mark as sold/Delete are disabled. The current edit route is presentational and SAMPLE-backed.
+
 NEEDS-BACKEND: Add explicit select projections to admin list queries
 Screen / component: `getAdminInventory`, `getAllEnquiries`, `getAllBookings`, and `getPayments` in `src/features/admin/queries.ts`
 Data needed: Preserve each current return contract while selecting only mapped fields. Inventory maps id, year, make, model, trim, fuel type, transmission, mileage, VIN, price, status, created date and featured; omit `description` and `images` and keep the existing empty-image presentation (`image: ''`). Enquiries map id, name, email, phone, message, vehicle id, status, created date and vehicle id/year/make/model. Bookings map id, user id, vehicle id, customer name/email/phone, date, notes, status, created date and vehicle id/year/make/model. Payments map id, deal id, amount, method, reference, note, created/updated dates and deal id/reference/stage.
