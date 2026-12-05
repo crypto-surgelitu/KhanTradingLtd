@@ -108,25 +108,26 @@ running it is a remote-database change that needs the owner's approval
   `supabase_migrations.schema_migrations`. All eight are nullable or have
   database defaults, so `createVehicle` keeps working before and after the
   migration (it sends the new columns only when a value is present).
-- **RLS is enabled on all six and there are zero policies on any of them**
-  (verified with `pg_class.relrowsecurity` / `pg_policies`). With RLS on and no
-  policy, the `anon` and `authenticated` Supabase paths are default-deny: the
-  public site cannot read `vehicles` through the Supabase client, and it does
-  not try to. This is the desired end state for `users`/`bookings`/`enquiries`/
-  `sell_submissions`, but `vehicles` will need explicit published-row policies
-  before any browser-side read is added.
+- **RLS is enabled on all eleven tables and there are zero policies on any of
+  them** (verified with `pg_class.relrowsecurity` / `pg_policies` on
+  2026-12-05). With RLS on and no policy, the `anon` and `authenticated`
+  Supabase paths are default-deny: the public site cannot read `vehicles`
+  through the Supabase client, and it does not try to. This is the desired end
+  state for `users`/`bookings`/`enquiries`/`sell_submissions`, but `vehicles`
+  will need explicit published-row policies before any browser-side read is
+  added, and every staff table needs per-role policies before any non-Prisma
+  access path is introduced.
 - **Application access is Prisma.** Every read and write in `src/features/**`
   goes through Prisma with `DATABASE_URL`, which is the database superuser
   connection, so **Prisma bypasses RLS**. The owner decision on that is still
   open (`docs/DECISIONS.md`, 2026-12-01 "Prisma and RLS"). Until it is ruled,
   every server action and query must keep checking the session and role itself
   via `checkStaff()` / `requireRole()` — which they do.
-- **No soft delete in the live database.** No `deletedAt` / `deleted_at` column
-  exists in the six live tables. The repository schema defines `deletedAt` on
-  `Customer` and `Deal` (Phase 7b) and now on `Payment` and `CostingItem`
-  (Phase 3), but those tables are not applied yet (Sections 2.1 and 3).
-  AGENTS.md Section 8 requires soft delete for deals, payments, customers and
-  documents; the requirement lands with the migrations.
+- **Soft delete is partial in the live database.** `deletedAt` exists on
+  `customers`, `deals`, `payments` and `costing_items` (verified 2026-12-05);
+  none of the six original tables has it. The repository schema defines it on
+  those four models only. AGENTS.md Section 8 also requires soft delete for
+  documents; there is no `documents` table yet.
 
 ---
 
