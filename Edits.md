@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-05 — deal/customer menus and payment details
+- **Task:** Wire deal and customer actions, add payment detail and approval, and check reserved-stage deal rendering.
+- **Changes:** Added deal detail/status/cancel menu routes, confirmation before stage changes and a disabled print action; wired customer menu view/edit routes and disabled Delete; added payment detail navigation/page and a client approval control using the existing finance-guarded action. Reused existing read-only deal/payment queries; no backend or schema changes.
+- **Reason:** Replace dead clicks with supported behavior while staying within the existing action and query contracts.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Stage-only; no commit.
+
 ### Session: 2026-12-05 — costing build diagnostic
 - **Task:** Diagnose the reported `/staff/costing` production-build failure and remove the Next.js configuration warning.
 - **Changes:** Reproduced the reported config warning: `serverActions` was configured at the unsupported top level. Moved `serverActions.bodySizeLimit` into `experimental.serverActions`, matching the installed Next.js 14.2.35 config types. The `/staff/costing` module-not-found error did not reproduce in either build run, so no route change was made.

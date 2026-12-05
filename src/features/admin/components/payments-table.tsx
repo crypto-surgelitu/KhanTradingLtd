@@ -5,10 +5,18 @@ import type { AdminPaymentRow } from "@/features/admin/queries";
 function PaymentDetails({ payment }: { payment: AdminPaymentRow }) {
   return (
     <>
-      <p className="font-heading text-small font-semibold text-ink" title={payment.id}>
-        Payment {payment.id.slice(-6).toUpperCase()}
-      </p>
-      <p className="mt-0.5 font-body text-caption text-slate">{formatDate(payment.createdAt)}</p>
+      <Link
+        href={`/staff/payments/${payment.id}`}
+        aria-label={`View payment ${payment.id.slice(-6).toUpperCase()}`}
+        className="inline-flex flex-col rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      >
+        <span className="font-heading text-small font-semibold text-ink" title={payment.id}>
+          Payment {payment.id.slice(-6).toUpperCase()}
+        </span>
+        <span className="mt-0.5 font-body text-caption text-slate">
+          {formatDate(payment.createdAt)}
+        </span>
+      </Link>
     </>
   );
 }

@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowRight,
   Banknote,
+  Eye,
   MoreVertical,
   PauseCircle,
   Printer,
@@ -104,6 +105,24 @@ export function DealHeaderActions({
             aria-label="Deal options"
             className="absolute right-0 z-30 mt-2 w-48 rounded-md bg-white py-1 shadow-lg"
           >
+            <Link
+              role="menuitem"
+              href={`/staff/deals/${dealId}`}
+              onClick={() => setMenuOpen(false)}
+              className="flex w-full items-center gap-2 px-4 py-2.5 font-body text-small text-ink transition-colors hover:bg-stone/40"
+            >
+              <Eye aria-hidden="true" className="size-5 text-slate" strokeWidth={1.5} />
+              View Details
+            </Link>
+            <Link
+              role="menuitem"
+              href={`/staff/deals/${dealId}?move=stage`}
+              onClick={() => setMenuOpen(false)}
+              className="flex w-full items-center gap-2 px-4 py-2.5 font-body text-small text-ink transition-colors hover:bg-stone/40"
+            >
+              <ArrowRight aria-hidden="true" className="size-5 text-slate" strokeWidth={1.5} />
+              Update Status
+            </Link>
             <button
               type="button"
               role="menuitem"

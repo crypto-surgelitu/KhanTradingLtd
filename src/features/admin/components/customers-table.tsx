@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Globe,
   MessageCircle,
-  MoreVertical,
   Phone,
   Plane,
   Star,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { customersFilterOptions, type CustomerRow } from "@/features/admin/mocks";
+import { CustomerActions } from "@/features/admin/components/customer-actions";
 
 // DESIGN.md Screen J customer table with per-row identity, contact,
 // attribution, activity, deals, value and tags. Renders as stacked cards on
@@ -69,13 +69,7 @@ function RowActions({ customer }: { customer: CustomerRow }) {
       >
         <MessageCircle aria-hidden="true" className="size-5" strokeWidth={1.5} />
       </a>
-      <button
-        type="button"
-        aria-label={`Actions for ${customer.name}`}
-        className="flex size-11 items-center justify-center rounded-full text-slate transition-colors hover:bg-champagne-tint hover:text-ink"
-      >
-        <MoreVertical aria-hidden="true" className="size-5" strokeWidth={1.5} />
-      </button>
+      <CustomerActions customerId={customer.id} compact />
     </div>
   );
 }

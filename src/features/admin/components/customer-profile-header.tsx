@@ -96,7 +96,7 @@ export function CustomerProfileHeader({
             >
               Edit
             </Link>
-            <CustomerActions />
+            <CustomerActions customerId={profile.customerId} />
           </div>
         </div>
 

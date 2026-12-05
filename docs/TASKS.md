@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Deal/customer menus and payment detail
+Status: Implemented the deal menu’s details, status and cancel routes; stage changes require browser confirmation, and the unsupported print action is disabled. Customer menus link to the profile/edit panel and disable Delete. Payment records link to a new detail page with finance-guarded approval; the detail page uses the existing payment and deal queries, without changing backend contracts. `VEHICLE_RESERVED` is already included by the existing pipeline query and stage mapping, so no board/query fix was required.
+Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run. Stage-only; no commit.
+
 BACKEND-READY: payment approval status + `approvePayment`
 Delivered 2026-12-05 (backend).
   `approvePayment(input)` (`src/features/admin/actions.ts`) → `{ ok: true, data: { id } }`. Guard: `checkStaff(FINANCE_ROLES)`, so `sales` cannot approve payments. One conditional `updateMany` (`id`, `deletedAt: null`, `status: PENDING_VERIFICATION`) sets `status: CONFIRMED` + `approvedAt`, so concurrent approvals cannot double-transition. Already confirmed → idempotent `{ ok: true }`; missing/soft-deleted → `NOT_FOUND`; `FAILED`/`REFUNDED` → `CONFLICT`; unknown field → `VALIDATION` (strict schema); everything else → generic `INTERNAL`.

@@ -78,7 +78,12 @@ export function MoveDealStageForm({
     event.preventDefault();
     if (pending) return;
     const data = new FormData(event.currentTarget);
+    const stage = String(data.get("stage") ?? "");
     const note = String(data.get("note") ?? "").trim();
+
+    if (!window.confirm(`Update this deal to ${stage.replaceAll("_", " ")}?`)) {
+      return;
+    }
 
     setPending(true);
     setFormError("");
@@ -87,7 +92,7 @@ export function MoveDealStageForm({
     try {
       const result = await moveDealStage(
         dealId,
-        String(data.get("stage") ?? ""),
+        stage,
         note || undefined,
       );
 
