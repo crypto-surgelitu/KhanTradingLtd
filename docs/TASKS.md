@@ -4,6 +4,13 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+NEEDS-BACKEND: Add explicit select projections to admin list queries
+Screen / component: `getAdminInventory`, `getAllEnquiries`, `getAllBookings`, and `getPayments` in `src/features/admin/queries.ts`
+Data needed: Preserve each current return contract while selecting only mapped fields. Inventory maps id, year, make, model, trim, fuel type, transmission, mileage, VIN, price, status, created date and featured; omit `description` and `images` and keep the existing empty-image presentation (`image: ''`). Enquiries map id, name, email, phone, message, vehicle id, status, created date and vehicle id/year/make/model. Bookings map id, user id, vehicle id, customer name/email/phone, date, notes, status, created date and vehicle id/year/make/model. Payments map id, deal id, amount, method, reference, note, created/updated dates and deal id/reference/stage.
+Actions needed: Add Prisma `select` objects to the four `findMany` calls and adjust mapper input types without changing exported result shapes. The frontend agent did not edit this backend-owned module; no schema change is requested.
+Permissions: backend query guards remain unchanged (`STAFF_ROLES` or `FINANCE_ROLES` as currently defined).
+Until ready: current list queries continue fetching full model rows; screens and result contracts are unchanged.
+
 FRONTEND: Reserve Vehicle form — live vehicle, consent and reservation action
 Status: Implemented. Replaced demo buyer, vehicle, lender and payment claims with real form fields and a vehicle summary loaded by the public slug. The wizard collects name, email, phone, optional viewing date, optional deposit/payment information and required Privacy Policy consent; the final step calls the existing `createReservation` action with `vehicleSlug` and consent, then displays its returned reference. No backend changes.
 Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run.

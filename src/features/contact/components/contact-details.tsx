@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
-import { LocationMap } from "@/components/map/location-map";
+import { LazyLocationMap } from "@/components/map/lazy-location-map";
 
 // DESIGN.md Screen 5 contact cards (phone, WhatsApp, email, address, hours)
 // plus the map/location block. All business details come from siteConfig.
@@ -78,7 +78,7 @@ export function ContactDetails() {
           <p className="font-body text-body text-ink">{siteConfig.address}</p>
           <p className="font-body text-small text-slate">Mombasa, Kenya</p>
         </article>
-        <LocationMap height="400px" />
+        <LazyLocationMap height="400px" />
       </div>
 
       <article className={cardClasses}>

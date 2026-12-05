@@ -6,6 +6,13 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-05 — dynamic showroom map loading
+- **Task:** Defer the Home and Contact OpenStreetMap embeds and address the requested image, font and admin-query optimizations.
+- **Changes:** Added a client-only dynamic map wrapper and switched the Home and Contact map consumers to it; marked the iframe component as a Client Component to support Next.js 14 `ssr: false`. Verified the Home slideshow already uses `next/image` with priority on its first slide and the root Jost/Inter fonts already use `display: "swap"`, so neither needed edits. Added a backend handoff for explicit `select` projections; did not edit backend query code. No design, schema, dependency or configuration changes.
+- **Reason:** Defer map rendering without importing `ssr: false` from Server Components, while preserving the existing map UI and respecting file ownership.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. Staged only; no commit. No auditors run.
+- **Next Session:** Backend agent to add the four query projections while preserving current return contracts.
+
 ### Session: 2026-12-05 11:21 — wire Reserve form to live action
 - **Task:** Replace Reserve page demo data with the updated `createReservation` contract and require consent.
 - **Changes:** Replaced the static buyer summary and payment wizard with actual buyer detail inputs, optional viewing date/deposit/payment fields, required Privacy Policy consent, submission/error handling and a reference confirmation. The route now loads the selected vehicle by its URL slug and passes real vehicle data to the summary. Removed the unused reservation mock data file. No backend changes.

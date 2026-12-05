@@ -1,5 +1,5 @@
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import { LocationMap } from "@/components/map/location-map";
+import { LazyLocationMap } from "@/components/map/lazy-location-map";
 import { buttonVariants } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
 
@@ -17,7 +17,7 @@ export function VisitUsSection() {
     <section className="bg-ivory py-14 sm:py-18 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-12">
-          <LocationMap
+          <LazyLocationMap
             height="260px"
             title="Map showing the KHANS TRADING Ltd Mombasa showroom"
           />
