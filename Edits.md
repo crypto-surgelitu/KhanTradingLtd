@@ -6,6 +6,13 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-05 10:53 — staff logout and inactivity timeout
+- **Task:** Add a staff Logout button and automatically sign out after 15 minutes of inactivity.
+- **Changes:** Added a Logout control in the admin top bar using the existing `signOutAction`; created a client inactivity wrapper that resets a 15-minute timer on mouse, keyboard, scroll and touch events; added the missing staff route layout to wrap staff pages. Updated `docs/TASKS.md`. No backend or schema changes.
+- **Reason:** Let staff sign out directly and ensure unattended staff sessions are cleared after inactivity while using the configured PIN/login redirect.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes staged only; no commit.
+- **Next Session:** None.
+
 ### Session: 2026-12-05 — map overflow, costing modal and reserve flow
 - **Task:** Apply the map figure class requirement, wire Costing add-item to the existing action, and replace Reserve page mock data.
 - **Changes:** Verified `location-map.tsx` already contains the exact requested figure class; cleared and confirmed no read-only attribute was set, so there was no content diff to make. Replaced the Costing page's inert Add Cost Item button with a modal that calls `createCostingItem`, maps validation errors, shows safe action errors, and refreshes on success. Reserve rewrite was not made: the route has a slug while the action requires a database ID, and the action contract does not accept/persist consent. Added a backend handoff to `docs/TASKS.md`. No backend source changes.

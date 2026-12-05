@@ -222,6 +222,16 @@ export function AdminShell({ children, current, topBarTitle, action }: AdminShel
                 Add vehicle
               </Link>
             )}
+            <form action={signOutAction}>
+              <button
+                type="submit"
+                aria-label="Logout"
+                className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-white/30 px-3 font-body text-small font-medium text-white transition-colors hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+              >
+                <LogOut aria-hidden="true" className="size-5" strokeWidth={1.5} />
+                <span className="hidden sm:inline">Logout</span>
+              </button>
+            </form>
             <button
               type="button"
               aria-label="Account"

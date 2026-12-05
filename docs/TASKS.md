@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Staff logout and inactivity timeout
+Status: Implemented. Added a top-bar Logout button and a shared staff-route wrapper that automatically submits the existing sign-out action after 15 minutes without mouse, keyboard, scroll or touch activity. Activity resets the timer. No backend or schema changes.
+Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run.
+
 BACKEND-READY: createCostingItem + createReservation
 Delivered 2026-12-05 (backend).
   `createCostingItemSchema` (`src/features/admin/schemas.ts`): `vehicleId` via `recordId()`, `category` one of `purchase|shipping|duty|clearing|prep`, required trimmed description (max 500), a required 2dp amount (number or string, max 12 integer digits, more than 2 decimals rejected — not rounded), and `paid` default false.
