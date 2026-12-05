@@ -16,6 +16,11 @@ Delivered 2026-12-05 (backend).
   Verification: `pnpm lint` → clean; `pnpm typecheck` → clean.
   Frontend follow-up: wire the Reserve Vehicle form (DESIGN.md Screen 6) to `createReservation`; pass the vehicle id, buyer details, and optional viewing date/deposit/method/reference. Add the consent checkbox and Turnstile before launch.
 
+FRONTEND: Map overflow + costing add-item modal; reservation blocked
+Status: The showroom map figure already has the required `overflow-hidden rounded-lg border border-stone bg-white` class. Cleared and checked its read-only attribute; no content diff was needed. Replaced the Costing page's inert Add Cost Item button with a modal wired to `createCostingItem`, including vehicle ID, category, description, amount and paid fields, inline field errors, action errors and refresh on success. No backend changes.
+Reserve rewrite: Blocked before implementation. The public route provides a slug, while `createReservation` requires a database ID and queries by ID; the existing vehicle detail DTO contains no database ID. The action also does not accept or persist consent. Added the backend handoff below; no knowingly failing submission was wired.
+Verification: `pnpm lint` passed without warnings or errors; `pnpm typecheck` passed. No auditors run.
+
 BACKEND-READY: createShipment — admin shipment creation
 Delivered 2026-12-05 (backend).
   `src/features/admin/schemas.ts`: new `createShipmentSchema` (`.strict()`). `vehicleId` uses the shared `recordId()` bound (1–64 chars, safe character set); `status` is a trimmed string (max 40) defaulting to `pending`; `origin`, `destination` and `vessel` are optional trimmed text (max 120, empty → absent); `eta` is an optional date coerced from a `YYYY-MM-DD` string (`''`/`null` → absent, invalid dates rejected); `note` is optional text (max 2000).
@@ -897,12 +902,12 @@ Actions needed: `lookupPurchase(reference, phone)` returning a masked-vehicle hi
 Permissions: public lookup; full deal data only for the verified session (Screen 6B)
 Until ready: the two-step lookup is a presentational client leaf with a `TODO(KHANS TRADING Ltd / backend)` comment; the error state, masked phone, ref and countdown are the export's designed SAMPLE state
 
-NEEDS-BACKEND: Vehicle reservation submit action
+NEEDS-BACKEND: Reserve Vehicle route ID and consent contract
 Screen / component: `src/app/(public)/vehicles/[id]/reserve/page.tsx` + `src/features/reservation/components/{reserve-form,reserve-summary}` (DESIGN.md Screen 6)
-Data needed: reservation read model for the summary card (vehicle title/specs/price, holding deposit, balance due, ref) and the buyer summary of step 1; `src/features/reservation/mocks.ts` exports the SAMPLE shapes to replace
-Actions needed: `submitReservation(input)` in `features/reservation/actions.ts` (Zod schema in `schemas.ts`): deposit method (bank_transfer | showroom | finance), proof-of-payment upload with server-side validation, lending institution + equity for finance, consent flag; rate limiting + Turnstile per AGENTS.md Section 8; also the step-1 details/edit flow and the step-3 confirmation state
-Permissions: public (authenticated-or-anonymous enquiry path; role checks inside the action)
-Until ready: presentational client leaf `reserve-form.tsx` with a `TODO(KHANS TRADING Ltd / backend)` comment at the submit boundary; bank coordinates render from `src/config/site.ts` placeholders; buyer/vehicle data are the labelled SAMPLE mock
+Data needed: A safe vehicle lookup that supplies the database `Vehicle.id` for the reservation submit. The route parameter is a public slug; `getVehicleBySlug()` returns a `VehicleDetailData` without the database ID. `createReservationSchema` requires `vehicleId`, and `createReservation()` currently calls `prisma.vehicle.findUnique({ where: { id } })`, so submitting the slug is rejected by the foreign key.
+Actions needed: Either add the database ID to the server-resolved vehicle detail DTO or make `createReservation()` resolve slug-or-ID. Add a validated consent field and persist an auditable consent record before the form is wired; DESIGN.md Section 4 requires an unchecked consent checkbox before submission, and the current action does not accept or store consent. Confirm expected handling of `viewingDate`: the schema validates it but the action does not persist it or create a booking. Keep public rate limits and add the required Turnstile protection before launch (AGENTS.md Section 8).
+Permissions: backend owns `src/features/admin/actions.ts`, `src/features/admin/schemas.ts` and the vehicle data query; frontend owns the page and reservation components.
+Until ready: do not call `createReservation()` with the route slug or imply that consent/viewing date has been recorded. The current Reserve page remains sample-backed and unwired.
 
 NEEDS-BACKEND: Extend vehicle create/update fields and draft workflow
 Screen / component: `src/app/(admin)/admin/add-vehicle/page.tsx` + `src/features/admin/components/add-vehicle-form.tsx` (DESIGN.md Section 8 Admin Screen D)

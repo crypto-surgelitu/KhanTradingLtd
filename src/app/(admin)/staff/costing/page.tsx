@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Download, Lock, PlusCircle, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Download, Lock, SlidersHorizontal } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
+import { CostingAddItemDialog } from "@/features/admin/components/costing-add-item-dialog";
 import { CostingTable } from "@/features/admin/components/costing-table";
 import { getCostingLedger } from "@/features/costing/queries";
 import { requireFinanceStaff } from '../_auth';
@@ -51,7 +52,6 @@ export default async function AdminCostingPage() {
               realized gross margins.
             </p>
           </div>
-          {/* TODO(KHANS TRADING Ltd / backend): export, origin filtering and cost-item creation are wired when the costing actions land (docs/TASKS.md). */}
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -70,13 +70,7 @@ export default async function AdminCostingPage() {
               <SlidersHorizontal aria-hidden="true" className="size-5" strokeWidth={1.5} />
               Filter Origin
             </button>
-            <button
-              type="button"
-              className="inline-flex h-11 items-center gap-2 rounded-sm bg-ink px-6 font-body text-button text-white shadow-sm transition-colors hover:bg-graphite focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:h-12"
-            >
-              <PlusCircle aria-hidden="true" className="size-5" strokeWidth={1.5} />
-              Add Cost Item
-            </button>
+            <CostingAddItemDialog />
           </div>
         </div>
       </div>

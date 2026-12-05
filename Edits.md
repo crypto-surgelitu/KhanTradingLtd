@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-05 — map overflow, costing modal and reserve flow
+- **Task:** Apply the map figure class requirement, wire Costing add-item to the existing action, and replace Reserve page mock data.
+- **Changes:** Verified `location-map.tsx` already contains the exact requested figure class; cleared and confirmed no read-only attribute was set, so there was no content diff to make. Replaced the Costing page's inert Add Cost Item button with a modal that calls `createCostingItem`, maps validation errors, shows safe action errors, and refreshes on success. Reserve rewrite was not made: the route has a slug while the action requires a database ID, and the action contract does not accept/persist consent. Added a backend handoff to `docs/TASKS.md`. No backend source changes.
+- **Reason:** Avoid a nonfunctional reservation submission or implying that consent was stored while completing the independent map and Costing work.
+- **Status:** Costing and map checks complete; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Changes staged only; no commit.
+
 ### Session: Shipment creation dialog
 - **Task:** Wire the Staff Shipments "+ New Shipment" control to the existing `createShipment` action.
 - **Changes:** Replaced the inert button with a modal form for vehicle ID, status, origin, destination, vessel, ETA and note. Displays action and field validation errors; on success resets and closes the form and refreshes the shipment list. Updated `docs/TASKS.md`; no backend or schema changes.
