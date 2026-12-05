@@ -69,14 +69,23 @@ const COLUMN_DEFS: ColumnDef[] = [
   },
 ];
 
-const SHIPMENT_INCLUDE = {
+// Board projection: only the shipment columns the card renders, plus the
+// vehicle fields needed for its title and thumbnail. `note`, timestamps and
+// the vehicle id are not read by the board.
+const SHIPMENT_CARD_SELECT = {
+  id: true,
+  status: true,
+  origin: true,
+  destination: true,
+  vessel: true,
+  eta: true,
   vehicle: {
     select: { make: true, model: true, year: true, trim: true, images: true },
   },
-} as const;
+} as const satisfies Prisma.ShipmentSelect;
 
 type ShipmentWithVehicle = Prisma.ShipmentGetPayload<{
-  include: typeof SHIPMENT_INCLUDE;
+  select: typeof SHIPMENT_CARD_SELECT;
 }>;
 
 function normalizeStatus(status: string): string {
@@ -162,7 +171,7 @@ export async function getShipmentPipeline(): Promise<ShipmentColumn[]> {
   try {
     const rows = await prisma.shipment.findMany({
       orderBy: { createdAt: 'desc' },
-      include: SHIPMENT_INCLUDE,
+      select: SHIPMENT_CARD_SELECT,
     });
 
     const columns = new Map<string, ShipmentColumn>();

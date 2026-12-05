@@ -4,6 +4,18 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: explicit select projections for admin list queries
+Delivered 2026-12-05 (backend).
+  `getAdminInventory` (`src/features/admin/queries.ts`): explicit vehicle select for id, year, make, model, trim, fuelType, transmission, mileage, vin, price, status, createdAt, featured and `images`. Dropped `description`, `features`, `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `bodyType`, `negotiable`, `newArrival`, `slug` and `updatedAt`. `images` is kept because `InventoryTable` renders a thumbnail, so the handoff's "omit images" was overridden by the verified consumer.
+  `getAllEnquiries`: explicit select for id, name, email, phone, message, vehicleId, status, createdAt and vehicle id/year/make/model. No scalar was dropped — the model has no extra columns — but the projection is now explicit and the vehicle relation stays narrow.
+  `getAllBookings`: explicit select for id, userId, vehicleId, customerName, customerEmail, customerPhone, date, notes, status, createdAt and vehicle id/year/make/model. No scalar was dropped (the model has no extra columns).
+  `getPayments`: explicit select for id, dealId, amount, method, reference, note, createdAt, updatedAt and deal id/reference/stage. Dropped `deletedAt` (already filtered in `where`).
+  `getCostingLedger` (`src/features/costing/queries.ts`): explicit vehicle select for id, year, make, model, trim, vin, price, status, createdAt, `images` (thumbnail) and the non-deleted `costingItems.amount` join. Dropped `description`, `features`, `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `bodyType`, `negotiable`, `newArrival`, `slug` and `updatedAt`.
+  `getShipmentPipeline` (`src/features/shipments/queries.ts`): explicit shipment select for id, status, origin, destination, vessel, eta and vehicle make/model/year/trim/`images` (thumbnail). Dropped shipment `note`, `createdAt`/`updatedAt` and `vehicleId`.
+  `getShipmentStats` and `getDashboardStats`: unchanged — both are `count()` queries with no row payload to trim.
+  Filters, sort order, pagination, guards and exported result shapes are unchanged.
+  Verification: `pnpm typecheck` → clean; `pnpm lint` → clean.
+
 NEEDS-BACKEND: Inventory row actions
 Screen / component: `src/features/admin/components/inventory-table.tsx` and the existing edit route at `src/app/(admin)/staff/vehicles/[id]/edit/page.tsx`
 Data needed: The edit route currently renders the shared `editVehicle` SAMPLE record and does not resolve its `[id]` route parameter. Admin actions currently export neither `updateVehicle` nor `deleteVehicle`.

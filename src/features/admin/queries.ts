@@ -286,6 +286,23 @@ export type AdminEnquiriesResult = {
   limit: number;
 };
 
+// List projection: only the columns the enquiries table and the dashboard
+// strip read. The model has no updatedAt column; this mirrors the exported
+// row contract.
+const ENQUIRY_ROW_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  message: true,
+  vehicleId: true,
+  status: true,
+  createdAt: true,
+  vehicle: {
+    select: { id: true, year: true, make: true, model: true },
+  },
+} satisfies Prisma.EnquirySelect;
+
 /**
  * Paginated enquiries, newest first (DESIGN.md Section 8, Admin Screen E).
  * The `enquiries` table has no soft-delete column — AGENTS.md Section 8
@@ -317,11 +334,7 @@ export async function getAllEnquiries(
         skip: (safePage - 1) * safeLimit,
         take: safeLimit,
         orderBy: { createdAt: 'desc' },
-        include: {
-          vehicle: {
-            select: { id: true, year: true, make: true, model: true },
-          },
-        },
+        select: ENQUIRY_ROW_SELECT,
       }),
       prisma.enquiry.count(),
     ]);
@@ -369,6 +382,24 @@ export type AdminBookingsResult = {
   limit: number;
 };
 
+// List projection: only the columns the viewings table and the dashboard
+// strip read. The `bookings` model has no updatedAt column.
+const BOOKING_ROW_SELECT = {
+  id: true,
+  userId: true,
+  vehicleId: true,
+  customerName: true,
+  customerEmail: true,
+  customerPhone: true,
+  date: true,
+  notes: true,
+  status: true,
+  createdAt: true,
+  vehicle: {
+    select: { id: true, year: true, make: true, model: true },
+  },
+} satisfies Prisma.BookingSelect;
+
 /**
  * Paginated bookings, most recent booking date first (DESIGN.md Section 8,
  * Admin Screen I). The `bookings` table has no soft-delete column (same
@@ -399,11 +430,7 @@ export async function getAllBookings(
         skip: (safePage - 1) * safeLimit,
         take: safeLimit,
         orderBy: { date: 'desc' },
-        include: {
-          vehicle: {
-            select: { id: true, year: true, make: true, model: true },
-          },
-        },
+        select: BOOKING_ROW_SELECT,
       }),
       prisma.booking.count(),
     ]);
@@ -587,7 +614,31 @@ function countLabel(
   return `${value} ${count === 1 ? singular : plural}`;
 }
 
-function mapInventoryRow(vehicle: Vehicle): InventoryRow {
+// List projection: the inventory table renders a thumbnail, so `images` is
+// kept. `description`, `features` and the specification/flag columns the list
+// never reads stay out of the payload.
+const INVENTORY_VEHICLE_SELECT = {
+  id: true,
+  year: true,
+  make: true,
+  model: true,
+  trim: true,
+  fuelType: true,
+  transmission: true,
+  mileage: true,
+  vin: true,
+  price: true,
+  status: true,
+  createdAt: true,
+  featured: true,
+  images: true,
+} satisfies Prisma.VehicleSelect;
+
+type InventoryVehicle = Prisma.VehicleGetPayload<{
+  select: typeof INVENTORY_VEHICLE_SELECT;
+}>;
+
+function mapInventoryRow(vehicle: InventoryVehicle): InventoryRow {
   const mileageLabel =
     vehicle.mileage === null
       ? 'Mileage not recorded'
@@ -698,6 +749,7 @@ export async function getAdminInventory(
         orderBy,
         skip: (safePage - 1) * safeLimit,
         take: safeLimit,
+        select: INVENTORY_VEHICLE_SELECT,
       }),
       prisma.vehicle.count({ where }),
       prisma.vehicle.count({ where: { status: 'AVAILABLE' } }),
@@ -803,6 +855,21 @@ export type AdminPaymentsResult = {
   limit: number;
 };
 
+// List projection: only the columns the payments table reads. `deletedAt` is
+// filtered in `where` and never returned; the deal relation is trimmed to the
+// reference/stage the row renders.
+const PAYMENT_ROW_SELECT = {
+  id: true,
+  dealId: true,
+  amount: true,
+  method: true,
+  reference: true,
+  note: true,
+  createdAt: true,
+  updatedAt: true,
+  deal: { select: { id: true, reference: true, stage: true } },
+} satisfies Prisma.PaymentSelect;
+
 /**
  * Paginated payments ledger, newest first. Rows are soft-deleted payments
  * excluded, and `amount` / timestamps are serialized (Decimal → number,
@@ -839,9 +906,7 @@ export async function getPayments(
         skip: (safePage - 1) * safeLimit,
         take: safeLimit,
         orderBy: { createdAt: 'desc' },
-        include: {
-          deal: { select: { id: true, reference: true, stage: true } },
-        },
+        select: PAYMENT_ROW_SELECT,
       }),
       prisma.payment.count({ where }),
     ]);

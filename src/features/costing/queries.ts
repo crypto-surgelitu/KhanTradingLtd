@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { VehicleStatus as DbVehicleStatus } from '@prisma/client';
+import type { Prisma, VehicleStatus as DbVehicleStatus } from '@prisma/client';
 import type {
   CostingLineItem,
   CostingMarginTone,
@@ -86,6 +86,26 @@ function vehicleTitle(vehicle: {
   return `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.trim ? ` ${vehicle.trim}` : ''}`;
 }
 
+// List projection: the ledger row renders the vehicle thumbnail, so `images`
+// is kept. `description`, `features` and the specification columns the table
+// never reads stay out of the payload; only cost amounts are joined.
+const COSTING_LEDGER_VEHICLE_SELECT = {
+  id: true,
+  year: true,
+  make: true,
+  model: true,
+  trim: true,
+  vin: true,
+  price: true,
+  status: true,
+  createdAt: true,
+  images: true,
+  costingItems: {
+    where: { deletedAt: null },
+    select: { amount: true },
+  },
+} satisfies Prisma.VehicleSelect;
+
 /**
  * The costing ledger — one row per vehicle that has at least one live cost
  * item, shaped exactly like `CostingRow` in `src/features/admin/mocks.ts`.
@@ -102,12 +122,7 @@ export async function getCostingLedger(): Promise<CostingRow[]> {
     const vehicles = await prisma.vehicle.findMany({
       where: { costingItems: { some: { deletedAt: null } } },
       orderBy: { createdAt: 'desc' },
-      include: {
-        costingItems: {
-          where: { deletedAt: null },
-          select: { amount: true },
-        },
-      },
+      select: COSTING_LEDGER_VEHICLE_SELECT,
     });
 
     return vehicles.map((vehicle) => {
