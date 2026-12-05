@@ -4,6 +4,10 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+FRONTEND: Wire business settings form
+Status: The staff settings page now loads `getSettings()` and renders editable business fields with project/schema defaults when no row is available. The form submits through the existing `saveSettings` action and displays action validation errors or a success status. No backend changes.
+Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run. Stage-only; no commit.
+
 BACKEND-READY: business settings
 Delivered 2026-12-05 (backend).
   `getSettings()` (`src/features/admin/queries.ts`) → `BusinessSettings | null` (single row, `updatedAt` as an ISO string). Read guard: finance staff (`FINANCE_ROLES`), matching the existing `/staff/settings` page guard.

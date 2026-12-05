@@ -6,6 +6,12 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 
 ## Frontend Agent Edits
 
+### Session: 2026-12-05 — wire business settings
+- **Task:** Populate the staff settings form from `getSettings()` and persist edits through `saveSettings`.
+- **Changes:** Replaced the disconnected settings placeholder with a server-loaded business settings form. Added a client form leaf for the action submission, schema validation feedback, and success status; empty/missing settings use existing site placeholders and schema defaults. No backend changes.
+- **Reason:** Connect the settings screen to the existing settings read/write contracts without changing its page structure or design tokens.
+- **Status:** Implemented; `pnpm lint` and `pnpm typecheck` passed. No auditors run. Stage-only; no commit.
+
 ### Session: 2026-12-05 — deal/customer menus and payment details
 - **Task:** Wire deal and customer actions, add payment detail and approval, and check reserved-stage deal rendering.
 - **Changes:** Added deal detail/status/cancel menu routes, confirmation before stage changes and a disabled print action; wired customer menu view/edit routes and disabled Delete; added payment detail navigation/page and a client approval control using the existing finance-guarded action. Reused existing read-only deal/payment queries; no backend or schema changes.

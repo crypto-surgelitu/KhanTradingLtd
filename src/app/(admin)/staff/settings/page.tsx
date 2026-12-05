@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/layout/admin-shell";
+import { BusinessSettingsForm } from "@/features/admin/components/business-settings-form";
+import { getSettings } from "@/features/admin/queries";
 import { siteConfig } from "@/config/site";
 import { requireFinanceStaff } from '../_auth';
 
@@ -12,11 +14,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Settings data is not connected on this screen yet; present that state
-// instead of showing sample system and dealership values.
-
 export default async function AdminSettingsPage() {
   await requireFinanceStaff();
+  const settings = await getSettings();
 
   return (
     <AdminShell current="/staff/settings">
@@ -36,17 +36,14 @@ export default async function AdminSettingsPage() {
       </div>
 
       <section
-        aria-label="Settings configuration status"
+        aria-labelledby="settings-heading"
         className="rounded-md border border-stone bg-white p-6 shadow-sm md:p-8"
       >
         <p className="font-body text-eyebrow uppercase text-champagne-dark">{siteConfig.name}</p>
-        <h1 className="mt-2 font-heading text-h1 lg:text-h1-lg">System Settings</h1>
-        <div className="mt-6 rounded-sm border border-stone bg-ivory p-4">
-          <p className="font-body text-small font-semibold text-ink">Configuration pending</p>
-          <p className="mt-1 font-body text-small text-slate">
-            Settings data and controls are not connected on this screen yet.
-          </p>
-        </div>
+        <h1 id="settings-heading" className="mt-2 font-heading text-h1 lg:text-h1-lg">
+          System Settings
+        </h1>
+        <BusinessSettingsForm settings={settings} />
       </section>
     </AdminShell>
   );
