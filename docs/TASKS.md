@@ -1029,3 +1029,9 @@ Schemas changed: LoginState + initialLoginState in src/app/(admin)/admin/login/s
 Migrations: none (auth lives in Supabase Auth)
 Docs updated: backend-audit.md, security-audit.md (2026-12-01 Phase 2 sections)
 Breaking changes: none. Notes: seed via `node --env-file=.env.local src/scripts/seed-admin.ts` (requires SEED_ADMIN_PASSWORD); role vocabulary still pending owner ruling (DECISIONS.md 2026-12-01)
+
+FRONTEND COMPLETE: Accessibility semantics and keyboard behavior
+Owner: frontend | Status: done
+Scope: Added the root skip link/main targets, named admin and public data tables, form required/error associations, one h1 on each route, reduced-motion handling, and focus trapping/Escape/focus return for custom dialogs.
+Backend handoff: none
+Verification: `pnpm lint` and `pnpm typecheck` passed.

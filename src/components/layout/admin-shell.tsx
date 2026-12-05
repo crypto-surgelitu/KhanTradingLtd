@@ -242,7 +242,7 @@ export function AdminShell({ children, current, topBarTitle, action }: AdminShel
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">{children}</main>
+        <main id="main-content" className="flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">{children}</main>
       </div>
     </div>
   );

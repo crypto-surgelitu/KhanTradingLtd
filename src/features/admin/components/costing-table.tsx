@@ -22,7 +22,7 @@ export function CostingTable({ rows }: { rows: CostingRow[] }) {
       className="overflow-hidden rounded-md border border-stone bg-white shadow-sm"
     >
       <div className="overflow-x-auto">
-        <table className="w-full text-left">
+        <table aria-label="Vehicle costing ledger" className="w-full text-left">
           <caption className="sr-only">
             Vehicle costing ledger with landed cost, asking price and margin per stock unit
           </caption>

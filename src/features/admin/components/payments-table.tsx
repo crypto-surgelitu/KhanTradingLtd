@@ -41,7 +41,7 @@ export function PaymentsTable({ payments }: { payments: AdminPaymentRow[] }) {
   return (
     <div className="rounded-md border border-stone bg-white shadow-sm">
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full border-collapse text-left">
+        <table aria-label="Payment records" className="w-full border-collapse text-left">
           <thead>
             <tr className="bg-ivory font-body text-eyebrow uppercase text-slate">
               <th scope="col" className="px-6 py-3.5">Payment &amp; Date</th>
@@ -54,9 +54,9 @@ export function PaymentsTable({ payments }: { payments: AdminPaymentRow[] }) {
           <tbody className="divide-y divide-stone font-body text-small">
             {payments.map((payment) => (
               <tr key={payment.id} className="transition-colors hover:bg-ivory">
-                <td className="px-6 py-4">
+                <th scope="row" className="px-6 py-4 text-left font-normal">
                   <PaymentDetails payment={payment} />
-                </td>
+                </th>
                 <td className="px-4 py-4">
                   <DealDetails payment={payment} />
                 </td>

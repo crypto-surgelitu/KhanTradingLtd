@@ -8,7 +8,13 @@ import { Button } from "@/components/ui/button";
 // visitor opts in. This is the single interactive leaf for the contact form;
 // the form itself stays a Server Component.
 
-export function ConsentGate({ children }: { children?: ReactNode }) {
+export function ConsentGate({
+  children,
+  error,
+}: {
+  children?: ReactNode;
+  error?: string;
+}) {
   const [agreed, setAgreed] = useState(false);
 
   return (
@@ -22,6 +28,9 @@ export function ConsentGate({ children }: { children?: ReactNode }) {
           name="consent"
           type="checkbox"
           required
+          aria-required="true"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "contact-consent-error" : undefined}
           checked={agreed}
           onChange={(event) => setAgreed(event.target.checked)}
           className="mt-1 size-4 rounded border-stone accent-ink"
@@ -37,6 +46,11 @@ export function ConsentGate({ children }: { children?: ReactNode }) {
           .
         </span>
       </label>
+      {error ? (
+        <p id="contact-consent-error" className="font-body text-small text-danger">
+          {error}
+        </p>
+      ) : null}
       {children}
       <Button
         type="submit"

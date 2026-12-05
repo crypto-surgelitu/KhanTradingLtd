@@ -40,7 +40,7 @@ export default async function StaffAccessPage({
   const gateVerified = await verifyGateToken(cookies().get(GATE_COOKIE)?.value, ip);
 
   return (
-    <main className="flex min-h-screen flex-col bg-ivory">
+    <main id="main-content" className="flex min-h-screen flex-col bg-ivory">
       <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
         <Image
           src="/brand/logo-black.png"

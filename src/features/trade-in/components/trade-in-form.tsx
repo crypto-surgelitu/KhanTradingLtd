@@ -423,6 +423,7 @@ export function TradeInForm() {
               id="veh-make"
               name="make"
               required
+              aria-required="true"
               defaultValue=""
               aria-invalid={fieldErrors.vehicleMake?.length ? true : undefined}
               aria-describedby={fieldErrors.vehicleMake?.length ? "veh-make-error" : undefined}
@@ -439,6 +440,7 @@ export function TradeInForm() {
               name="model"
               type="text"
               required
+              aria-required="true"
               placeholder="e.g. Land Cruiser Prado TX-L"
               aria-invalid={fieldErrors.vehicleModel?.length ? true : undefined}
               aria-describedby={fieldErrors.vehicleModel?.length ? "veh-model-error" : undefined}
@@ -452,6 +454,7 @@ export function TradeInForm() {
               id="veh-year"
               name="year"
               required
+              aria-required="true"
               defaultValue=""
               aria-invalid={fieldErrors.vehicleYear?.length ? true : undefined}
               aria-describedby={fieldErrors.vehicleYear?.length ? "veh-year-error" : undefined}
@@ -469,6 +472,7 @@ export function TradeInForm() {
                 name="mileage_km"
                 type="text"
                 required
+                aria-required="true"
                 inputMode="numeric"
                 placeholder="44,500"
                 aria-invalid={fieldErrors.mileage?.length ? true : undefined}
@@ -517,7 +521,7 @@ export function TradeInForm() {
           <legend className={labelClasses}>Vehicle Condition Rating *</legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="flex cursor-pointer items-start gap-3 rounded-md border border-stone bg-white p-3 transition-colors has-[:checked]:border-ink has-[:checked]:bg-ivory">
-              <input type="radio" name="condition" value="flawless" defaultChecked className="mt-1 size-4 accent-ink" />
+              <input type="radio" name="condition" value="flawless" required defaultChecked className="mt-1 size-4 accent-ink" />
               <span>
                 <span className="block font-body text-small font-medium text-ink">Excellent / Flawless</span>
                 <span className="block font-body text-caption text-slate">Original paint, full service history, no accidents.</span>
@@ -549,7 +553,7 @@ export function TradeInForm() {
 
         <div>
           <label className={labelClasses} htmlFor="logbook-status">Registration &amp; Logbook Status *</label>
-          <select id="logbook-status" name="logbook_status" required defaultValue="in_hand" className={`${inputClasses} cursor-pointer`}>
+          <select id="logbook-status" name="logbook_status" required aria-required="true" defaultValue="in_hand" className={`${inputClasses} cursor-pointer`}>
             <OptionList options={tradeInLogbookStatuses} />
           </select>
         </div>
@@ -677,6 +681,7 @@ export function TradeInForm() {
               name="owner_name"
               type="text"
               required
+              aria-required="true"
               placeholder="David Kariuki"
               aria-invalid={fieldErrors.name?.length ? true : undefined}
               aria-describedby={fieldErrors.name?.length ? "owner-name-error" : undefined}
@@ -691,6 +696,7 @@ export function TradeInForm() {
               name="owner_phone"
               type="tel"
               required
+              aria-required="true"
               placeholder="+254 700 000 000"
               aria-invalid={fieldErrors.phone?.length ? true : undefined}
               aria-describedby={fieldErrors.phone?.length ? "owner-phone-error" : undefined}
@@ -705,6 +711,7 @@ export function TradeInForm() {
               name="owner_email"
               type="email"
               required
+              aria-required="true"
               placeholder="david.kariuki@domain.com"
               aria-invalid={fieldErrors.email?.length ? true : undefined}
               aria-describedby={fieldErrors.email?.length ? "owner-email-error" : undefined}
@@ -740,6 +747,7 @@ export function TradeInForm() {
             name="consent"
             type="checkbox"
             required
+            aria-required="true"
             checked={agreed}
             onChange={(event) => setAgreed(event.target.checked)}
             aria-invalid={fieldErrors.consent?.length ? true : undefined}

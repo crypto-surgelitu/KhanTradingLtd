@@ -63,7 +63,7 @@ export function CustomerProfileHeader({
             </span>
             <div className="flex flex-col gap-1">
               <p className="flex flex-wrap items-center gap-2">
-                <span className="font-heading text-h2 lg:text-h2-lg">{profile.name}</span>
+                <h1 className="font-heading text-h2 lg:text-h2-lg">{profile.name}</h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-champagne-tint px-2.5 py-1 font-body text-caption font-medium text-champagne-dark">
                   <Star aria-hidden="true" className="size-4" strokeWidth={1.5} />
                   {profile.tier}

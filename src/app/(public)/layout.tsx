@@ -27,7 +27,7 @@ export default async function PublicLayout({
   return (
     <ToastProvider>
       <SiteHeader catalog={catalog.items} popular={popular.items} />
-      <main className="overflow-x-hidden motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-design">
+      <main id="main-content" className="overflow-x-hidden motion-safe:transition-opacity motion-safe:duration-300 motion-safe:ease-design">
         <ScrollRevealObserver />
         {children}
         <ActivityNotification />

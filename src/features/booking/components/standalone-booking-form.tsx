@@ -533,6 +533,7 @@ export function StandaloneBookingForm({
                 type="text"
                 autoComplete="name"
                 required
+                aria-required="true"
                 aria-invalid={fieldErrors.name?.length ? true : undefined}
                 aria-describedby={fieldErrors.name?.length ? "standalone-name-error" : undefined}
                 placeholder="e.g. David Mwangi Kariuki"
@@ -557,6 +558,7 @@ export function StandaloneBookingForm({
                   type="tel"
                   autoComplete="tel"
                   required
+                  aria-required="true"
                   aria-invalid={fieldErrors.phone?.length ? true : undefined}
                   aria-describedby={fieldErrors.phone?.length ? "standalone-phone-error" : undefined}
                   placeholder="712 345 678"
@@ -579,6 +581,7 @@ export function StandaloneBookingForm({
                 type="email"
                 autoComplete="email"
                 required
+                aria-required="true"
                 aria-invalid={fieldErrors.email?.length ? true : undefined}
                 aria-describedby={fieldErrors.email?.length ? "standalone-email-error" : undefined}
                 placeholder="name@domain.co.ke"
@@ -639,6 +642,7 @@ export function StandaloneBookingForm({
               name="consent"
               type="checkbox"
               required
+              aria-required="true"
               checked={agreed}
               onChange={(event) => setAgreed(event.target.checked)}
               aria-invalid={fieldErrors.consent?.length ? true : undefined}

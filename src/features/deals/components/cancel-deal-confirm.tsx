@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, XCircle } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cancelDeal } from "@/features/deals/actions";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 
 // DESIGN.md Section 4 confirm dialog (the inventory-delete-dialog.tsx
 // pattern): "Cancel Deal" from the deal header overflow opens this dialog
@@ -20,6 +21,7 @@ export function CancelDealConfirm({ dealId }: { dealId: string }) {
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState("");
   const dealHref = `/staff/deals/${dealId}`;
+  const dialogRef = useDialogFocus<HTMLDivElement>(true, () => router.push(dealHref));
 
   async function handleCancel() {
     if (pending) return;
@@ -53,9 +55,11 @@ export function CancelDealConfirm({ dealId }: { dealId: string }) {
         className="absolute inset-0 bg-ink/50"
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cancel-deal-dialog-title"
+        tabIndex={-1}
         className="relative w-full max-w-md rounded-lg bg-white p-6 shadow-lg"
       >
         <div className="flex items-start justify-between gap-4">

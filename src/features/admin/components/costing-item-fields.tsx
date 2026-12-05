@@ -38,6 +38,7 @@ export function CostingItemFields({
           name="vehicleId"
           type="text"
           required
+          aria-required="true"
           aria-invalid={fieldErrors.vehicleId?.length ? true : undefined}
           aria-describedby={
             fieldErrors.vehicleId?.length ? "costing-vehicle-id-error" : undefined
@@ -61,6 +62,7 @@ export function CostingItemFields({
           id="costing-category"
           name="category"
           required
+          aria-required="true"
           aria-invalid={fieldErrors.category?.length ? true : undefined}
           aria-describedby={
             fieldErrors.category?.length ? "costing-category-error" : undefined
@@ -91,6 +93,7 @@ export function CostingItemFields({
           name="description"
           type="text"
           required
+          aria-required="true"
           aria-invalid={fieldErrors.description?.length ? true : undefined}
           aria-describedby={
             fieldErrors.description?.length
@@ -120,6 +123,7 @@ export function CostingItemFields({
           step="0.01"
           inputMode="decimal"
           required
+          aria-required="true"
           aria-invalid={fieldErrors.amount?.length ? true : undefined}
           aria-describedby={
             fieldErrors.amount?.length ? "costing-amount-error" : undefined

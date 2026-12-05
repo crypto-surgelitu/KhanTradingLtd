@@ -39,7 +39,7 @@ export function VehicleSpecs({ vehicle }: { vehicle: VehicleDetailData }) {
       <div className="overflow-hidden rounded-md bg-white shadow-sm">
         <div className="grid grid-cols-1 divide-y divide-stone md:grid-cols-2 md:divide-y-0">
           {columns.map((column, columnIndex) => (
-            <table key={columnIndex} className="w-full border-collapse">
+            <table key={columnIndex} aria-label={`Vehicle specifications, column ${columnIndex + 1}`} className="w-full border-collapse">
               <tbody>
                 {column.map((row, rowIndex) => (
                   <tr key={row.label} className={rowIndex % 2 === 0 ? "bg-white" : "bg-ivory"}>

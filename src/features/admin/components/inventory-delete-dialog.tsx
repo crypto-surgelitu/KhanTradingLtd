@@ -3,6 +3,7 @@
 import { Trash2, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { BadgeCheck, Lightbulb } from "lucide-react";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 
 // DESIGN.md Screen C deletion dialog: the hazard notice with the safer
 // "Mark as sold" alternative. Opened from the inventory bulk bar; rendered
@@ -21,6 +22,8 @@ export function InventoryDeleteDialog({
   vehicleRef,
   onClose,
 }: InventoryDeleteDialogProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, onClose);
+
   if (!open) return null;
 
   return (
@@ -32,9 +35,11 @@ export function InventoryDeleteDialog({
         className="absolute inset-0 bg-ink/50"
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-dialog-title"
+        tabIndex={-1}
         className="relative w-full max-w-md rounded-lg bg-white p-6 shadow-lg"
       >
         <div className="flex items-start justify-between gap-4">

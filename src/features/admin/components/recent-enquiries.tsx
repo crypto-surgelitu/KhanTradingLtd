@@ -16,7 +16,7 @@ export function RecentEnquiries({ rows }: { rows: EnquiryRow[] }) {
       />
 
       <div className="overflow-x-auto rounded-md border border-stone bg-white">
-        <table className="w-full text-left">
+        <table aria-label="Recent enquiries" className="w-full text-left">
           <thead>
             <tr className="border-b border-stone">
               <th scope="col" className="px-4 py-3 font-body text-small font-medium text-slate">

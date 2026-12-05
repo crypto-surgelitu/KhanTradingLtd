@@ -25,7 +25,7 @@ const labelClasses = "mb-2 block font-body text-small font-medium text-ink";
 
 // Schema fields annotated inline; any other backend field error (consent,
 // vehicleId) is surfaced in the banner so no message is lost.
-const INLINE_FIELDS = ["name", "phone", "email", "message"];
+const INLINE_FIELDS = ["name", "phone", "email", "message", "consent"];
 
 type FieldErrors = Record<string, string[]>;
 
@@ -145,6 +145,7 @@ export function ContactForm() {
                   type="text"
                   autoComplete="name"
                   required
+                  aria-required="true"
                   aria-invalid={fieldErrors.name?.length ? true : undefined}
                   aria-describedby={
                     fieldErrors.name?.length ? "contact-name-error" : undefined
@@ -168,6 +169,7 @@ export function ContactForm() {
                   type="tel"
                   autoComplete="tel"
                   required
+                  aria-required="true"
                   aria-invalid={fieldErrors.phone?.length ? true : undefined}
                   aria-describedby={
                     fieldErrors.phone?.length ? "contact-phone-error" : undefined
@@ -254,7 +256,7 @@ export function ContactForm() {
               </div>
             </div>
 
-            <ConsentGate>
+            <ConsentGate error={fieldErrors.consent?.[0]}>
               <TurnstileWidget
                 ref={turnstileRef}
                 onChange={setTurnstileToken}

@@ -370,6 +370,7 @@ export function BookingForm() {
               type="text"
               autoComplete="name"
               required
+              aria-required="true"
               aria-invalid={fieldErrors.name?.length ? true : undefined}
               aria-describedby={fieldErrors.name?.length ? "booking-name-error" : undefined}
               className={`${inputClasses}${fieldErrors.name?.length ? " border-danger" : ""}`}
@@ -387,6 +388,7 @@ export function BookingForm() {
                 type="tel"
                 autoComplete="tel"
                 required
+                aria-required="true"
                 aria-invalid={fieldErrors.phone?.length ? true : undefined}
                 aria-describedby={fieldErrors.phone?.length ? "booking-phone-error" : undefined}
                 className={`${inputClasses} pr-12${fieldErrors.phone?.length ? " border-danger" : ""}`}
@@ -444,6 +446,7 @@ export function BookingForm() {
           name="consent"
           type="checkbox"
           required
+          aria-required="true"
           checked={agreed}
           onChange={(event) => setAgreed(event.target.checked)}
           aria-invalid={fieldErrors.consent?.length ? true : undefined}

@@ -96,10 +96,12 @@ function SelectField({
         <select
           id={id}
           name={name}
+          required={required}
           defaultValue={
             defaultValue ??
             (typeof options[0] === "string" ? options[0] : options[0]?.value)
           }
+          aria-required={required}
           aria-invalid={fieldMessages?.length ? true : undefined}
           aria-describedby={fieldMessages?.length ? errorId : undefined}
           className={`${inputClasses} appearance-none pr-10${fieldMessages?.length ? " border-danger" : ""}`}
@@ -557,6 +559,7 @@ export function AddVehicleForm() {
               name="model"
               type="text"
               required
+              aria-required="true"
               aria-invalid={fieldErrors.model?.length ? true : undefined}
               aria-describedby={fieldErrors.model?.length ? "vehicle-model-error" : undefined}
               className={fieldClass("model", fieldErrors)}

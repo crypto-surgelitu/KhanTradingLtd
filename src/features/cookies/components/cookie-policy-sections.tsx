@@ -235,7 +235,7 @@ export function CookiePolicySections() {
 
       <PolicySection id="section-03" number="03" title="Cookie Categories & Audit">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-md text-left">
+          <table aria-label="Cookie policy categories" className="w-full min-w-md text-left">
           <caption className="sr-only">
             Cookie categories with their purpose and duration
           </caption>

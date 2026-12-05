@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, PlusCircle, X } from "lucide-react";
 import { createCostingItem } from "@/features/admin/actions";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import {
   CostingItemFields,
   type CostingFieldErrors,
@@ -18,22 +19,14 @@ export function CostingAddItemDialog() {
   const vehicleInputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    vehicleInputRef.current?.focus();
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !pending) setOpen(false);
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, pending]);
-
   function closeDialog() {
     if (pending) return;
     setOpen(false);
     setFormError("");
     setFieldErrors({});
   }
+
+  const dialogRef = useDialogFocus(open, closeDialog, vehicleInputRef);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -90,9 +83,11 @@ export function CostingAddItemDialog() {
             className="fixed inset-0 bg-ink/50"
           />
           <section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="costing-add-item-title"
+            tabIndex={-1}
             className="relative my-auto max-h-[calc(100vh-2rem)] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-6 shadow-lg sm:p-8"
           >
             <div className="mb-6 flex items-start justify-between gap-4">

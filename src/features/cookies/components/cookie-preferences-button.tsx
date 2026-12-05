@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { BarChart3, Lock, SlidersHorizontal, Target, X } from "lucide-react";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 
 // DESIGN.md Section 6, Screen 12B — the export's "Cookie Preferences" modal,
 // opened by the two "Manage Preferences" triggers on the Cookie Policy page.
@@ -50,15 +51,7 @@ export function CookiePreferencesButton({
   const [analytics, setAnalytics] = useState(true);
   const [marketing, setMarketing] = useState(false);
   const dialogId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, () => setOpen(false));
 
   return (
     <>
@@ -77,9 +70,11 @@ export function CookiePreferencesButton({
       {open ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/50 p-4 sm:p-6">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogId}
+            tabIndex={-1}
             className="my-8 w-full max-w-2xl overflow-hidden rounded-lg bg-white shadow-lg"
           >
             <div className="flex items-start justify-between gap-4 p-6 sm:p-8">

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Menu, Phone, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 
 type MobileNavProps = {
   navLinks: Array<{ href: string; label: string }>;
@@ -15,15 +16,7 @@ type MobileNavProps = {
 // price), a primary contact button, and contact details at the bottom.
 export function MobileNav({ navLinks }: MobileNavProps) {
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, () => setOpen(false));
 
   return (
     <>
@@ -39,9 +32,11 @@ export function MobileNav({ navLinks }: MobileNavProps) {
 
       {open ? (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Site menu"
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-ink text-white"
         >
           <div className="flex h-16 items-center justify-between px-4">

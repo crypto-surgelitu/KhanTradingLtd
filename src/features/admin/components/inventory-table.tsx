@@ -16,7 +16,7 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
       {/* TODO(KHANS TRADING Ltd / backend): bulk actions (Mark as sold,
           Feature, Delete) submit here once the inventory actions land —
           see docs/TASKS.md. Selection state is uncontrolled until then. */}
-      <table className="w-full min-w-4xl text-left">
+      <table aria-label="Vehicle inventory" className="w-full min-w-4xl text-left">
         <thead>
           <tr className="border-b border-stone">
             <th scope="col" className="px-4 py-3 font-body text-small font-medium text-slate">
@@ -87,12 +87,12 @@ export function InventoryTable({ rows }: { rows: InventoryRow[] }) {
                   ) : null}
                 </div>
               </td>
-              <td className="px-4 py-4">
+              <th scope="row" className="px-4 py-4 text-left font-normal">
                 <p className="font-body text-small font-medium text-ink">{row.title}</p>
                 <p className="font-body text-caption text-slate">
                   {row.specs} <span aria-hidden="true">•</span> {row.reg}
                 </p>
-              </td>
+              </th>
               <td className="px-4 py-4">
                 <p className="font-heading text-price tabular-nums text-ink">{row.price}</p>
                 <p className="font-body text-caption text-mist">{row.dutyNote}</p>

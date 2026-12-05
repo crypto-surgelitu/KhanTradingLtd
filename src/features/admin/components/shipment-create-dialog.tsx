@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createShipment } from "@/features/admin/actions";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 
 const inputClasses =
   "h-11 w-full rounded-sm border border-stone bg-white px-3 font-body text-small text-ink shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -38,22 +39,14 @@ export function ShipmentCreateDialog() {
   const vehicleInputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    vehicleInputRef.current?.focus();
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !pending) setOpen(false);
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, pending]);
-
   function closeDialog() {
     if (pending) return;
     setOpen(false);
     setFormError("");
     setFieldErrors({});
   }
+
+  const dialogRef = useDialogFocus(open, closeDialog, vehicleInputRef);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -112,9 +105,11 @@ export function ShipmentCreateDialog() {
             className="fixed inset-0 bg-ink/50"
           />
           <section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="shipment-create-title"
+            tabIndex={-1}
             className="relative my-auto max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-lg sm:p-8"
           >
             <div className="mb-6 flex items-start justify-between gap-4">
@@ -182,6 +177,7 @@ export function ShipmentCreateDialog() {
                         name={name}
                         type="text"
                         required={required}
+                        aria-required={required}
                         defaultValue={name === "status" ? "pending" : ""}
                         aria-invalid={messages?.length ? true : undefined}
                         aria-describedby={messages?.length ? errorId : undefined}

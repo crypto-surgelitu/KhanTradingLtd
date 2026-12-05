@@ -147,7 +147,7 @@ export function CustomersTable({
     <section aria-label="Customer directory" className="pb-14 sm:pb-18 lg:pb-24">
       {/* Desktop/tablet semantic table */}
       <div className="hidden overflow-x-auto rounded-md border border-stone bg-white md:block">
-        <table className="w-full min-w-5xl text-left">
+        <table aria-label="Customer directory" className="w-full min-w-5xl text-left">
           <thead>
             <tr className="border-b border-stone">
               {[
@@ -169,9 +169,9 @@ export function CustomersTable({
           <tbody>
             {rows.map((customer) => (
               <tr key={customer.id} className="border-b border-stone last:border-0">
-                <td className="px-4 py-4">
+                <th scope="row" className="px-4 py-4 text-left font-normal">
                   <CustomerIdentity customer={customer} />
-                </td>
+                </th>
                 <td className="px-4 py-4">
                   <p className="font-body text-small text-ink">{customer.phone}</p>
                   <p className="flex items-center gap-2 font-body text-caption text-mist">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,7 @@ import { ArrowRight, Search, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { StatusBadge, type VehicleStatus } from "@/components/shared/status-badge";
 import { formatCurrency } from "@/lib/format";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 
 // TODO(vehicles-search): replace client-side filtering over mock vehicle arrays
 // with a debounced server query / server action against src/features/vehicles/queries.ts
@@ -43,24 +44,7 @@ export function HeaderSearchModal({ dark = false, catalog = [], popular = [] }: 
   const inputId = useId();
   const titleId = useId();
   const router = useRouter();
-
-  useEffect(() => {
-    if (!open) return;
-    const focusTimer = window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 10);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, () => setOpen(false), inputRef);
 
   const trimmedQuery = query.trim();
 
@@ -113,9 +97,11 @@ export function HeaderSearchModal({ dark = false, catalog = [], popular = [] }: 
 
       {open ? (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/50 p-4 pt-16 sm:p-6 sm:pt-20"
           onClick={(event) => {
             if (event.target === event.currentTarget) {

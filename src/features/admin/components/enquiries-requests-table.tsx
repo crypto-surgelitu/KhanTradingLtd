@@ -29,7 +29,7 @@ export function EnquiriesRequestsTable() {
   return (
     <div className="overflow-hidden rounded-md border border-stone bg-white shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-max min-w-full text-left">
+        <table aria-label="Vehicle requests" className="w-max min-w-full text-left">
           <thead>
             <tr className="border-b border-stone bg-ivory">
               <th scope="col" className={thClasses}>

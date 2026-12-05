@@ -62,7 +62,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${jost.variable} ${inter.variable}`}>
-      <body>{children}</body>
+      <body>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-white focus:px-4 focus:py-3 focus:font-body focus:text-small focus:font-semibold focus:text-ink focus:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          Skip to main content
+        </a>
+        {children}
+      </body>
     </html>
   );
 }

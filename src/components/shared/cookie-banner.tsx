@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 
 const preferenceRows = [
   { id: "necessary", label: "Necessary", description: "Required for the site to work.", locked: true },
@@ -19,15 +20,7 @@ export function CookieBanner() {
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
-
-  useEffect(() => {
-    if (!preferencesOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPreferencesOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [preferencesOpen]);
+  const dialogRef = useDialogFocus<HTMLDivElement>(preferencesOpen, () => setPreferencesOpen(false));
 
   if (!visible) return null;
 
@@ -56,9 +49,11 @@ export function CookieBanner() {
       {preferencesOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="cookie-preferences-title"
+            tabIndex={-1}
             className="w-full max-w-banner rounded-lg bg-white p-6 shadow-lg"
           >
             <div className="mb-4 flex items-start justify-between gap-4">

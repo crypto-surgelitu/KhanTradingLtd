@@ -22,7 +22,7 @@ export function ShipmentListTable({ rows }: { rows: ShipmentListRow[] }) {
   return (
     <section aria-label="Shipments list" className="overflow-hidden rounded-md border border-stone bg-white shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full text-left">
+        <table aria-label="Shipment list" className="w-full text-left">
           <caption className="sr-only">
             Shipments pipeline list with reference, vehicle, carrier, origin, ETA and stage
           </caption>

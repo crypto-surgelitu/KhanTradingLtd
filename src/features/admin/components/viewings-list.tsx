@@ -33,7 +33,7 @@ export function ViewingsList({
         {bookings.length} {bookings.length === 1 ? "booking" : "bookings"}
       </p>
       <div className="overflow-x-auto rounded-md border border-stone bg-white">
-        <table className="w-full text-left">
+        <table aria-label="Viewing appointments" className="w-full text-left">
           <thead>
             <tr className="border-b border-stone bg-ivory">
               <th scope="col" className="px-4 py-3 font-body text-small font-medium text-slate">

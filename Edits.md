@@ -1028,3 +1028,10 @@ Session documentation for both agents. Each agent ONLY reads and writes to its o
 - **Reason:** [Why these changes were made — link to ARCHITECTURE.md or task]
 - **Status:** [Completed | Partial | Blocked]
 - **Next Session:** [What needs to happen next, where to pick up]
+
+### Session: 2026-12-05 12:39
+- **Task:** Improve accessibility semantics and keyboard behavior (frontend).
+- **Changes:** Added skip-to-content targets, completed page-level h1 coverage, labelled tables and row headers, linked inline field errors and required-state semantics, added a shared dialog focus/keyboard hook, and honored reduced-motion preferences.
+- **Reason:** Accessibility improvements requested without backend or design changes; contrast issues are reported only.
+- **Status:** Completed. `pnpm lint` and `pnpm typecheck` passed. No auditor was invoked.
+- **Next Session:** Owner may review the report-only contrast findings and visually verify responsive focus presentation.

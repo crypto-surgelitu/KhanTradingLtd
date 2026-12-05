@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { FilterCheckboxGroup } from "@/features/vehicles/components/filter-checkbox-group";
 import {
   formatMillions,
@@ -419,17 +420,7 @@ export function VehicleFilterSidebar({
 }: VehicleFilterSidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawerTitleId = useId();
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileOpen(false);
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [mobileOpen]);
+  const dialogRef = useDialogFocus<HTMLDivElement>(mobileOpen, () => setMobileOpen(false));
 
   const activeFilterCount =
     (filters.q ? 1 : 0) +
@@ -480,9 +471,11 @@ export function VehicleFilterSidebar({
       {/* Mobile full-height bottom-sheet drawer (DESIGN.md Section 4 & 10) */}
       {mobileOpen ? (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby={drawerTitleId}
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/50 lg:hidden"
           onClick={(event) => {
             if (event.target === event.currentTarget) {

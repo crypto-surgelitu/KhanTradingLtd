@@ -39,7 +39,7 @@ export function EnquiriesListTable({ rows, headingColumnLabel }: EnquiriesListTa
 
   return (
     <div className="overflow-x-auto rounded-md border border-stone bg-white shadow-sm">
-      <table className="w-max min-w-full text-left">
+      <table aria-label="Enquiries and reservations" className="w-max min-w-full text-left">
         <thead>
           <tr className="border-b border-stone bg-ivory">
             <th scope="col" className={thClasses}>
@@ -71,7 +71,7 @@ export function EnquiriesListTable({ rows, headingColumnLabel }: EnquiriesListTa
             return (
               <Fragment key={row.id}>
                 <tr className="transition-colors hover:bg-ivory/60">
-                <td className="px-4 py-3.5 align-top">
+                <th scope="row" className="px-4 py-3.5 text-left align-top font-normal">
                   <div className="flex items-start gap-3">
                     <span
                       aria-hidden="true"
@@ -84,7 +84,7 @@ export function EnquiriesListTable({ rows, headingColumnLabel }: EnquiriesListTa
                       <p className="mt-0.5 font-body text-caption text-slate">{row.phone}</p>
                     </div>
                   </div>
-                </td>
+                </th>
                 <td className="max-w-xs px-4 py-3.5 align-top">
                   <p className="font-medium text-ink">{row.heading}</p>
                   <p className="mt-0.5 line-clamp-1 font-body text-caption text-slate">
