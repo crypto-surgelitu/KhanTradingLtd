@@ -4,6 +4,16 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: business settings
+Delivered 2026-12-05 (backend).
+  `getSettings()` (`src/features/admin/queries.ts`) → `BusinessSettings | null` (single row, `updatedAt` as an ISO string). Read guard: finance staff (`FINANCE_ROLES`), matching the existing `/staff/settings` page guard.
+  `saveSettings(input)` (`src/features/admin/actions.ts`) → `{ ok: true, data: { id } }`. Guard: `SETTINGS_ROLES` (`ADMIN`, `owner`, `manager`), so `accounts` and `sales` cannot change business configuration.
+  Schemas changed: `saveSettingsSchema` + `DATE_FORMATS` (`src/features/admin/schemas.ts`). Fields: `businessName`, `phone`, `whatsapp`, `email`, `address`, `city`, `country`, `currency` (3-letter code, default `KES`), `timezone` (IANA, default `Africa/Nairobi`), `dateFormat` (`DD/MM/YYYY` | `MM/DD/YYYY` | `YYYY-MM-DD`, default `DD/MM/YYYY`), `notifyEnquiries` / `notifyBookings` / `notifyReservations` (default `true`). Strict; contact fields accept the bracketed placeholders.
+  Migration: `supabase/migrations/20261205110454_add_settings.sql` — creates `settings`, seeds one row (fixed id `00000000-0000-0000-0000-000000000001`, KHANS TRADING Ltd, Mombasa, Kenya, placeholder contact values), enables RLS with zero policies. **Applied live and recorded** as version `20261205110454`.
+  Docs updated: DATABASE.md (Section 2.2), API.md.
+  Breaking changes: none.
+  Frontend note: `/staff/settings` still renders its not-connected state; wire the form to `getSettings()` / `saveSettings()` when it is built.
+
 FRONTEND: Deal/customer menus and payment detail
 Status: Implemented the deal menu’s details, status and cancel routes; stage changes require browser confirmation, and the unsupported print action is disabled. Customer menus link to the profile/edit panel and disable Delete. Payment records link to a new detail page with finance-guarded approval; the detail page uses the existing payment and deal queries, without changing backend contracts. `VEHICLE_RESERVED` is already included by the existing pipeline query and stage mapping, so no board/query fix was required.
 Verification: `pnpm lint` and `pnpm typecheck` passed. No auditors run. Stage-only; no commit.

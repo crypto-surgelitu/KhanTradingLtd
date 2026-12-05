@@ -85,13 +85,14 @@ running it is a remote-database change that needs the owner's approval
 
 ## 2. Table access (verified 2026-12-02 against the live project)
 
-- **Eleven tables exist in the live database (verified 2026-12-05):** the six
+- **Twelve tables exist in the live database (verified 2026-12-05):** the six
   original tables (`users`, `vehicles`, `saved_vehicles`, `bookings`,
   `enquiries`, `sell_submissions`) plus `customers`, `deals`, `payments`,
-  `costing_items` and `shipments`. The Phase 5a check (2026-12-02) found only
-  the first six; the newer five were verified with `information_schema.tables`
-  on 2026-12-05. Nothing else from DESIGN.md Section 7 (documents, financing,
-  viewings, vehicle requests, data requests, updates) exists yet.
+  `costing_items`, `shipments` and `settings`. The Phase 5a check (2026-12-02)
+  found only the first six; the newer six were verified with
+  `information_schema.tables` on 2026-12-05. Nothing else from DESIGN.md
+  Section 7 (documents, financing, viewings, vehicle requests, data requests,
+  updates) exists yet.
 - **The repository schema matches the live database (Phase 7b):**
   `prisma/schema.prisma` models `Customer` (`customers`) and `Deal` (`deals`)
   plus their enums, and `supabase/migrations/
@@ -108,7 +109,7 @@ running it is a remote-database change that needs the owner's approval
   `supabase_migrations.schema_migrations`. All eight are nullable or have
   database defaults, so `createVehicle` keeps working before and after the
   migration (it sends the new columns only when a value is present).
-- **RLS is enabled on all eleven tables and there are zero policies on any of
+- **RLS is enabled on all twelve tables and there are zero policies on any of
   them** (verified with `pg_class.relrowsecurity` / `pg_policies` on
   2026-12-05). With RLS on and no policy, the `anon` and `authenticated`
   Supabase paths are default-deny: the public site cannot read `vehicles`
@@ -170,10 +171,40 @@ so payment approval records `approvedAt` but not who approved it.
 
 ---
 
+## 2.2 Single-row business settings (applied 2026-12-05)
+
+`prisma/schema.prisma` models `Settings` (`settings`) and
+`supabase/migrations/20261205110454_add_settings.sql` creates it. **Applied**
+and recorded as version `20261205110454`. The migration seeds exactly one row
+with the fixed id `00000000-0000-0000-0000-000000000001`, so `saveSettings`
+(`src/features/admin/actions.ts`) can upsert the same row without a
+read-then-create race. Contact fields are seeded with the same bracketed
+placeholders as `src/config/site.ts`; the owner replaces them through the
+settings screen (AGENTS.md Section 2).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `TEXT` primary key | Fixed seeded id, not a generated uuid, so the row is addressable |
+| `businessName`, `phone`, `whatsapp`, `email`, `address`, `city`, `country` | `TEXT NOT NULL` | Contact details; defaults use placeholders |
+| `currency` | `TEXT NOT NULL` | Default `KES`; validated as a 3-letter code by `saveSettingsSchema` |
+| `timezone` | `TEXT NOT NULL` | Default `Africa/Nairobi`; validated as an IANA zone |
+| `dateFormat` | `TEXT NOT NULL` | Default `DD/MM/YYYY`; one of `DD/MM/YYYY`, `MM/DD/YYYY`, `YYYY-MM-DD` |
+| `notifyEnquiries`, `notifyBookings`, `notifyReservations` | `BOOLEAN NOT NULL` | All default `true` |
+| `createdAt`, `updatedAt` | `TIMESTAMP(3) NOT NULL` | `updatedAt` is written by Prisma `@updatedAt` |
+
+RLS is enabled with zero policies (default deny). Reads go through
+`getSettings()` (finance staff, matching the settings screen guard); writes go
+through `saveSettings()`, which is restricted to `owner`, `manager` and the
+seeded `ADMIN` role (DESIGN.md Section 7.4). There is no soft delete: this is
+configuration, not a financial or customer record.
+
+---
+
 ## 3. Migration log
 
 | Date | File | Change | Applied |
 |---|---|---|---|
+| 2026-12-05 | `20261205110454_add_settings.sql` | Creates `settings` (single row, fixed id) with business contact details, `currency` default `KES`, `timezone` default `Africa/Nairobi`, `dateFormat` default `DD/MM/YYYY` and three notification booleans default `true`; seeds the KHANS TRADING Ltd row with placeholder contact values; enables RLS with no policies. Idempotent. | **Yes** — applied 2026-12-05 via Supabase tooling and recorded as version `20261205110454`; table, columns and seed row verified live |
 | 2026-12-05 | `20261205103156_add_payment_status.sql` | Adds the `PaymentStatus` enum (`PENDING_VERIFICATION`, `CONFIRMED`, `FAILED`, `REFUNDED`), `payments.status` (NOT NULL, default `PENDING_VERIFICATION`), `payments.approvedAt` and the `payments_status_idx` index. Idempotent. | **Yes** — applied 2026-12-05 via Supabase tooling and recorded as version `20261205103156`; verified columns, enum values and index live |
 | 2026-12-04 | `20261204151700_add_vehicle_extra_fields.sql` | Adds `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `negotiable`, `newArrival`, `features` to `vehicles`; single atomic `ALTER TABLE`, `IF NOT EXISTS` so it is safe to re-run | Objects verified live 2026-12-05; file not recorded in `supabase_migrations.schema_migrations` |
 | 2026-12-04 | `20261204120000_add_payment_costing_shipment.sql` | Creates `payments`, `costing_items` and `shipments`; FK + lookup indexes; RLS enabled with zero policies (default deny); `deletedAt` on payments and costing items | Objects verified live 2026-12-05; file not recorded in `supabase_migrations.schema_migrations` |

@@ -9,6 +9,7 @@ import type {
   EnquiryStatus,
   PaymentStatus,
   Prisma,
+  Settings,
   Vehicle,
   VehicleStatus as DbVehicleStatus,
 } from '@prisma/client';
@@ -934,5 +935,52 @@ export async function getPayments(
     };
   } catch {
     return empty();
+  }
+}
+
+// Single-row business settings (DESIGN.md Admin Screen F; prisma/schema.prisma
+// model Settings). `updatedAt` is serialized because the settings form is a
+// client component (same convention as AdminPaymentRow). Contact values may
+// still be the bracketed placeholders from src/config/site.ts until the owner
+// supplies real details (AGENTS.md Section 2).
+export type BusinessSettings = Omit<Settings, 'createdAt' | 'updatedAt'> & {
+  updatedAt: string;
+};
+
+/**
+ * Returns the single settings row. `saveSettings` is owner/manager-only, but
+ * reads match the screen guard (`/staff/settings` requires finance staff), so
+ * `FINANCE_ROLES` is accepted here. A missing row, an unauthorized caller and
+ * a database failure all degrade to `null` rather than throwing; callers
+ * render the not-configured state.
+ */
+export async function getSettings(): Promise<BusinessSettings | null> {
+  const staff = await checkStaff(FINANCE_ROLES);
+  if (!staff.ok) return null;
+
+  try {
+    const row = await prisma.settings.findFirst();
+
+    if (!row) return null;
+
+    return {
+      id: row.id,
+      businessName: row.businessName,
+      phone: row.phone,
+      whatsapp: row.whatsapp,
+      email: row.email,
+      address: row.address,
+      city: row.city,
+      country: row.country,
+      currency: row.currency,
+      timezone: row.timezone,
+      dateFormat: row.dateFormat,
+      notifyEnquiries: row.notifyEnquiries,
+      notifyBookings: row.notifyBookings,
+      notifyReservations: row.notifyReservations,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  } catch {
+    return null;
   }
 }

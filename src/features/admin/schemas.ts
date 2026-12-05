@@ -408,3 +408,91 @@ export const createReservationSchema = z
   .strict();
 
 export type CreateReservationInput = z.infer<typeof createReservationSchema>;
+
+// Contract for the admin Settings screen -> the single row in `settings`
+// (prisma/schema.prisma; DESIGN.md Admin Screen F). Business contact values
+// may remain as bracketed placeholders until the owner supplies real details
+// (AGENTS.md Section 2), so the format checks accept a placeholder token as
+// well as a real value. Currency, time zone and date format are constrained
+// here so the stored row is always usable by the formatters.
+const PLACEHOLDER_TOKEN = /^\[[^\]\r\n]{1,60}\]$/;
+
+const settingsText = (message: string, max: number) =>
+  z
+    .string({ required_error: message })
+    .trim()
+    .min(1, message)
+    .max(max, `Please use ${max} characters or fewer.`);
+
+const settingsPhone = (message: string) =>
+  z
+    .string({ required_error: message })
+    .trim()
+    .min(7, message)
+    .max(30, 'Please use 30 characters or fewer for a phone number.')
+    .refine(
+      (value) =>
+        PLACEHOLDER_TOKEN.test(value) ||
+        /^[+()\d][\d+()\s.-]{5,29}$/.test(value),
+      message,
+    );
+
+const settingsEmail = z
+  .string({ required_error: 'Enter an email address.' })
+  .trim()
+  .min(1, 'Enter an email address.')
+  .max(254, 'Please use 254 characters or fewer for the email address.')
+  .refine(
+    (value) =>
+      PLACEHOLDER_TOKEN.test(value) ||
+      z.string().email().safeParse(value).success,
+    'Enter a valid email address.',
+  )
+  .transform((value) =>
+    PLACEHOLDER_TOKEN.test(value) ? value : value.toLowerCase(),
+  );
+
+const isValidTimeZone = (value: string): boolean => {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const DATE_FORMATS = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'] as const;
+
+export const saveSettingsSchema = z
+  .object({
+    businessName: settingsText('Enter the business name.', 120),
+    phone: settingsPhone('Enter a valid phone number.'),
+    whatsapp: settingsPhone('Enter a valid WhatsApp number.'),
+    email: settingsEmail,
+    address: settingsText('Enter the business address.', 200),
+    city: settingsText('Enter the city.', 80),
+    country: settingsText('Enter the country.', 80),
+    currency: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code, for example KES.')
+      .default('KES'),
+    timezone: z
+      .string()
+      .trim()
+      .min(1, 'Choose a time zone.')
+      .max(64, 'Please use 64 characters or fewer for the time zone.')
+      .refine(
+        isValidTimeZone,
+        'Use a valid IANA time zone, for example Africa/Nairobi.',
+      )
+      .default('Africa/Nairobi'),
+    dateFormat: z.enum(DATE_FORMATS).default('DD/MM/YYYY'),
+    notifyEnquiries: z.boolean().default(true),
+    notifyBookings: z.boolean().default(true),
+    notifyReservations: z.boolean().default(true),
+  })
+  .strict();
+
+export type SaveSettingsInput = z.infer<typeof saveSettingsSchema>;

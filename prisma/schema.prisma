@@ -351,3 +351,28 @@ model Shipment {
   @@index([createdAt])
   @@map("shipments")
 }
+
+// Single-row business settings (DESIGN.md Admin Screen F). The row is
+// seeded by supabase/migrations with the fixed id
+// 00000000-0000-0000-0000-000000000001 so saveSettings can upsert it
+// atomically. Currency is the display ISO code; money is never stored here.
+model Settings {
+  id                 String   @id @default(uuid())
+  businessName       String
+  phone              String
+  whatsapp           String
+  email              String
+  address            String
+  city               String
+  country            String
+  currency           String   @default("KES")
+  timezone           String   @default("Africa/Nairobi")
+  dateFormat         String   @default("DD/MM/YYYY")
+  notifyEnquiries    Boolean  @default(true)
+  notifyBookings     Boolean  @default(true)
+  notifyReservations Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("settings")
+}

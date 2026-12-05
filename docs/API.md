@@ -213,6 +213,7 @@ is `SOLD`) instead of a foreign-key exception.
 | `createShipment(input)` | `src/features/admin/actions.ts` | `checkStaff(STAFF_ROLES)` |
 | `createCostingItem(input)` | `src/features/admin/actions.ts` | `checkStaff(FINANCE_ROLES)` |
 | `approvePayment(input)` | `src/features/admin/actions.ts` | `checkStaff(FINANCE_ROLES)` |
+| `saveSettings(input)` | `src/features/admin/actions.ts` | `checkStaff(SETTINGS_ROLES)` |
 
 `createVehicle` validates with `createVehicleSchema` (`src/features/admin/schemas.ts`), generates a unique URL slug (`YYYY-make-model`, numeric suffix on collision), writes `price` as a 2dp value into `numeric(14,2)`, and returns `{ ok: true, data: { id, slug } }`. A duplicate VIN returns `CONFLICT`; no Prisma error text is returned.
 
@@ -222,11 +223,15 @@ is `SOLD`) instead of a foreign-key exception.
 
 `approvePayment` validates with `approvePaymentSchema` (`src/features/admin/schemas.ts`): `{ paymentId }`, where `paymentId` is an opaque record id (`recordId`, the same convention as the other admin actions). It performs one conditional update — `id`, `deletedAt: null` and `status: PENDING_VERIFICATION` — setting `status: CONFIRMED` and `approvedAt`, so two concurrent approvals cannot both transition the row. An already-confirmed row returns `{ ok: true, data: { id } }` (idempotent); a missing or soft-deleted row returns `NOT_FOUND`; `FAILED` / `REFUNDED` rows return `CONFLICT`. Status values follow DESIGN.md Section 7 (`PENDING_VERIFICATION`, `CONFIRMED`, `FAILED`, `REFUNDED`) and live in the `PaymentStatus` enum added by `20261205103156_add_payment_status.sql`. The guard is `FINANCE_ROLES`, so `sales` cannot approve payments. `approvedAt` records when; the audit-log table required by AGENTS.md Section 8 (who, before and after) is still open. `getPayments` now also returns `status` on each `AdminPaymentRow`.
 
+`saveSettings` validates with `saveSettingsSchema` (`src/features/admin/schemas.ts`): business contact fields, `currency` (3-letter code, default `KES`), `timezone` (validated IANA zone, default `Africa/Nairobi`), `dateFormat` (one of `DD/MM/YYYY`, `MM/DD/YYYY`, `YYYY-MM-DD`) and three notification booleans defaulting to `true`. Contact values may stay as bracketed placeholders until the owner supplies real details (AGENTS.md Section 2); the format checks accept a placeholder token. It upserts the single `settings` row at the seeded fixed id and returns `{ ok: true, data: { id } }`. The guard is `SETTINGS_ROLES` (`ADMIN`, `owner`, `manager`; DESIGN.md Section 7.4) — `accounts` and `sales` cannot change business configuration. Unknown fields are rejected by the strict schema.
+
 ### Admin read queries
 
 `listEnquiries(params)`, `getEnquiryStatusCounts()` (`src/features/contact/queries.ts`);
 `listSellSubmissions(params)`, `getSellStatusCounts()` (`src/features/trade-in/queries.ts`);
-`listBookings(params)`, `getBookingCalendar(from, to)` (`src/features/booking/queries.ts`).
+`listBookings(params)`, `getBookingCalendar(from, to)` (`src/features/booking/queries.ts`);
+`getSettings()` (`src/features/admin/queries.ts`) returns the single settings
+row (or `null`) and requires finance staff, matching the settings screen guard.
 Each calls `checkStaff()` itself (AGENTS.md Section 8: middleware is never the
 only gate) and returns ISO-8601 strings rather than `Date` objects.
 

@@ -15,7 +15,7 @@ import {
   type ActionError,
   type ActionResult,
 } from '@/server/action-contract';
-import { checkStaff, FINANCE_ROLES, STAFF_ROLES } from '@/server/auth/guards';
+import { checkStaff, FINANCE_ROLES, STAFF_ROLES, type Role } from '@/server/auth/guards';
 import { isRecordNotFoundError } from '@/server/prisma-errors';
 import { checkRateLimit, getClientIp } from '@/server/security/rate-limit';
 import {
@@ -24,6 +24,7 @@ import {
   createReservationSchema,
   createShipmentSchema,
   createVehicleSchema,
+  saveSettingsSchema,
   type CreateVehicleInput,
 } from './schemas';
 
@@ -50,6 +51,8 @@ const COSTING_SAVE_FAILED =
   'The costing item could not be saved. Please try again.';
 const PAYMENT_APPROVE_FAILED =
   'The payment could not be approved. Please try again.';
+const SETTINGS_SAVE_FAILED =
+  'The settings could not be saved. Please try again.';
 const RESERVATION_FAILED =
   'The reservation could not be created. Please try again.';
 const RESERVATION_UNAVAILABLE = 'That vehicle is no longer available.';
@@ -654,6 +657,53 @@ export async function createReservation(
     return {
       ok: false,
       error: { code: 'INTERNAL', message: RESERVATION_FAILED },
+    };
+  }
+}
+
+// Seeded by supabase/migrations/20261205110454_add_settings.sql. The fixed id
+// lets saveSettings upsert exactly one row without a read-then-create race.
+const SETTINGS_ID = '00000000-0000-0000-0000-000000000001';
+
+// Owner, Manager and the seeded ADMIN role (DESIGN.md Section 7.4: Settings is
+// a system screen; Accounts and Sales do not configure the business).
+const SETTINGS_ROLES: readonly Role[] = ['ADMIN', 'owner', 'manager'];
+
+/**
+ * Saves the single settings row (DESIGN.md Admin Screen F). Upsert on the
+ * seeded fixed id so the first save after a fresh migration and every later
+ * save take the same code path.
+ */
+export async function saveSettings(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  const staff = await checkStaff(SETTINGS_ROLES);
+
+  if (!staff.ok) {
+    return { ok: false, error: staff.error };
+  }
+
+  const parsed = saveSettingsSchema.safeParse(toActionInput(input));
+
+  if (!parsed.success) {
+    return { ok: false, error: validationError(parsed.error) };
+  }
+
+  const data = parsed.data;
+
+  try {
+    const saved = await prisma.settings.upsert({
+      where: { id: SETTINGS_ID },
+      create: { id: SETTINGS_ID, ...data },
+      update: data,
+      select: { id: true },
+    });
+
+    return { ok: true, data: saved };
+  } catch {
+    return {
+      ok: false,
+      error: { code: 'INTERNAL', message: SETTINGS_SAVE_FAILED },
     };
   }
 }
