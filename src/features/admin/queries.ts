@@ -7,6 +7,7 @@ import type {
   DealStage,
   Enquiry,
   EnquiryStatus,
+  PaymentStatus,
   Prisma,
   Vehicle,
   VehicleStatus as DbVehicleStatus,
@@ -837,6 +838,8 @@ export type AdminPaymentRow = {
   /** Decimal serialized to a number for the server/client boundary. */
   amount: number;
   method: string;
+  /** DESIGN.md Section 7 status; approvePayment moves it to CONFIRMED. */
+  status: PaymentStatus;
   reference: string | null;
   note: string | null;
   createdAt: string;
@@ -863,6 +866,7 @@ const PAYMENT_ROW_SELECT = {
   dealId: true,
   amount: true,
   method: true,
+  status: true,
   reference: true,
   note: true,
   createdAt: true,
@@ -917,6 +921,7 @@ export async function getPayments(
         dealId: payment.dealId,
         amount: Number(payment.amount),
         method: payment.method,
+        status: payment.status,
         reference: payment.reference,
         note: payment.note,
         createdAt: payment.createdAt.toISOString(),

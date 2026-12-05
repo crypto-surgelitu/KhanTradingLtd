@@ -220,6 +220,15 @@ enum DealStage {
   COMPLETED
 }
 
+// DESIGN.md Section 7 Payment.status. approvePayment moves a payment from
+// PENDING_VERIFICATION to CONFIRMED (src/features/admin/actions.ts).
+enum PaymentStatus {
+  PENDING_VERIFICATION
+  CONFIRMED
+  FAILED
+  REFUNDED
+}
+
 model Customer {
   id                String          @id @default(cuid())
   name              String
@@ -271,12 +280,14 @@ model Deal {
 // Payments, costing and shipments (Phase 3; DESIGN.md Sections 7, 7.2, 7.3).
 //
 // Added 2026-12-04. The matching migration is
-// supabase/migrations/20261204120000_add_payment_costing_shipment.sql and is
-// NOT applied to the live project until the owner approves it (the same
-// posture as 20261202220500_add_customers_and_deals.sql, which this file
-// depends on through the payments foreign key). prisma generate still
-// produces the client from this schema, so the data path is ready the moment
-// the migration lands.
+// supabase/migrations/20261204120000_add_payment_costing_shipment.sql; the
+// table is present in the live project (verified 2026-12-05), though the
+// earlier migration files are not all recorded in
+// supabase_migrations.schema_migrations.
+//
+// status + approvedAt were added 2026-12-05 by
+// supabase/migrations/20261205103156_add_payment_status.sql (applied live) and
+// are used by approvePayment in src/features/admin/actions.ts.
 //
 // Money is Decimal(14,2), never a float (AGENTS.md Section 8); tables are
 // snake_case through @@map, matching every other model. Payment and
@@ -284,35 +295,38 @@ model Deal {
 // ---------------------------------------------------------------------------
 
 model Payment {
-  id        String    @id @default(cuid())
-  dealId    String
-  amount    Decimal   @db.Decimal(14, 2)
-  method    String // "bank_transfer", "cash", "mobile_money"
-  reference String? // transaction ref
-  note      String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id         String        @id @default(cuid())
+  dealId     String
+  amount     Decimal       @db.Decimal(14, 2)
+  method     String // "bank_transfer", "cash", "mobile_money"
+  reference  String? // transaction ref
+  note       String?
+  status     PaymentStatus @default(PENDING_VERIFICATION)
+  approvedAt DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  deletedAt  DateTime?
 
-  deal      Deal      @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Restrict)
 
   @@index([dealId])
   @@index([createdAt])
+  @@index([status])
   @@map("payments")
 }
 
 model CostingItem {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   vehicleId   String
   category    String // "purchase", "shipping", "duty", "clearing", "prep"
   description String
-  amount      Decimal  @db.Decimal(14, 2)
-  paid        Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  amount      Decimal   @db.Decimal(14, 2)
+  paid        Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
-  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
 
   @@index([vehicleId])
   @@map("costing_items")
@@ -330,7 +344,7 @@ model Shipment {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  vehicle     Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
 
   @@index([vehicleId])
   @@index([status])

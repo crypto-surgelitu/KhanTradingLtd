@@ -85,29 +85,29 @@ running it is a remote-database change that needs the owner's approval
 
 ## 2. Table access (verified 2026-12-02 against the live project)
 
-- **Six tables exist in the live database:** `users`, `vehicles`,
-  `saved_vehicles`, `bookings`, `enquiries`, `sell_submissions`. Verified with
-  `information_schema.tables` on the live project. Nothing else from
-  DESIGN.md Section 7 (deals, documents, payments, financing, customers,
-  viewings, vehicle requests, cost items, shipments, data requests, updates)
-  exists yet.
-- **The repository schema is ahead of the live database (Phase 7b):**
-  `prisma/schema.prisma` now models `Customer` (`customers`) and `Deal`
-  (`deals`) plus their enums, and `supabase/migrations/
-  20261202220500_add_customers_and_deals.sql` creates them. **Not applied
-  yet** — owner approval required (Section 3 log). Until it is applied, the
-  Phase 7b queries in `src/features/deals/queries.ts` and
-  `src/features/customers/queries.ts` degrade to their honest empty states
-  (the Prisma calls fail and are caught).
-- **Vehicle extra fields (Phase 9A):** `prisma/schema.prisma` now models
+- **Eleven tables exist in the live database (verified 2026-12-05):** the six
+  original tables (`users`, `vehicles`, `saved_vehicles`, `bookings`,
+  `enquiries`, `sell_submissions`) plus `customers`, `deals`, `payments`,
+  `costing_items` and `shipments`. The Phase 5a check (2026-12-02) found only
+  the first six; the newer five were verified with `information_schema.tables`
+  on 2026-12-05. Nothing else from DESIGN.md Section 7 (documents, financing,
+  viewings, vehicle requests, data requests, updates) exists yet.
+- **The repository schema matches the live database (Phase 7b):**
+  `prisma/schema.prisma` models `Customer` (`customers`) and `Deal` (`deals`)
+  plus their enums, and `supabase/migrations/
+  20261202220500_add_customers_and_deals.sql` created them. **Applied**
+  (recorded in `supabase_migrations.schema_migrations`; verified 2026-12-05).
+  The Phase 7b queries in `src/features/deals/queries.ts` and
+  `src/features/customers/queries.ts` therefore return live rows.
+- **Vehicle extra fields (Phase 9A):** `prisma/schema.prisma` models
   `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `negotiable`,
   `newArrival` and `features` on `Vehicle`, and
   `supabase/migrations/20261204151700_add_vehicle_extra_fields.sql` adds the
-  columns. **Not verified as applied**: a direct `prisma db execute` attempt
-  hung on the live connection and was stopped, so the owner must apply the
-  file and confirm the eight columns. All eight are nullable or have database
-  defaults, so `createVehicle` keeps working before and after the migration
-  (it sends the new columns only when a value is present).
+  columns. **All eight verified present in the live `vehicles` table on
+  2026-12-05**, though the file is not recorded in
+  `supabase_migrations.schema_migrations`. All eight are nullable or have
+  database defaults, so `createVehicle` keeps working before and after the
+  migration (it sends the new columns only when a value is present).
 - **RLS is enabled on all six and there are zero policies on any of them**
   (verified with `pg_class.relrowsecurity` / `pg_policies`). With RLS on and no
   policy, the `anon` and `authenticated` Supabase paths are default-deny: the
@@ -130,19 +130,24 @@ running it is a remote-database change that needs the owner's approval
 
 ---
 
-## 2.1 Payments, costing and shipments (Phase 3 — schema + migration, not applied)
+## 2.1 Payments, costing and shipments (Phase 3 — applied 2026-12-05)
 
 Added 2026-12-04. `prisma/schema.prisma` models `Payment` (`payments`),
 `CostingItem` (`costing_items`) and `Shipment` (`shipments`);
 `supabase/migrations/20261204120000_add_payment_costing_shipment.sql` creates
-them. **Not applied**: the live database still holds only the six Phase 5a
-tables (Section 2), and `payments.dealId` references `deals`, which the
-unapplied `20261202220500_add_customers_and_deals.sql` creates. That migration
-must be applied first or the foreign key fails.
+them. **Applied**: all three tables exist in the live project (verified
+2026-12-05). The file itself is not recorded in
+`supabase_migrations.schema_migrations`, so a future `supabase db push` would
+re-run it; it is not written with `IF NOT EXISTS` guards, so repair the ledger
+or mark it applied before pushing.
+
+`payments.status` (`PaymentStatus`) and `payments.approvedAt` were added
+2026-12-05 by `supabase/migrations/20261205103156_add_payment_status.sql`
+(applied and recorded; see Section 3).
 
 | Table | Key columns | Foreign key | Indexes |
 |---|---|---|---|
-| `payments` | `id`, `dealId`, `amount DECIMAL(14,2)`, `method`, `reference`, `note`, `createdAt`, `updatedAt`, `deletedAt` | `dealId -> deals(id)` ON DELETE RESTRICT | `dealId`, `createdAt` |
+| `payments` | `id`, `dealId`, `amount DECIMAL(14,2)`, `method`, `reference`, `note`, `status PaymentStatus` default `PENDING_VERIFICATION`, `approvedAt`, `createdAt`, `updatedAt`, `deletedAt` | `dealId -> deals(id)` ON DELETE RESTRICT | `dealId`, `createdAt`, `status` |
 | `costing_items` | `id`, `vehicleId`, `category`, `description`, `amount DECIMAL(14,2)`, `paid`, `createdAt`, `updatedAt`, `deletedAt` | `vehicleId -> vehicles(id)` ON DELETE RESTRICT | `vehicleId` |
 | `shipments` | `id`, `vehicleId`, `status` default `'pending'`, `origin`, `destination`, `vessel`, `eta`, `note`, `createdAt`, `updatedAt` | `vehicleId -> vehicles(id)` ON DELETE RESTRICT | `vehicleId`, `status`, `createdAt` |
 
@@ -153,12 +158,14 @@ itself; costing must use `FINANCE_ROLES` because `STAFF_ROLES` includes
 
 **Deliberate scope gaps (tracked in `docs/TASKS.md`):** this migration
 implements the owner's Phase 3 field list, not the full DESIGN.md Section 7
-shape. `Payment` has no `status`, `paidAt`, `proofUrl`, `receivedBy` or
-`receiptUrl`; `CostingItem` has no `currency`, `exchangeRate`, `incurredOn` or
-`receiptUrl`; `Shipment` has no `supplierRef`, `arrivedAt` or `documents[]` and
-uses a free-text `status` rather than the Section 7.2 stage list. `method`,
-`category` and `status` are `TEXT` with no enum or CHECK constraint, so the
-database does not reject an invalid value.
+shape. `Payment` has `status` and `approvedAt` now but still no `paidAt`,
+`proofUrl`, `receivedBy` or `receiptUrl`; `CostingItem` has no `currency`,
+`exchangeRate`, `incurredOn` or `receiptUrl`; `Shipment` has no `supplierRef`,
+`arrivedAt` or `documents[]` and uses a free-text `status` rather than the
+Section 7.2 stage list. `method` and `category` remain `TEXT` with no enum or
+CHECK constraint; `payment.status` is now a `PaymentStatus` enum, so the
+database rejects an unknown payment status. There is still no audit-log table,
+so payment approval records `approvedAt` but not who approved it.
 
 ---
 
@@ -166,10 +173,11 @@ database does not reject an invalid value.
 
 | Date | File | Change | Applied |
 |---|---|---|---|
-| 2026-12-04 | `20261204151700_add_vehicle_extra_fields.sql` | Adds `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `negotiable`, `newArrival`, `features` to `vehicles`; single atomic `ALTER TABLE`, `IF NOT EXISTS` so it is safe to re-run | Not verified — the direct apply attempt hung on the live connection; owner must apply and confirm |
-| 2026-12-04 | `20261204120000_add_payment_costing_shipment.sql` | Creates `payments`, `costing_items` and `shipments`; FK + lookup indexes; RLS enabled with zero policies (default deny); `deletedAt` on payments and costing items | No — pending owner approval; requires `20261202220500_add_customers_and_deals.sql` first |
+| 2026-12-05 | `20261205103156_add_payment_status.sql` | Adds the `PaymentStatus` enum (`PENDING_VERIFICATION`, `CONFIRMED`, `FAILED`, `REFUNDED`), `payments.status` (NOT NULL, default `PENDING_VERIFICATION`), `payments.approvedAt` and the `payments_status_idx` index. Idempotent. | **Yes** — applied 2026-12-05 via Supabase tooling and recorded as version `20261205103156`; verified columns, enum values and index live |
+| 2026-12-04 | `20261204151700_add_vehicle_extra_fields.sql` | Adds `engineSize`, `drivetrain`, `colour`, `seats`, `doors`, `negotiable`, `newArrival`, `features` to `vehicles`; single atomic `ALTER TABLE`, `IF NOT EXISTS` so it is safe to re-run | Objects verified live 2026-12-05; file not recorded in `supabase_migrations.schema_migrations` |
+| 2026-12-04 | `20261204120000_add_payment_costing_shipment.sql` | Creates `payments`, `costing_items` and `shipments`; FK + lookup indexes; RLS enabled with zero policies (default deny); `deletedAt` on payments and costing items | Objects verified live 2026-12-05; file not recorded in `supabase_migrations.schema_migrations` |
 | 2026-12-03 | `20261203115800_add_trade_in_photos.sql` | Adds `photos TEXT[] DEFAULT ARRAY[]::TEXT[]` to `sell_submissions` (Phase 2, valuation photo URLs) | No — pending owner approval |
 | 2026-12-03 | `20261203120000_add_trade_in_storage_policy.sql` | Creates the private `trade-in-photos` bucket (8 MB, image MIME limit) with an `anon` INSERT-only policy plus staff select/insert/update/delete policies | No — pending owner approval |
-| 2026-12-03 | `20261203000000_add_public_auth_trigger.sql` | `handle_new_user()` provisions a public `users` row (role CUSTOMER) for every new `auth.users` insert | No — pending owner approval |
-| 2026-12-02 | `20261202220500_add_customers_and_deals.sql` | Creates `customers` and `deals` tables, `CustomerSource` / `DealType` / `DealStage` enums, FK + lookup indexes, RLS enabled on both (zero policies = default deny). Soft-delete `deletedAt` columns on both. | No — pending owner approval |
-| 2026-12-02 | `20261202121500_storage_buckets_and_policies.sql` | Creates `vehicle-photos` (public) and `client-documents` (private) buckets and their RLS policies | No — pending owner approval |
+| 2026-12-03 | `20261203000000_add_public_auth_trigger.sql` | `handle_new_user()` provisions a public `users` row (role CUSTOMER) for every new `auth.users` insert | Yes — recorded in `supabase_migrations.schema_migrations` |
+| 2026-12-02 | `20261202220500_add_customers_and_deals.sql` | Creates `customers` and `deals` tables, `CustomerSource` / `DealType` / `DealStage` enums, FK + lookup indexes, RLS enabled on both (zero policies = default deny). Soft-delete `deletedAt` columns on both. | Yes — recorded in `supabase_migrations.schema_migrations`; both tables verified live 2026-12-05 |
+| 2026-12-02 | `20261202121500_storage_buckets_and_policies.sql` | Creates `vehicle-photos` (public) and `client-documents` (private) buckets and their RLS policies | Yes — recorded in `supabase_migrations.schema_migrations` |

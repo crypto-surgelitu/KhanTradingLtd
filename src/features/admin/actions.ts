@@ -16,8 +16,10 @@ import {
   type ActionResult,
 } from '@/server/action-contract';
 import { checkStaff, FINANCE_ROLES, STAFF_ROLES } from '@/server/auth/guards';
+import { isRecordNotFoundError } from '@/server/prisma-errors';
 import { checkRateLimit, getClientIp } from '@/server/security/rate-limit';
 import {
+  approvePaymentSchema,
   createCostingItemSchema,
   createReservationSchema,
   createShipmentSchema,
@@ -46,6 +48,8 @@ const SHIPMENT_SAVE_FAILED =
   'The shipment could not be saved. Please try again.';
 const COSTING_SAVE_FAILED =
   'The costing item could not be saved. Please try again.';
+const PAYMENT_APPROVE_FAILED =
+  'The payment could not be approved. Please try again.';
 const RESERVATION_FAILED =
   'The reservation could not be created. Please try again.';
 const RESERVATION_UNAVAILABLE = 'That vehicle is no longer available.';
@@ -369,6 +373,87 @@ export async function createCostingItem(
     return {
       ok: false,
       error: { code: 'INTERNAL', message: COSTING_SAVE_FAILED },
+    };
+  }
+}
+
+/**
+ * Approves a payment awaiting verification: `pending_verification` ->
+ * `confirmed` (DESIGN.md Section 7 Payment.status; Admin Screen K).
+ * Finance-gated because payments are finance data and `STAFF_ROLES` includes
+ * `sales` (DESIGN.md Section 7.4, AGENTS.md Section 8).
+ *
+ * The update is one conditional statement, so two concurrent approvals cannot
+ * both transition the row: the loser re-reads and returns either the
+ * idempotent success (already confirmed) or `CONFLICT` (failed/refunded).
+ * `approvedAt` records when; the audit-log table required by AGENTS.md
+ * Section 8 (who, before and after) is still the open gap in docs/TASKS.md.
+ */
+export async function approvePayment(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  const staff = await checkStaff(FINANCE_ROLES);
+
+  if (!staff.ok) {
+    return { ok: false, error: staff.error };
+  }
+
+  const parsed = approvePaymentSchema.safeParse(toActionInput(input));
+
+  if (!parsed.success) {
+    return { ok: false, error: validationError(parsed.error) };
+  }
+
+  const paymentId = parsed.data.paymentId;
+
+  try {
+    const updated = await prisma.payment.updateMany({
+      where: {
+        id: paymentId,
+        status: 'PENDING_VERIFICATION',
+        deletedAt: null,
+      },
+      data: { status: 'CONFIRMED', approvedAt: new Date() },
+    });
+
+    if (updated.count === 1) {
+      return { ok: true, data: { id: paymentId } };
+    }
+
+    const current = await prisma.payment.findFirst({
+      where: { id: paymentId, deletedAt: null },
+      select: { status: true },
+    });
+
+    if (!current) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'That payment no longer exists.' },
+      };
+    }
+
+    if (current.status === 'CONFIRMED') {
+      return { ok: true, data: { id: paymentId } };
+    }
+
+    return {
+      ok: false,
+      error: {
+        code: 'CONFLICT',
+        message: 'Only a payment awaiting verification can be approved.',
+      },
+    };
+  } catch (error) {
+    if (isRecordNotFoundError(error)) {
+      return {
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'That payment no longer exists.' },
+      };
+    }
+
+    return {
+      ok: false,
+      error: { code: 'INTERNAL', message: PAYMENT_APPROVE_FAILED },
     };
   }
 }

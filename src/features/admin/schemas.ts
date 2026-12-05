@@ -328,6 +328,18 @@ export const createCostingItemSchema = z
 
 export type CreateCostingItemInput = z.infer<typeof createCostingItemSchema>;
 
+// Contract for the finance-gated payment approval -> `payments`
+// (prisma/schema.prisma; DESIGN.md Admin Screen K). The id follows the
+// database's opaque-string key convention through recordId(), not z.cuid():
+// existing rows are not guaranteed to be cuids (src/server/validation.ts).
+export const approvePaymentSchema = z
+  .object({
+    paymentId: recordId('Select a valid payment.'),
+  })
+  .strict();
+
+export type ApprovePaymentInput = z.infer<typeof approvePaymentSchema>;
+
 // Contract for the public reserve flow -> `customers`, `deals` and (when a
 // deposit is supplied) `payments` (prisma/schema.prisma; DESIGN.md Screen 6).
 // This is customer-facing and intentionally has no staff guard: the action

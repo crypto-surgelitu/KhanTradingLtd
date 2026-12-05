@@ -4,6 +4,17 @@ Handoffs between agents follow AGENTS.md Section 11 formats. Newest entries firs
 
 ---
 
+BACKEND-READY: payment approval status + `approvePayment`
+Delivered 2026-12-05 (backend).
+  `approvePayment(input)` (`src/features/admin/actions.ts`) → `{ ok: true, data: { id } }`. Guard: `checkStaff(FINANCE_ROLES)`, so `sales` cannot approve payments. One conditional `updateMany` (`id`, `deletedAt: null`, `status: PENDING_VERIFICATION`) sets `status: CONFIRMED` + `approvedAt`, so concurrent approvals cannot double-transition. Already confirmed → idempotent `{ ok: true }`; missing/soft-deleted → `NOT_FOUND`; `FAILED`/`REFUNDED` → `CONFLICT`; unknown field → `VALIDATION` (strict schema); everything else → generic `INTERNAL`.
+  Schemas changed: `approvePaymentSchema` = `{ paymentId: recordId() }`, `.strict()` (`src/features/admin/schemas.ts`). `AdminPaymentRow` / `getPayments` now also return `status` (additive, no breaking change).
+  Migration: `supabase/migrations/20261205103156_add_payment_status.sql` — `PaymentStatus` enum (`PENDING_VERIFICATION`, `CONFIRMED`, `FAILED`, `REFUNDED`), `payments.status`, `payments.approvedAt`, `payments_status_idx`. **Applied live and recorded** as version `20261205103156`; the one existing payment backfilled to `PENDING_VERIFICATION`.
+  Docs updated: DATABASE.md (live table state corrected), API.md.
+  Breaking changes: none.
+  Issue 1 re-verified, no change: `/staff/deals` already shows reservations. `getDealsPipeline` (`src/features/deals/queries.ts`) has no stage filter (`where: { deletedAt: null }`) and `DEAL_STAGES` already contains `VEHICLE_RESERVED`; the live DB holds a `VEHICLE_RESERVED` deal and the exact query returns it with customer and vehicle. A whole blank board would point at `checkStaff`/session, not at a stage filter.
+  Owner note: `opencode.json` lists the backend `prisma/**` allow before the catch-all `*` deny, so last-match-wins blocks Prisma edits. The owner authorized a one-time shell patch for `prisma/schema.prisma`; move that allow rule below the deny to fix it permanently.
+  Verification: `pnpm typecheck`, `pnpm lint`, `pnpm test --run` (59/59) and `pnpm build` all passed.
+
 FRONTEND: Costing build diagnostic and Next.js config correction
 Status: Resolved the Next.js config warning by placing `serverActions.bodySizeLimit` under `experimental`, as required by the installed Next.js 14.2.35 config types. The earlier `/staff/costing` `PageNotFoundError` did not reproduce in either production build run during this task; both builds generated `/staff/costing` successfully, so no route-source change was justified.
 Verification: `pnpm build` passed with no config warning; `pnpm lint` and `pnpm typecheck` passed. No visual or backend changes. No auditors run. Stage-only requested; no commit.

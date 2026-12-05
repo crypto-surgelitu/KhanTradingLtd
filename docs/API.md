@@ -212,12 +212,15 @@ is `SOLD`) instead of a foreign-key exception.
 | `createVehicle(input)` | `src/features/admin/actions.ts` | `checkStaff(STAFF_ROLES)` |
 | `createShipment(input)` | `src/features/admin/actions.ts` | `checkStaff(STAFF_ROLES)` |
 | `createCostingItem(input)` | `src/features/admin/actions.ts` | `checkStaff(FINANCE_ROLES)` |
+| `approvePayment(input)` | `src/features/admin/actions.ts` | `checkStaff(FINANCE_ROLES)` |
 
 `createVehicle` validates with `createVehicleSchema` (`src/features/admin/schemas.ts`), generates a unique URL slug (`YYYY-make-model`, numeric suffix on collision), writes `price` as a 2dp value into `numeric(14,2)`, and returns `{ ok: true, data: { id, slug } }`. A duplicate VIN returns `CONFLICT`; no Prisma error text is returned.
 
 `createShipment` validates with `createShipmentSchema` (`src/features/admin/schemas.ts`): `vehicleId` is required, `status` defaults to `pending`, and `origin`, `destination`, `vessel`, `eta` and `note` are optional. It returns `{ ok: true, data: { id } }`. A missing vehicle (Prisma `P2003`) returns `VALIDATION` with a `vehicleId` field error; every other failure returns the generic `INTERNAL` message.
 
 `createCostingItem` validates with `createCostingItemSchema` (`src/features/admin/schemas.ts`): a vehicle id, one of the five categories (`purchase`, `shipping`, `duty`, `clearing`, `prep`), a description, a 2dp amount and a `paid` flag. It returns `{ ok: true, data: { id } }`; a missing vehicle (Prisma `P2003`) returns `VALIDATION` with a `vehicleId` field error. The guard is `FINANCE_ROLES`, so `sales` can neither read nor write costing data (DESIGN.md Section 7.4).
+
+`approvePayment` validates with `approvePaymentSchema` (`src/features/admin/schemas.ts`): `{ paymentId }`, where `paymentId` is an opaque record id (`recordId`, the same convention as the other admin actions). It performs one conditional update — `id`, `deletedAt: null` and `status: PENDING_VERIFICATION` — setting `status: CONFIRMED` and `approvedAt`, so two concurrent approvals cannot both transition the row. An already-confirmed row returns `{ ok: true, data: { id } }` (idempotent); a missing or soft-deleted row returns `NOT_FOUND`; `FAILED` / `REFUNDED` rows return `CONFLICT`. Status values follow DESIGN.md Section 7 (`PENDING_VERIFICATION`, `CONFIRMED`, `FAILED`, `REFUNDED`) and live in the `PaymentStatus` enum added by `20261205103156_add_payment_status.sql`. The guard is `FINANCE_ROLES`, so `sales` cannot approve payments. `approvedAt` records when; the audit-log table required by AGENTS.md Section 8 (who, before and after) is still open. `getPayments` now also returns `status` on each `AdminPaymentRow`.
 
 ### Admin read queries
 
